@@ -1,3 +1,4 @@
+import { GRENADE_IDS } from '../content/grenades';
 import { PRIMARY_IDS } from '../content/weapons';
 import type { InputCmd } from '../core/types';
 import { MAX_CMDS_PER_MSG, MAX_MSG_BYTES, NAME_MAX, type ClientMsg } from './messages';
@@ -8,7 +9,7 @@ const clamp = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v))
 
 function parseCmd(v: unknown): InputCmd | null {
   if (!isRecord(v)) return null;
-  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire, reload, slot } = v;
+  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire, reload, slot, grenade } = v;
   const numbers = [seq, moveX, moveZ, yaw, pitch, viewTimeMs];
   if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   return {
@@ -23,6 +24,7 @@ function parseCmd(v: unknown): InputCmd | null {
     fire: fire === true,
     reload: reload === true,
     slot: slot === 1 ? 1 : 0,
+    grenade: GRENADE_IDS.includes(grenade as string) ? (grenade as string) : '',
   };
 }
 

@@ -92,6 +92,16 @@ export function createAudio() {
       const { gain, pan } = place(pos, me);
       burst('highpass', 2500, 0.06, output(0.35 * gain, pan));
     },
+    explode(pos: Vec3, me: Listener): void {
+      if (!ready()) return;
+      const { gain, pan, distance } = place(pos, me);
+      const out = output(1.6 * gain, pan);
+      burst('lowpass', Math.max(200, 1500 - distance * 20), 0.9, out);
+      burst('lowpass', 180, 1.3, out);
+    },
+    ringing(seconds: number): void {
+      if (ready()) tone(3400, 3300, seconds, 0.12);
+    },
     reload(): void {
       if (!ready()) return;
       for (const delay of [0.05, 0.7, 1.2]) burst('bandpass', 1800, 0.05, output(0.4, 0), delay);

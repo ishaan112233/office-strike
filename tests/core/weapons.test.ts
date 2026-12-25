@@ -1,5 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
 import { weapons } from '../../src/content/weapons';
+import { grenades } from '../../src/content/grenades';
 import { createMatch } from '../../src/core/match';
 import { createMover, type Mover } from '../../src/core/movement';
 import type { MatchEvent } from '../../src/core/types';
@@ -9,7 +10,7 @@ let mover: Mover;
 beforeAll(async () => { mover = await createMover(flatMap); });
 
 function setup(primary = 'rifle') {
-  const match = createMatch({ map: flatMap, mover, weapons });
+  const match = createMatch({ map: flatMap, mover, weapons, grenades });
   match.addPlayer('a', 'A', primary);
   match.addPlayer('b', 'B');
   let seq = 0;
@@ -78,7 +79,7 @@ it('lets the pistol fire straight after a sniper shot, without skipping the snip
   expect(s.me().ammo).toBe(4);
 });
 it('keeps a quick tap when a burst of late inputs overflows the queue', () => {
-  const match = createMatch({ map: flatMap, mover, weapons });
+  const match = createMatch({ map: flatMap, mover, weapons, grenades });
   match.addPlayer('a', 'A');
   match.tick(1 / 60);
   for (let seq = 1; seq <= 12; seq++) match.applyInput('a', cmd({ seq, pitch: 1, fire: seq === 2 }));

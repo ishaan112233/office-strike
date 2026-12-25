@@ -12,6 +12,7 @@ export interface InputCmd {
   fire: boolean;
   reload: boolean;
   slot: number; // 0 = primary, 1 = pistol
+  grenade: string; // id of the grenade thrown now, or ''
   viewTimeMs: number; // match time the player was seeing
 }
 
@@ -47,11 +48,13 @@ export interface PlayerSnapshot {
   ammo: number;
   weapon: string;
   reloading: boolean;
+  grenades: Record<string, number>;
   kills: number;
   deaths: number;
   lastSeq: number;
 }
-export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[] }
+export interface ThrownSnapshot { id: number; kind: string; pos: Vec3 }
+export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[]; grenades: ThrownSnapshot[] }
 
 export type MatchEvent =
   | { type: 'kill'; killer: PlayerId; victim: PlayerId }
@@ -59,4 +62,7 @@ export type MatchEvent =
   | { type: 'respawn'; id: PlayerId }
   | { type: 'shot'; by: PlayerId; weapon: string; pos: Vec3 }
   | { type: 'impact'; by: PlayerId; from: Vec3; pos: Vec3; normal: Vec3; surface: 'world' | 'player' | 'none' }
+  | { type: 'throw'; by: PlayerId; kind: string; pos: Vec3 }
+  | { type: 'explode'; kind: string; pos: Vec3 }
+  | { type: 'flash'; id: PlayerId; seconds: number }
   | { type: 'matchEnd' };

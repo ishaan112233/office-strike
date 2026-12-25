@@ -52,6 +52,7 @@ export function createHud(map: MapDef, weaponName: (id: string) => string, magSi
       byId('ammoValue').textContent = me.reloading ? '--' : String(me.ammo);
       byId('ammoMax').textContent = `/ ${magSize(me.weapon)}`;
       byId('weapon').textContent = me.reloading ? 'Reloading' : weaponName(me.weapon);
+      byId('grenades').textContent = `G damage ${me.grenades.frag ?? 0}   F flash ${me.grenades.flash ?? 0}`;
       const left = Math.ceil(snap.remainingSec);
       byId('clock').textContent = clock(left);
       const best = ranked();
@@ -95,6 +96,12 @@ export function createHud(map: MapDef, weaponName: (id: string) => string, magSi
       byId('cross').hidden = view.aiming;
       byId('cross').style.setProperty('--gap', `${6 + view.speed * 2.5}px`);
       minimap(x, z, yaw);
+    },
+    /** white screen that clears slowly after a flash grenade */
+    blind(seconds: number): void {
+      const el = byId('blind');
+      el.style.animationDuration = `${seconds}s`;
+      flash(el);
     },
     notice(text: string): void {
       byId('notice').textContent = text;

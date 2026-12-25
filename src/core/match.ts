@@ -1,6 +1,7 @@
 import { stepBullet, type Projectile } from './ballistics';
-import { EYE, MATCH_SEC, MAX_HEALTH, MAX_REWIND_MS, RESPAWN_SEC } from './constants';
+import { MATCH_SEC, MAX_HEALTH, MAX_REWIND_MS, RESPAWN_SEC } from './constants';
 import { createHistory } from './history';
+import { bodyPoints, clearLine, createGrenades, type Grenades } from './grenades';
 import { faceNormal, segmentBox, segmentPlayer } from './hit';
 import { isSprinting, type Mover } from './movement';
 import { pickSpawn } from './spawn';
@@ -25,6 +26,7 @@ interface Player {
   triggerHeld: boolean;
   cooldowns: number[];
   reloadLeft: number;
+  grenades: Record<string, number>;
   respawnLeft: number;
   kills: number;
   deaths: number;
@@ -42,10 +44,11 @@ export const DEFAULT_PRIMARY = 'rifle';
 export const SIDEARM = 'pistol';
 const UP: Vec3 = { x: 0, y: 1, z: 0 };
 
-export interface MatchOptions { map: MapDef; mover: Mover; weapons: Arsenal }
+export interface MatchOptions { map: MapDef; mover: Mover; weapons: Arsenal; grenades: Grenades }
 export type Match = ReturnType<typeof createMatch>;
 
-export function createMatch({ map, mover, weapons }: MatchOptions) {
+export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
+  const thrown = createGrenades(map.boxes);
   const players = new Map<PlayerId, Player>();
   let bullets: Bullet[] = [];
   let timeMs = 0;
@@ -63,18 +66,49 @@ export function createMatch({ map, mover, weapons }: MatchOptions) {
     p.triggerHeld = false;
     p.cooldowns = p.loadout.map(() => 0);
     p.reloadLeft = 0;
+    p.grenades = Object.fromEntries(grenades.all().map((g) => [g.id, g.perLife]));
     p.history.clear();
     p.history.push({ timeMs, pos: p.body.pos, crouched: false });
   }
 
   const held = (p: Player): WeaponDef => p.loadout[p.slot]!;
 
+  const aimDir = (cmd: InputCmd): Vec3 => {
+    const cos = Math.cos(cmd.pitch);
+    return { x: -Math.sin(cmd.yaw) * cos, y: Math.sin(cmd.pitch), z: -Math.cos(cmd.yaw) * cos };
+  };
+
+  function throwGrenade(p: Player, cmd: InputCmd, events: MatchEvent[]): void {
+    if (!p.grenades[cmd.grenade]) return;
+    p.grenades[cmd.grenade]!--;
+    const pos = bodyPoints(p.body.pos, p.body.crouched).eye;
+    thrown.throw(p.id, grenades.get(cmd.grenade), pos, aimDir(cmd));
+    events.push({ type: 'throw', by: p.id, kind: cmd.grenade, pos });
+  }
+
+  function burstGrenades(dt: number, events: MatchEvent[]): void {
+    for (const { owner, def, pos } of thrown.tick(dt)) {
+      events.push({ type: 'explode', kind: def.id, pos });
+      def.burst({
+        pos,
+        players: [...players.values()].filter((p) => p.alive).map((p) => ({
+          id: p.id, feet: p.body.pos, yaw: p.yaw, pitch: p.pitch, ...bodyPoints(p.body.pos, p.body.crouched),
+        })),
+        clear: (from, to) => clearLine(from, to, map.boxes),
+        damage: (id, amount) => {
+          const target = players.get(id);
+          if (target?.alive && amount > 0) damage(target, owner, amount, events);
+        },
+        flash: (id, seconds) => events.push({ type: 'flash', id, seconds }),
+      });
+    }
+  }
+
   function fire(p: Player, cmd: InputCmd, events: MatchEvent[]): void {
     const weapon = held(p);
-    const cos = Math.cos(cmd.pitch);
-    const dir = { x: -Math.sin(cmd.yaw) * cos, y: Math.sin(cmd.pitch), z: -Math.cos(cmd.yaw) * cos };
+    const dir = aimDir(cmd);
     const speed = weapon.muzzleSpeed;
-    const pos = { x: p.body.pos.x, y: p.body.pos.y + (p.body.crouched ? EYE.crouch : EYE.stand), z: p.body.pos.z };
+    const pos = bodyPoints(p.body.pos, p.body.crouched).eye;
     bullets.push({
       owner: p.id,
       weapon,
@@ -137,6 +171,8 @@ export function createMatch({ map, mover, weapons }: MatchOptions) {
       p.triggerHeld = true;
     }
     if (cmd && !cmd.fire) p.triggerHeld = false;
+    const toss = cmds.find((c) => c.grenade);
+    if (toss) throwGrenade(p, toss, events);
   }
 
   function damage(target: Player, by: PlayerId, amount: number, events: MatchEvent[]): void {
@@ -147,7 +183,7 @@ export function createMatch({ map, mover, weapons }: MatchOptions) {
     target.deaths++;
     target.respawnLeft = RESPAWN_SEC;
     const killer = players.get(by);
-    if (killer) killer.kills++;
+    if (killer && killer !== target) killer.kills++; // blowing yourself up earns nothing
     events.push({ type: 'kill', killer: by, victim: target.id });
   }
 
@@ -198,7 +234,7 @@ export function createMatch({ map, mover, weapons }: MatchOptions) {
       if (players.has(id)) return;
       const p: Player = {
         id, name, body: { pos: { x: 0, y: 0, z: 0 }, velY: 0, crouched: false }, yaw: 0, pitch: 0, health: 0,
-        alive: false, loadout: [weapons.get(primary), weapons.get(SIDEARM)], slot: 0, mags: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
+        alive: false, loadout: [weapons.get(primary), weapons.get(SIDEARM)], slot: 0, mags: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, grenades: {}, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
         queuedSeq: 0, credit: 0, queue: [], history: createHistory(),
       };
       spawn(p);
@@ -216,7 +252,7 @@ export function createMatch({ map, mover, weapons }: MatchOptions) {
       // drop the oldest movement, but never a tap: a shot or reload moves on to the next input
       const old = p.queue.shift()!;
       const next = p.queue[0]!;
-      p.queue[0] = { ...next, fire: next.fire || old.fire, reload: next.reload || old.reload };
+      p.queue[0] = { ...next, fire: next.fire || old.fire, reload: next.reload || old.reload, grenade: next.grenade || old.grenade };
     },
     tick(dt: number): MatchEvent[] {
       const events: MatchEvent[] = [];
@@ -224,6 +260,7 @@ export function createMatch({ map, mover, weapons }: MatchOptions) {
       timeMs += dt * 1000;
       for (const p of players.values()) updatePlayer(p, dt, events);
       bullets = bullets.filter((b) => updateBullet(b, dt, events));
+      burstGrenades(dt, events);
       if (timeMs >= MATCH_SEC * 1000 - 1e-6) {
         ended = true;
         events.push({ type: 'matchEnd' });
@@ -234,10 +271,11 @@ export function createMatch({ map, mover, weapons }: MatchOptions) {
       return {
         timeMs,
         remainingSec: Math.max(0, MATCH_SEC - timeMs / 1000),
+        grenades: thrown.list(),
         players: [...players.values()].map((p) => ({
           id: p.id, name: p.name, teamId: p.id, pos: p.body.pos, velY: p.body.velY, yaw: p.yaw, pitch: p.pitch,
           crouched: p.body.crouched, health: p.health, alive: p.alive, ammo: p.mags[p.slot]!, weapon: held(p).id,
-          reloading: p.reloadLeft > 0, kills: p.kills,
+          reloading: p.reloadLeft > 0, grenades: { ...p.grenades }, kills: p.kills,
           deaths: p.deaths, lastSeq: p.lastSeq,
         })),
       };

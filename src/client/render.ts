@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { EYE } from '../core/constants';
-import type { Body, MapDef, MatchEvent, PlayerSnapshot, Vec3 } from '../core/types';
+import type { Body, MapDef, MatchEvent, PlayerSnapshot, ThrownSnapshot, Vec3 } from '../core/types';
 import type { Assets, GunId } from './scene/assets';
 import { createEffects } from './scene/effects';
+import { createGrenadeProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
 import { createViewModel } from './scene/viewModel';
 import { createWorld } from './scene/world';
@@ -33,6 +34,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   camera.rotation.order = 'YXZ';
   const gun = createViewModel(assets);
   const effects = createEffects(world.scene);
+  const syncGrenades = createGrenadeProps(world.scene);
   const makeSoldier = createSoldierFactory(assets);
   const soldiers = new Map<string, Soldier>();
   let myId = '';
@@ -75,6 +77,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
 
   return {
     camera,
+    grenades: (list: ThrownSnapshot[]) => syncGrenades(list),
     events(events: MatchEvent[]): void {
       if (document.hidden) return; // nothing is drawn, so effects would only pile up
       for (const e of events) {
@@ -86,6 +89,8 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
             const from = soldiers.get(e.by)?.muzzle() ?? vector(e.pos);
             effects.flash(from, 0.6);
           }
+        } else if (e.type === 'explode') {
+          effects.explode(e.pos, e.kind);
         } else if (e.type === 'impact') {
           const from = e.by === myId ? myMuzzle() : (soldiers.get(e.by)?.muzzle() ?? vector(e.from));
           effects.tracer(from, vector(e.pos));

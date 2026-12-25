@@ -54,6 +54,11 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     hud.events(events);
     for (const e of events) {
       if (e.type === 'shot') audio.shot(e.weapon, e.pos, ear());
+      if (e.type === 'explode') audio.explode(e.pos, ear());
+      if (e.type === 'flash' && e.id === myId) {
+        audio.ringing(e.seconds);
+        hud.blind(e.seconds);
+      }
       if (e.type === 'impact' && e.surface === 'world') audio.impact(e.pos, ear());
       if (e.type === 'hit' && e.by === myId) audio.hitMarker(false);
       if (e.type === 'kill' && e.killer === myId) audio.hitMarker(true);
@@ -136,6 +141,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       }
       const aiming = look.aiming && me.alive && !me.reloading;
       const view = { me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive };
+      renderer.grenades(snaps.at(-1)!.grenades);
       renderer.draw(view, players, myId, dt);
       hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, scoped: aiming && me.weapon === 'sniper' });
     }

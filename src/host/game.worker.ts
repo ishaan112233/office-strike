@@ -1,4 +1,5 @@
 /** The host's match runs here, so a hidden tab does not slow it down. */
+import { grenades } from '../content/grenades';
 import { DEFAULT_MAP, maps } from '../content/maps';
 import { weapons } from '../content/weapons';
 import { createMover } from '../core/movement';
@@ -13,7 +14,7 @@ const send: Send = (to, msg) => post({ k: 'out', to, msg });
 
 const map = maps.get(DEFAULT_MAP);
 createMover(map).then((mover) => {
-  const host = createGameHost({ map, mover, weapons, send });
+  const host = createGameHost({ map, mover, weapons, grenades, send });
   self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     if (data.k === 'msg') host.receive(data.id, data.raw);
     else host.leave(data.id);

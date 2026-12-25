@@ -29,6 +29,7 @@ export function createEffects(scene: THREE.Scene) {
   const sparks = new THREE.MeshBasicMaterial({ color: 0xffd27a });
   const dust = new THREE.MeshBasicMaterial({ color: 0x9a9186 });
   const blood = new THREE.MeshBasicMaterial({ color: 0x9b0f0f });
+  const puff = new THREE.IcosahedronGeometry(0.8, 1);
 
   // never disposed: keeps the shaders compiled between shots
   const keep = [new THREE.SpriteMaterial({ map: flashMap, blending: THREE.AdditiveBlending, depthWrite: false })];
@@ -73,6 +74,31 @@ export function createEffects(scene: THREE.Scene) {
       scene.add(hole);
       holes.push(hole);
       if (holes.length > MAX_HOLES) scene.remove(holes.shift()!);
+    },
+    /** fireball, smoke, flying debris and a scorch mark */
+    explode(pos: Vec3, kind: string): void {
+      const p = new THREE.Vector3(pos.x, pos.y + 0.2, pos.z);
+      const up = new THREE.Vector3(0, 1, 0);
+      if (kind === 'flash') {
+        this.flash(p, 9);
+        return burst(p, up, sparks, 30, 7);
+      }
+      this.flash(p, 5);
+      burst(p, up, sparks, 40, 9);
+      burst(p, up, dust, 50, 5);
+      for (let i = 0; i < 10; i++) {
+        const material = new THREE.MeshBasicMaterial({ color: 0x3a3631, transparent: true, depthWrite: false });
+        const object = new THREE.Mesh(puff, material);
+        object.position.copy(p).add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).multiplyScalar(2));
+        object.scale.setScalar(0.5 + Math.random() * 0.8);
+        add({ object, fade: material, life: 0.8 + Math.random(), velocity: new THREE.Vector3(0, 0.9, 0) });
+      }
+      const scorch = new THREE.Mesh(holeShape, holeMaterial);
+      scorch.rotation.x = -Math.PI / 2;
+      scorch.position.set(pos.x, pos.y + 0.012, pos.z);
+      scorch.scale.setScalar(16);
+      scene.add(scorch);
+      holes.push(scorch);
     },
     update(dt: number): void {
       live = live.filter((item) => {

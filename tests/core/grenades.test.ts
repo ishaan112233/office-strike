@@ -1,0 +1,71 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { grenades } from '../../src/content/grenades';
+import { weapons } from '../../src/content/weapons';
+import { createMatch } from '../../src/core/match';
+import { createMover, type Mover } from '../../src/core/movement';
+import type { MapDef, MatchEvent } from '../../src/core/types';
+import { cmd, flatMap } from '../helpers';
+
+// a wall between z=-5 and the second spawn
+const walled: MapDef = { ...flatMap, id: 'walled', boxes: [...flatMap.boxes, { center: { x: 0, y: 3, z: -12 }, size: { x: 60, y: 6, z: 1 } }] };
+let mover: Mover;
+let walledMover: Mover;
+beforeAll(async () => { mover = await createMover(flatMap); walledMover = await createMover(walled); });
+
+function setup(map = flatMap, m = mover) {
+  const match = createMatch({ map, mover: m, weapons, grenades });
+  match.addPlayer('a', 'A');
+  match.addPlayer('b', 'B');
+  let seq = 0;
+  const events: MatchEvent[] = [];
+  const ticks = (n: number, input: Parameters<typeof cmd>[0] = {}) => {
+    for (let i = 0; i < n; i++) {
+      match.applyInput('a', cmd({ ...input, seq: ++seq }));
+      events.push(...match.tick(1 / 60));
+    }
+  };
+  const player = (id: string) => match.snapshot().players.find((p) => p.id === id)!;
+  return { match, ticks, player, events };
+}
+/** lobbed so that it comes to rest near b, 20 m ahead */
+const lob = 0;
+
+describe('grenades', () => {
+  it('flies, bounces and explodes after its fuse', () => {
+    const s = setup();
+    s.ticks(1, { grenade: 'frag', pitch: lob });
+    s.ticks(30, { pitch: lob });
+    expect(s.match.snapshot().grenades).toHaveLength(1);
+    s.ticks(200);
+    expect(s.match.snapshot().grenades).toHaveLength(0);
+    const boom = s.events.flatMap((e) => (e.type === 'explode' ? [e] : []));
+    expect(boom).toHaveLength(1);
+    expect(boom[0]!.pos.y).toBeGreaterThan(-0.01);
+    expect(boom[0]!.pos.z).toBeLessThan(-10);
+  });
+  it('can only be thrown once per life', () => {
+    const s = setup();
+    s.ticks(200, { grenade: 'frag', pitch: lob });
+    expect(s.events.filter((e) => e.type === 'throw')).toHaveLength(1);
+    expect(s.player('a').grenades).toEqual({ frag: 0, flash: 1 });
+  });
+  it('damage grenade hurts players near it', () => {
+    const s = setup();
+    s.ticks(1, { grenade: 'frag', pitch: lob });
+    s.ticks(200);
+    expect(s.player('b').health).toBeLessThan(100);
+  });
+  it('a wall stops the blast', () => {
+    const s = setup(walled, walledMover);
+    s.ticks(1, { grenade: 'frag', pitch: 0 });
+    s.ticks(200);
+    expect(s.player('b').health).toBe(100);
+  });
+  it('flash blinds a player who is looking at it, and not one behind a wall', () => {
+    const s = setup(walled, walledMover);
+    s.ticks(1, { grenade: 'flash', pitch: -0.3 });
+    s.ticks(150, { pitch: -0.3 });
+    const flashed = s.events.flatMap((e) => (e.type === 'flash' ? [e.id] : []));
+    expect(flashed).toEqual(['a']);
+  });
+});
