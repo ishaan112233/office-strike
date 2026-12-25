@@ -14,6 +14,7 @@ export function createInput(canvas: HTMLCanvasElement) {
   let slot = 0;
   let reload = false;
   let grenade = '';
+  let use = false;
   let clicked = false;
   const locked = () => document.pointerLockElement === canvas;
   const release = () => { keys.clear(); firing = false; aim.reset(); };
@@ -30,6 +31,7 @@ export function createInput(canvas: HTMLCanvasElement) {
     if (e.code === 'Digit1') select(0);
     if (e.code === 'Digit2') select(1);
     if (e.code === 'KeyR') reload = true;
+    if (e.code === 'KeyE') use = true;
     if (GRENADE_KEYS[e.code] && !e.repeat && locked()) grenade = GRENADE_KEYS[e.code]!;
     if (e.code === 'Tab' && locked()) e.preventDefault();
   });
@@ -83,9 +85,11 @@ export function createInput(canvas: HTMLCanvasElement) {
         reload,
         slot,
         grenade,
+        use,
       };
       reload = false;
       grenade = '';
+      use = false;
       return cmd;
     },
   };

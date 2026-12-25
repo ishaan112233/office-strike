@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { EYE } from '../core/constants';
-import type { Body, MapDef, MatchEvent, PlayerSnapshot, ThrownSnapshot, Vec3 } from '../core/types';
+import type { Body, MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
 import type { Assets, GunId } from './scene/assets';
 import { createEffects } from './scene/effects';
-import { createGrenadeProps } from './scene/props';
+import { createBagProps, createGrenadeProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
 import { createViewModel } from './scene/viewModel';
 import { createWorld } from './scene/world';
@@ -35,6 +35,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const gun = createViewModel(assets);
   const effects = createEffects(world.scene);
   const syncGrenades = createGrenadeProps(world.scene);
+  const syncBags = createBagProps(world.scene);
   const makeSoldier = createSoldierFactory(assets);
   const soldiers = new Map<string, Soldier>();
   let myId = '';
@@ -77,7 +78,10 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
 
   return {
     camera,
-    grenades: (list: ThrownSnapshot[]) => syncGrenades(list),
+    props(snap: Snapshot): void {
+      syncGrenades(snap.grenades);
+      syncBags(snap.bags);
+    },
     events(events: MatchEvent[]): void {
       if (document.hidden) return; // nothing is drawn, so effects would only pile up
       for (const e of events) {

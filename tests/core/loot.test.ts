@@ -1,0 +1,64 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { grenades } from '../../src/content/grenades';
+import { weapons } from '../../src/content/weapons';
+import { createMatch } from '../../src/core/match';
+import { createMover, type Mover } from '../../src/core/movement';
+import { cmd, flatMap } from '../helpers';
+
+let mover: Mover;
+beforeAll(async () => { mover = await createMover(flatMap); });
+
+function setup() {
+  const match = createMatch({ map: flatMap, mover, weapons, grenades });
+  match.addPlayer('a', 'A');
+  match.addPlayer('b', 'B');
+  let seq = 0;
+  const ticks = (n: number, input: Parameters<typeof cmd>[0] = {}) => {
+    for (let i = 0; i < n; i++) {
+      match.applyInput('a', cmd({ viewTimeMs: match.snapshot().timeMs, ...input, seq: ++seq }));
+      match.tick(1 / 60);
+    }
+  };
+  const a = () => match.snapshot().players[0]!;
+  const b = () => match.snapshot().players[1]!;
+  return { match, ticks, a, b };
+}
+const aim = Math.atan2(1 - 1.6, 20);
+const killB = (s: ReturnType<typeof setup>) => {
+  for (let i = 0; i < 6 && s.b().alive; i++) { s.ticks(1, { fire: true, pitch: aim }); s.ticks(8, { pitch: aim }); }
+};
+
+describe('ammo and loot', () => {
+  it('reloading uses up spare ammo, and stops when there is none', () => {
+    const s = setup();
+    expect([s.a().ammo, s.a().reserve]).toEqual([30, 90]);
+    for (let round = 0; round < 6; round++) s.ticks(360, { fire: true, pitch: 1 });
+    expect([s.a().ammo, s.a().reserve]).toEqual([0, 0]);
+    expect(s.a().reloading).toBe(false);
+  });
+  it('a dead player leaves a bag where they fell', () => {
+    const s = setup();
+    killB(s);
+    const bags = s.match.snapshot().bags;
+    expect(bags).toHaveLength(1);
+    expect(bags[0]!.pos.z).toBeCloseTo(-20, 0);
+  });
+  it('looting with E gives ammo and grenades, once, only when close', () => {
+    const s = setup();
+    killB(s);
+    const spare = s.a().reserve;
+    s.ticks(1, { use: true });
+    expect(s.match.snapshot().bags).toHaveLength(1); // too far
+    s.ticks(400, { moveZ: 1 });
+    s.ticks(1, { use: true });
+    expect(s.match.snapshot().bags).toHaveLength(0);
+    expect(s.a().reserve).toBeGreaterThan(spare);
+    expect(s.a().grenades.frag).toBe(2);
+  });
+  it('a bag disappears after a minute', () => {
+    const s = setup();
+    killB(s);
+    s.ticks(61 * 60);
+    expect(s.match.snapshot().bags).toHaveLength(0);
+  });
+});

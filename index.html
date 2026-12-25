@@ -52,6 +52,7 @@
   #blind { inset: 0; background: #fff; opacity: 0; }
   #blind.show { animation: blind 3s ease-in forwards; }
   @keyframes blind { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+  #loot { top: 58%; left: 50%; transform: translateX(-50%); }
   #grenades { font-size: 13px; color: #cfd8df; white-space: pre; }
   #damage { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190,0,0,.65) 100%); }
   #damage.show { animation: fade .7s; }
@@ -79,7 +80,7 @@
     <div id="topbar" class="panel"><div id="clock"></div><div id="score"></div></div>
     <div id="health" class="panel"><div id="healthValue"></div><div class="bar"><div id="healthBar"></div></div></div>
     <div id="ammo" class="panel"><div id="grenades"></div><div id="weapon"></div><span id="ammoValue"></span> <span id="ammoMax"></span></div>
-    <div id="kills"></div><div id="banner"></div><div id="notice"></div>
+    <div id="kills"></div><div id="banner"></div><div id="notice"></div><div id="loot" class="panel" hidden>Press E to loot</div>
     <div id="death" hidden><div id="deathBy"></div><div id="respawn"></div></div>
     <div id="board" hidden><h2 id="boardTitle"></h2><table><thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
@@ -122,7 +123,7 @@
         <tr><td>W A S D</td><td>Move</td></tr><tr><td>Shift + W</td><td>Sprint (no shooting)</td></tr>
         <tr><td>C</td><td>Crouch</td></tr><tr><td>Mouse</td><td>Look</td></tr>
         <tr><td>Left click</td><td>Fire</td></tr><tr><td>Q or right click</td><td>Scope on / off (Q) or hold (right click)</td></tr>
-        <tr><td>G / F</td><td>Throw damage / flash grenade</td></tr><tr><td>R</td><td>Reload</td></tr><tr><td>1 / 2 / wheel</td><td>Main gun / pistol</td></tr>
+        <tr><td>E</td><td>Loot a bag</td></tr><tr><td>G / F</td><td>Throw damage / flash grenade</td></tr><tr><td>R</td><td>Reload</td></tr><tr><td>1 / 2 / wheel</td><td>Main gun / pistol</td></tr>
         <tr><td>Tab</td><td>Scoreboard</td></tr><tr><td>Esc</td><td>Pause menu</td></tr>
       </table>
       <button data-back>Back</button>

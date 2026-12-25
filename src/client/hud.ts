@@ -12,7 +12,7 @@ function flash(el: HTMLElement): void {
   el.classList.add('show');
 }
 
-export function createHud(map: MapDef, weaponName: (id: string) => string, magSize: (id: string) => number) {
+export function createHud(map: MapDef, weaponName: (id: string) => string) {
   const names = new Map<string, string>();
   const minimap = createMinimap(byId<HTMLCanvasElement>('minimap'), map);
   let myId = '';
@@ -50,7 +50,7 @@ export function createHud(map: MapDef, weaponName: (id: string) => string, magSi
       byId('healthBar').style.width = `${(health / MAX_HEALTH) * 100}%`;
       byId('healthBar').classList.toggle('low', health <= 35);
       byId('ammoValue').textContent = me.reloading ? '--' : String(me.ammo);
-      byId('ammoMax').textContent = `/ ${magSize(me.weapon)}`;
+      byId('ammoMax').textContent = `/ ${me.reserve}`;
       byId('weapon').textContent = me.reloading ? 'Reloading' : weaponName(me.weapon);
       byId('grenades').textContent = `G damage ${me.grenades.frag ?? 0}   F flash ${me.grenades.flash ?? 0}`;
       const left = Math.ceil(snap.remainingSec);
@@ -91,7 +91,8 @@ export function createHud(map: MapDef, weaponName: (id: string) => string, magSi
       byId('direction').style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
       flash(byId('direction'));
     },
-    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number }): void {
+    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean }): void {
+      byId('loot').hidden = !view.loot;
       byId('scope').hidden = !view.scoped;
       byId('cross').hidden = view.aiming;
       byId('cross').style.setProperty('--gap', `${6 + view.speed * 2.5}px`);

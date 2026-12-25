@@ -2,6 +2,7 @@ import { DEFAULT_MAP, maps } from '../content/maps';
 import { weapons } from '../content/weapons';
 import { TICK_HZ } from '../core/constants';
 import { createLoop } from '../core/loop';
+import { inReach } from '../core/loot';
 import { createMover } from '../core/movement';
 import type { Body, InputCmd, MatchEvent, Snapshot } from '../core/types';
 import type { Link } from '../net/clientPeer';
@@ -30,7 +31,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   const renderer = createRenderer(canvas, map, assets, settings.quality);
   const input = createInput(canvas);
   const audio = createAudio();
-  const hud = createHud(map, (id) => weapons.get(id).name, (id) => weapons.get(id).magSize);
+  const hud = createHud(map, (id) => weapons.get(id).name);
 
   let myId = '';
   let seq = 0;
@@ -55,6 +56,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     for (const e of events) {
       if (e.type === 'shot') audio.shot(e.weapon, e.pos, ear());
       if (e.type === 'explode') audio.explode(e.pos, ear());
+      if (e.type === 'loot' && e.by === myId) audio.reload();
       if (e.type === 'flash' && e.id === myId) {
         audio.ringing(e.seconds);
         hud.blind(e.seconds);
@@ -141,9 +143,10 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       }
       const aiming = look.aiming && me.alive && !me.reloading;
       const view = { me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive };
-      renderer.grenades(snaps.at(-1)!.grenades);
+      renderer.props(snaps.at(-1)!);
+      const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
       renderer.draw(view, players, myId, dt);
-      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, scoped: aiming && me.weapon === 'sniper' });
+      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, scoped: aiming && me.weapon === 'sniper' });
     }
     requestAnimationFrame(frame);
   };

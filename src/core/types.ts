@@ -13,6 +13,7 @@ export interface InputCmd {
   reload: boolean;
   slot: number; // 0 = primary, 1 = pistol
   grenade: string; // id of the grenade thrown now, or ''
+  use: boolean; // pick up a bag
   viewTimeMs: number; // match time the player was seeing
 }
 
@@ -29,6 +30,7 @@ export interface WeaponDef {
   headMultiplier: number;
   fireIntervalSec: number;
   magSize: number;
+  reserve: number; // spare rounds at spawn
   name: string;
   automatic: boolean;
   reloadSec: number;
@@ -46,6 +48,7 @@ export interface PlayerSnapshot {
   health: number;
   alive: boolean;
   ammo: number;
+  reserve: number;
   weapon: string;
   reloading: boolean;
   grenades: Record<string, number>;
@@ -54,7 +57,7 @@ export interface PlayerSnapshot {
   lastSeq: number;
 }
 export interface ThrownSnapshot { id: number; kind: string; pos: Vec3 }
-export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[]; grenades: ThrownSnapshot[] }
+export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[]; grenades: ThrownSnapshot[]; bags: { id: number; pos: Vec3 }[] }
 
 export type MatchEvent =
   | { type: 'kill'; killer: PlayerId; victim: PlayerId }
@@ -65,4 +68,5 @@ export type MatchEvent =
   | { type: 'throw'; by: PlayerId; kind: string; pos: Vec3 }
   | { type: 'explode'; kind: string; pos: Vec3 }
   | { type: 'flash'; id: PlayerId; seconds: number }
+  | { type: 'loot'; by: PlayerId; health: number }
   | { type: 'matchEnd' };
