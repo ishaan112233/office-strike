@@ -1,0 +1,80 @@
+/** Cargo deck: container blocks on a ship deck. Generated from a fixed seed, so every browser builds the same map. */
+import type { Box, MapDef, Vec3 } from '../../core/types';
+
+export const HALF = 160;
+const CELL = 20;
+const HIGH = 2.6;
+const WIDE = 2.45;
+const PAINT = [0xb03a2e, 0x1f618d, 0x1e8449, 0xb9770e, 0x6c3483, 0x7f8c8d, 0xa93226, 0x2874a6];
+
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const boxes: Box[] = [];
+const spawns: Vec3[] = [];
+const random = seeded(20261225);
+const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)]!;
+
+const add = (kind: string, x: number, bottom: number, z: number, w: number, h: number, d: number, color?: number) =>
+  boxes.push({ kind, color, center: { x, y: bottom + h / 2, z }, size: { x: w, y: h, z: d } });
+
+function container(x: number, z: number, alongX: boolean, level = 0, length = 12.2): void {
+  add('container', x, level * HIGH, z, alongX ? length : WIDE, HIGH, alongX ? WIDE : length, pick(PAINT));
+}
+
+/** Steps a player can walk up (each below the step height) onto a container roof. */
+function stairs(x: number, z: number): void {
+  const steps = 9;
+  for (let i = 0; i < steps; i++) add('stairs', x - (steps - 1 - i) * 0.55, 0, z, 0.55, ((i + 1) * HIGH) / steps, 1.6);
+}
+
+const crate = (x: number, z: number, size = 1.2, bottom = 0) => add('crate', x, bottom, z, size, size, size);
+const barrel = (x: number, z: number) => add('barrel', x, 0, z, 0.8, 1.15, 0.8, pick([0xc0392b, 0x2471a3, 0xd4ac0d]));
+
+const layouts: ((x: number, z: number) => void)[] = [
+  (x, z) => { container(x, z - 4, true); container(x, z + 4, true); crate(x + 2, z); },
+  (x, z) => { container(x - 4, z, false); container(x - 4, z, false, 1); container(x + 4, z + 1, false); },
+  (x, z) => { container(x + 1.5, z, true); stairs(x - 4.9, z); crate(x + 9, z + 3, 1.2); },
+  (x, z) => { container(x - 3, z - 3, true, 0, 6.1); container(x + 3, z + 3, false, 0, 6.1); barrel(x, z); barrel(x + 1, z + 0.3); },
+  (x, z) => { crate(x, z, 1.8); crate(x + 1.9, z, 1.2); crate(x, z, 1, 1.8); crate(x - 5, z + 5); barrel(x + 6, z - 5); barrel(x + 6.9, z - 4.6); },
+  (x, z) => { container(x, z, false); container(x, z, false, 1); container(x + 2.5, z, false); },
+  (x, z) => { container(x, z, true); container(x, z, true, 1); crate(x - 7.6, z); crate(x + 7.6, z + 1); },
+];
+
+// deck and sides
+add('deck', 0, -1, 0, HALF * 2, 1, HALF * 2);
+for (const side of [-1, 1]) {
+  add('rail', 0, 0, side * HALF, HALF * 2, 1.3, 0.4);
+  add('rail', side * HALF, 0, 0, 0.4, 1.3, HALF * 2);
+}
+
+// container blocks; lanes are staggered so only the centre lane runs the whole deck
+const count = (HALF * 2) / CELL;
+for (let i = 0; i < count; i++) {
+  for (let j = 0; j < count; j++) {
+    const stagger = (j % 2 ? 1 : -1) * 3;
+    const x = -HALF + CELL * (i + 0.5) + stagger;
+    const z = -HALF + CELL * (j + 0.5);
+    if (Math.abs(x) < 8) continue; // centre lane: the long sniper view
+    const plaza = Math.abs(x) < 26 && Math.abs(z) < 22;
+    if (plaza) { crate(x, z, 1.2); barrel(x + 3, z + 2); continue; }
+    pick(layouts)(x, z);
+    if (i % 3 === 1 && j % 3 === 1) spawns.push({ x, y: 0, z: z + 8.5 });
+  }
+}
+// cover along the centre lane, and two gantry cranes
+for (let z = -130; z <= 130; z += 26) crate((z / 26) % 2 ? 4 : -4, z, 1.3);
+for (const z of [-60, 70]) {
+  for (const x of [-14, 14]) add('crane', x, 0, z, 1.6, 18, 1.6);
+  add('crane', 0, 18, z, 34, 1.8, 2);
+}
+spawns.push({ x: 0, y: 0, z: 12 }, { x: 0, y: 0, z: -12 }, { x: 5, y: 0, z: 140 }, { x: -5, y: 0, z: -140 });
+
+export const cargoDeck: MapDef = { id: 'cargo-deck', boxes, spawns };

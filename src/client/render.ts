@@ -1,84 +1,144 @@
 import * as THREE from 'three';
-import { EYE, HEAD_RADIUS, HEIGHT, PLAYER_RADIUS } from '../core/constants';
-import type { Body, MapDef, PlayerSnapshot } from '../core/types';
+import { EYE } from '../core/constants';
+import type { Body, MapDef, MatchEvent, PlayerSnapshot, Vec3 } from '../core/types';
+import type { Assets, GunId } from './scene/assets';
+import { createEffects } from './scene/effects';
+import { createSoldierFactory, type Soldier } from './scene/soldier';
+import { createViewModel } from './scene/viewModel';
+import { createWorld } from './scene/world';
 
-/** Geometries and materials are made once and shared, so respawns do not use more memory. */
-function createPlayerFactory(): () => THREE.Group {
-  const bodyHeight = HEIGHT.stand - 2 * HEAD_RADIUS;
-  const bodyShape = new THREE.CapsuleGeometry(PLAYER_RADIUS, bodyHeight - 2 * PLAYER_RADIUS);
-  const headShape = new THREE.SphereGeometry(HEAD_RADIUS);
-  const gunShape = new THREE.BoxGeometry(0.1, 0.12, 0.8);
-  const shirt = new THREE.MeshLambertMaterial({ color: 0xc2703d });
-  const skin = new THREE.MeshLambertMaterial({ color: 0xe8c39e });
-  const metal = new THREE.MeshLambertMaterial({ color: 0x222222 });
-
-  return () => {
-    const group = new THREE.Group();
-    const body = new THREE.Mesh(bodyShape, shirt);
-    body.position.y = bodyHeight / 2;
-    const head = new THREE.Mesh(headShape, skin);
-    head.position.y = HEIGHT.stand - HEAD_RADIUS;
-    const gun = new THREE.Mesh(gunShape, metal);
-    gun.position.set(0.25, 1.2, -0.5);
-    group.add(body, head, gun);
-    return group;
-  };
+export const BASE_FOV = 78;
+export interface View {
+  me: Body;
+  yaw: number;
+  pitch: number;
+  weapon: GunId;
+  aiming: boolean;
+  speed: number;
+  reloading: boolean;
+  alive: boolean;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, map: MapDef) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9ec9e8);
-  const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 1000);
+export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: Assets, quality: 'high' | 'low') {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'high' });
+  renderer.setPixelRatio(quality === 'high' ? Math.min(devicePixelRatio, 1.5) : 0.75);
+  renderer.shadowMap.enabled = quality === 'high';
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.autoClear = false;
+
+  const world = createWorld(map, quality === 'high');
+  const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.08, 1200);
   camera.rotation.order = 'YXZ';
-  const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-  sun.position.set(30, 60, 20);
-  scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x886644, 1.2));
+  const gun = createViewModel(assets);
+  const effects = createEffects(world.scene);
+  const makeSoldier = createSoldierFactory(assets);
+  const soldiers = new Map<string, Soldier>();
+  let myId = '';
+  let flashAtMuzzle = false;
 
-  map.boxes.forEach((b, i) => {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(b.size.x, b.size.y, b.size.z),
-      new THREE.MeshLambertMaterial({ color: i === 0 ? 0xb9a27c : 0x7a6a55 }),
-    );
-    mesh.position.set(b.center.x, b.center.y, b.center.z);
-    scene.add(mesh);
-  });
+  const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
+  /** my gun's muzzle, placed in the world */
+  const myMuzzle = () => gun.muzzleOffset().applyQuaternion(camera.quaternion).add(camera.position);
 
-  const playerModel = createPlayerFactory();
-  const others = new Map<string, THREE.Group>();
+  function resize(): number {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    const size = renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+    return camera.aspect;
+  }
+
+  function syncSoldiers(players: PlayerSnapshot[], dt: number): void {
+    const seen = new Set<string>();
+    for (const [index, p] of players.entries()) {
+      if (p.id === myId) continue;
+      seen.add(p.id);
+      let soldier = soldiers.get(p.id);
+      if (!soldier) {
+        soldier = makeSoldier(index);
+        soldier.root.position.set(p.pos.x, p.pos.y, p.pos.z);
+        soldiers.set(p.id, soldier);
+        world.scene.add(soldier.root);
+      }
+      soldier.update(p, dt);
+    }
+    for (const [id, soldier] of soldiers) {
+      if (seen.has(id)) continue;
+      world.scene.remove(soldier.root);
+      soldier.dispose();
+      soldiers.delete(id);
+    }
+  }
 
   return {
-    draw(me: Body, yaw: number, pitch: number, players: PlayerSnapshot[], myId: string): void {
-      const { clientWidth: w, clientHeight: h } = canvas;
-      if (canvas.width !== w || canvas.height !== h) {
-        renderer.setSize(w, h, false);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
+    camera,
+    events(events: MatchEvent[]): void {
+      if (document.hidden) return; // nothing is drawn, so effects would only pile up
+      for (const e of events) {
+        if (e.type === 'shot') {
+          if (e.by === myId) {
+            gun.fire();
+            flashAtMuzzle = true;
+          } else {
+            const from = soldiers.get(e.by)?.muzzle() ?? vector(e.pos);
+            effects.flash(from, 0.6);
+          }
+        } else if (e.type === 'impact') {
+          const from = e.by === myId ? myMuzzle() : (soldiers.get(e.by)?.muzzle() ?? vector(e.from));
+          effects.tracer(from, vector(e.pos));
+          if (e.surface !== 'none') effects.impact(e.pos, e.normal, e.surface);
+        }
       }
-      camera.position.set(me.pos.x, me.pos.y + (me.crouched ? EYE.crouch : EYE.stand), me.pos.z);
-      camera.rotation.set(pitch, yaw, 0);
+    },
+    draw(view: View, players: PlayerSnapshot[], id: string, dt: number): void {
+      myId = id;
+      const aspect = resize();
+      const eye = view.alive ? (view.me.crouched ? EYE.crouch : EYE.stand) : 0.5;
+      const y = view.me.pos.y + eye;
+      // ease the height, so stairs and crouching do not jolt the view
+      const height = Math.abs(camera.position.y - y) > 2 ? y : camera.position.y + (y - camera.position.y) * Math.min(1, dt * 18);
+      camera.position.set(view.me.pos.x, height, view.me.pos.z);
+      camera.rotation.set(view.pitch, view.yaw, view.alive ? 0 : 0.35);
+      const fov = view.aiming ? (view.weapon === 'sniper' ? 18 : 58) : BASE_FOV;
+      camera.fov += (fov - camera.fov) * Math.min(1, dt * 14);
+      camera.updateProjectionMatrix();
 
-      const seen = new Set<string>();
-      for (const p of players) {
-        if (p.id === myId || !p.alive) continue;
-        seen.add(p.id);
-        let model = others.get(p.id);
-        if (!model) {
-          model = playerModel();
-          others.set(p.id, model);
-          scene.add(model);
-        }
-        model.position.set(p.pos.x, p.pos.y, p.pos.z);
-        model.rotation.y = p.yaw;
-        model.scale.y = p.crouched ? HEIGHT.crouch / HEIGHT.stand : 1;
+      world.follow(view.me.pos.x, view.me.pos.z);
+      syncSoldiers(players, dt);
+      const scoped = view.aiming && view.weapon === 'sniper';
+      gun.update({ ...view, aspect }, dt);
+      if (flashAtMuzzle) {
+        camera.updateMatrixWorld();
+        effects.flash(myMuzzle(), scoped ? 0.01 : 0.16);
+        flashAtMuzzle = false;
       }
-      for (const [id, model] of others) {
-        if (!seen.has(id)) {
-          scene.remove(model);
-          others.delete(id);
-        }
+      effects.update(dt);
+      renderer.clear();
+      renderer.render(world.scene, camera);
+      if (view.alive && !scoped) {
+        renderer.clearDepth();
+        renderer.render(gun.scene, gun.camera);
       }
-      renderer.render(scene, camera);
+    },
+    /** slow flight over the map, behind the main menu */
+    flyover(seconds: number, players: PlayerSnapshot[] = [], dt = 0.016): void {
+      resize();
+      const angle = seconds * 0.04;
+      camera.fov = 60;
+      camera.position.set(Math.sin(angle) * 62, 17, Math.cos(angle) * 62);
+      camera.lookAt(0, 3, 0);
+      camera.updateProjectionMatrix();
+      world.follow(camera.position.x * 0.4, camera.position.z * 0.4);
+      syncSoldiers(players, dt);
+      renderer.clear();
+      renderer.render(world.scene, camera);
+    },
+    dispose(): void {
+      renderer.dispose();
     },
   };
 }
+export type Renderer = ReturnType<typeof createRenderer>;

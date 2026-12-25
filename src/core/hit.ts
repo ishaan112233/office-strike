@@ -53,3 +53,19 @@ export function segmentPlayer(from: Vec3, to: Vec3, feet: Vec3, crouched: boolea
   const body = segmentUpright(from, to, feet, PLAYER_RADIUS, height - 2 * HEAD_RADIUS - PLAYER_RADIUS, PLAYER_RADIUS);
   return body === null ? null : { t: body, head: false };
 }
+
+/** Outward direction of the box face nearest to a point on its surface. */
+export function faceNormal(point: Vec3, box: Box): Vec3 {
+  let best: Vec3 = { x: 0, y: 1, z: 0 };
+  let gap = Infinity;
+  for (const k of ['x', 'y', 'z'] as const) {
+    for (const side of [-1, 1]) {
+      const distance = Math.abs(point[k] - (box.center[k] + (side * box.size[k]) / 2));
+      if (distance < gap) {
+        gap = distance;
+        best = { x: 0, y: 0, z: 0, [k]: side };
+      }
+    }
+  }
+  return best;
+}

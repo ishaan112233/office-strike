@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createMatch, type Match } from '../../src/core/match';
 import { createMover, type Mover } from '../../src/core/movement';
 import type { MapDef, MatchEvent } from '../../src/core/types';
-import { rifle } from '../../src/content/weapons/rifle';
+import { weapons } from '../../src/content/weapons';
 import { cmd, flatMap } from '../helpers';
 
 const DT = 1 / 60;
@@ -11,7 +11,7 @@ let mover: Mover;
 beforeAll(async () => { mover = await createMover(flatMap); });
 
 const setup = (map: MapDef = flatMap, m: Mover = mover) => {
-  const match = createMatch({ map, mover: m, weapon: rifle });
+  const match = createMatch({ map, mover: m, weapons });
   match.addPlayer('a', 'A');
   match.addPlayer('b', 'B');
   let seq = 0;
@@ -132,7 +132,7 @@ describe('match', () => {
     expect(-player(s.match, 'a').pos.z).toBeLessThan(6.4); // 2 s of walking plus a short burst
   });
   it('ends once at 600 s', () => {
-    const match = createMatch({ map: flatMap, mover, weapon: rifle });
+    const match = createMatch({ map: flatMap, mover, weapons });
     const events: MatchEvent[] = [];
     for (let i = 0; i < 602; i++) events.push(...match.tick(1));
     expect(events.filter((e) => e.type === 'matchEnd')).toHaveLength(1);

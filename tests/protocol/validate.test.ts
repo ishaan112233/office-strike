@@ -26,7 +26,7 @@ describe('parseClientMsg', () => {
     expect(Math.abs(c.yaw)).toBeLessThanOrEqual(Math.PI);
   });
   it('trims names and supplies a default', () => {
-    expect(parseClientMsg('{"t":"hello","name":"  abcdefghijklmnopqrstu "}')).toEqual({ t: 'hello', name: 'abcdefghijklmnop' });
-    expect(parseClientMsg('{"t":"hello","name":"   "}')).toEqual({ t: 'hello', name: 'Player' });
+    expect(parseClientMsg('{"t":"hello","name":"  abcdefghijklmnopqrstu "}')).toEqual({ t: 'hello', name: 'abcdefghijklmnop', primary: 'rifle' });
+    expect(parseClientMsg('{"t":"hello","name":"   "}')).toEqual({ t: 'hello', name: 'Player', primary: 'rifle' });
   });
 });

@@ -1,28 +1,36 @@
-import { testRange } from '../content/maps/testRange';
+import { DEFAULT_MAP, maps } from '../content/maps';
+import { weapons } from '../content/weapons';
 import { TICK_HZ } from '../core/constants';
 import { createLoop } from '../core/loop';
 import { createMover } from '../core/movement';
-import type { Body, InputCmd, Snapshot } from '../core/types';
+import type { Body, InputCmd, MatchEvent, Snapshot } from '../core/types';
 import type { Link } from '../net/clientPeer';
 import { MAX_CMDS_PER_MSG } from '../protocol/messages';
+import { createAudio } from './audio';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { interpolate } from './interpolation';
 import { reconcile } from './prediction';
 import { createRenderer } from './render';
+import type { Assets, GunId } from './scene/assets';
+import { settings } from './settings';
 
 // below the 100 ms rewind limit, so there is room left for network and input delay
 const VIEW_DELAY_MS = 60;
 const HOST_SILENT_MS = 5000;
 const SNAPSHOTS_KEPT = 30;
+const STRIDE_M = 2.2;
 const REDUNDANT_CMDS = Math.min(3, MAX_CMDS_PER_MSG);
 
-export async function startGame(link: Link, name: string): Promise<void> {
-  const canvas = document.getElementById('view') as HTMLCanvasElement;
-  const mover = await createMover(testRange);
-  const renderer = createRenderer(canvas, testRange);
+export interface GameOptions { link: Link; name: string; primary: string; assets: Assets; canvas: HTMLCanvasElement }
+
+export async function startGame({ link, name, primary, assets, canvas }: GameOptions) {
+  const map = maps.get(DEFAULT_MAP);
+  const mover = await createMover(map);
+  const renderer = createRenderer(canvas, map, assets, settings.quality);
   const input = createInput(canvas);
-  const hud = createHud();
+  const audio = createAudio();
+  const hud = createHud(map, (id) => weapons.get(id).name, (id) => weapons.get(id).magSize);
 
   let myId = '';
   let seq = 0;
@@ -32,57 +40,121 @@ export async function startGame(link: Link, name: string): Promise<void> {
   let receivedAt = 0;
   let heardAt = performance.now();
   let over = false;
+  let stopped = false;
+  let walked = 0;
+  let speed = 0;
+  const strides = new Map<string, { x: number; z: number; walked: number }>();
 
   const viewTime = () => (snaps.at(-1)?.timeMs ?? 0) + (performance.now() - receivedAt) - VIEW_DELAY_MS;
+  const mine = () => snaps.at(-1)?.players.find((p) => p.id === myId);
+  const ear = () => ({ x: body?.pos.x ?? 0, z: body?.pos.z ?? 0, yaw: input.look().yaw });
+
+  function onEvents(events: MatchEvent[]): void {
+    renderer.events(events);
+    hud.events(events);
+    for (const e of events) {
+      if (e.type === 'shot') audio.shot(e.weapon, e.pos, ear());
+      if (e.type === 'impact' && e.surface === 'world') audio.impact(e.pos, ear());
+      if (e.type === 'hit' && e.by === myId) audio.hitMarker(false);
+      if (e.type === 'kill' && e.killer === myId) audio.hitMarker(true);
+      if (e.type === 'hit' && e.on === myId) {
+        audio.hurt();
+        hud.hurt(snaps.at(-1)?.players.find((p) => p.id === e.by)?.pos ?? null, ear());
+      }
+    }
+  }
 
   link.onMessage((msg) => {
     if (msg.t === 'welcome') myId = msg.id;
     else if (msg.t === 'full') hud.notice('This room is full.');
-    else if (msg.t === 'events') hud.events(msg.events);
+    else if (msg.t === 'events') onEvents(msg.events);
     else if (msg.t === 'snap') {
+      if (performance.now() - heardAt > HOST_SILENT_MS) hud.notice('');
       heardAt = performance.now();
       over = msg.snap.remainingSec === 0;
       if (msg.snap.timeMs <= (snaps.at(-1)?.timeMs ?? -1)) return; // late packet
+      const before = mine();
       snaps = [...snaps, msg.snap].slice(-SNAPSHOTS_KEPT);
       receivedAt = performance.now();
-      const me = msg.snap.players.find((p) => p.id === myId);
+      const me = mine();
       if (!me) return;
+      if (me.alive && !before?.alive) input.face(me.yaw || Math.atan2(me.pos.x, me.pos.z)); // spawn looking inwards
+      if (me.reloading && !before?.reloading) audio.reload();
       pending = pending.filter((c) => c.seq > me.lastSeq);
       const server = { pos: me.pos, velY: me.velY, crouched: me.crouched };
       body = me.alive ? reconcile(server, me.lastSeq, pending, mover, 1 / TICK_HZ) : server;
-      hud.update(msg.snap, me);
+      hud.update(msg.snap, me, input.held('Tab'));
     }
   });
   link.onClose(() => {
     document.exitPointerLock();
     hud.notice('The host closed this room.');
   });
-  link.send({ t: 'hello', name });
+  link.send({ t: 'hello', name, primary });
 
   const loop = createLoop(TICK_HZ, (dt) => {
-    const me = snaps.at(-1)?.players.find((p) => p.id === myId);
+    const me = mine();
     if (!body || !me || over) return;
     const cmd = input.command(++seq, viewTime());
     pending = [...pending, cmd].slice(-TICK_HZ);
-    if (me.alive) body = mover.step(body, cmd, dt);
+    if (me.alive) {
+      const from = body.pos;
+      body = mover.step(body, cmd, dt);
+      const moved = Math.hypot(body.pos.x - from.x, body.pos.z - from.z);
+      speed = moved / dt;
+      walked += moved;
+      if (walked > STRIDE_M && !body.crouched) {
+        audio.step(body.pos, ear());
+        walked = 0;
+      }
+    } else speed = 0;
     link.send({ t: 'input', cmds: pending.slice(-REDUNDANT_CMDS) });
   });
   let last = performance.now();
-  setInterval(() => {
+  const ticker = setInterval(() => {
     const now = performance.now();
     loop.advance((now - last) / 1000);
     if (myId && now - heardAt > HOST_SILENT_MS) hud.notice('Lost connection to the host.');
     last = now;
   }, 1000 / 120);
 
-  const frame = () => {
+  let drawn = performance.now();
+  const frame = (now: number) => {
+    if (stopped) return;
+    const dt = Math.min(0.1, Math.max(0.001, (now - drawn) / 1000));
+    drawn = now;
     const look = input.look();
-    if (body) renderer.draw(body, look.yaw, look.pitch, interpolate(snaps, viewTime()), myId);
+    const me = mine();
+    if (body && me) {
+      const players = interpolate(snaps, viewTime());
+      for (const p of players) {
+        if (p.id === myId || !p.alive || p.crouched) continue;
+        const s = strides.get(p.id) ?? { x: p.pos.x, z: p.pos.z, walked: 0 };
+        s.walked += Math.min(1, Math.hypot(p.pos.x - s.x, p.pos.z - s.z));
+        if (s.walked > STRIDE_M) audio.step(p.pos, ear());
+        strides.set(p.id, { x: p.pos.x, z: p.pos.z, walked: s.walked % STRIDE_M });
+      }
+      const aiming = look.aiming && me.alive && !me.reloading;
+      const view = { me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive };
+      renderer.draw(view, players, myId, dt);
+      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, scoped: aiming && me.weapon === 'sniper' });
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 
   if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
-    Object.assign(window, { __state: () => ({ myId, snap: snaps.at(-1) }) });
+    Object.assign(window, { __state: () => ({ myId, snap: snaps.at(-1) }), __face: input.face });
   }
+
+  return {
+    locked: input.locked,
+    stop(): void {
+      stopped = true;
+      clearInterval(ticker);
+      link.close();
+      renderer.dispose();
+    },
+  };
 }
+export type Game = Awaited<ReturnType<typeof startGame>>;

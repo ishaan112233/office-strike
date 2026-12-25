@@ -10,10 +10,13 @@ export interface InputCmd {
   sprint: boolean;
   crouch: boolean;
   fire: boolean;
+  reload: boolean;
+  slot: number; // 0 = primary, 1 = pistol
   viewTimeMs: number; // match time the player was seeing
 }
 
-export interface Box { center: Vec3; size: Vec3 }
+/** `kind` and `color` only affect how a box is drawn. */
+export interface Box { center: Vec3; size: Vec3; kind?: string; color?: number }
 export interface MapDef { id: string; boxes: Box[]; spawns: Vec3[] }
 export interface Body { pos: Vec3; velY: number; crouched: boolean } // pos = feet
 
@@ -25,6 +28,8 @@ export interface WeaponDef {
   headMultiplier: number;
   fireIntervalSec: number;
   magSize: number;
+  name: string;
+  automatic: boolean;
   reloadSec: number;
 }
 
@@ -40,6 +45,8 @@ export interface PlayerSnapshot {
   health: number;
   alive: boolean;
   ammo: number;
+  weapon: string;
+  reloading: boolean;
   kills: number;
   deaths: number;
   lastSeq: number;
@@ -50,4 +57,6 @@ export type MatchEvent =
   | { type: 'kill'; killer: PlayerId; victim: PlayerId }
   | { type: 'hit'; by: PlayerId; on: PlayerId; damage: number }
   | { type: 'respawn'; id: PlayerId }
+  | { type: 'shot'; by: PlayerId; weapon: string; pos: Vec3 }
+  | { type: 'impact'; by: PlayerId; from: Vec3; pos: Vec3; normal: Vec3; surface: 'world' | 'player' | 'none' }
   | { type: 'matchEnd' };

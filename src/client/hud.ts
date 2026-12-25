@@ -1,36 +1,104 @@
-import type { MatchEvent, PlayerSnapshot, Snapshot } from '../core/types';
+import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
+import type { MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
+import { createMinimap } from './ui/minimap';
 
-const byId = (id: string) => document.getElementById(id)!;
+const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-export function createHud() {
+/** Restarts a CSS animation on an element. */
+function flash(el: HTMLElement): void {
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+
+export function createHud(map: MapDef, weaponName: (id: string) => string, magSize: (id: string) => number) {
   const names = new Map<string, string>();
+  const minimap = createMinimap(byId<HTMLCanvasElement>('minimap'), map);
+  let myId = '';
+  let diedAt = 0;
+  let killedBy = '';
+  let players: PlayerSnapshot[] = [];
   byId('hud').hidden = false;
+  byId('kills').replaceChildren();
+
+  const nameOf = (id: string) => names.get(id) ?? '?';
+  const ranked = () => [...players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+
+  function scoreboard(open: boolean, title: string): void {
+    const board = byId('board');
+    board.hidden = !open;
+    if (!open) return;
+    byId('boardTitle').textContent = title;
+    byId('rows').replaceChildren(
+      ...ranked().map((p, i) => {
+        const row = document.createElement('tr');
+        if (p.id === myId) row.className = 'me';
+        for (const value of [i + 1, p.name, p.kills, p.deaths]) row.insertCell().textContent = String(value);
+        return row;
+      }),
+    );
+  }
 
   return {
-    update(snap: Snapshot, me: PlayerSnapshot): void {
+    update(snap: Snapshot, me: PlayerSnapshot, showBoard: boolean): void {
+      myId = me.id;
+      players = snap.players;
       for (const p of snap.players) names.set(p.id, p.name);
-      byId('health').textContent = me.alive ? `Health ${me.health}` : 'You died. Respawning...';
-      byId('ammo').textContent = me.ammo ? `Ammo ${me.ammo}` : 'Reloading...';
+      const health = Math.max(0, me.health);
+      byId('healthValue').textContent = String(health);
+      byId('healthBar').style.width = `${(health / MAX_HEALTH) * 100}%`;
+      byId('healthBar').classList.toggle('low', health <= 35);
+      byId('ammoValue').textContent = me.reloading ? '--' : String(me.ammo);
+      byId('ammoMax').textContent = `/ ${magSize(me.weapon)}`;
+      byId('weapon').textContent = me.reloading ? 'Reloading' : weaponName(me.weapon);
       const left = Math.ceil(snap.remainingSec);
-      byId('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-      byId('score').textContent = [...snap.players]
-        .sort((a, b) => b.kills - a.kills)
-        .slice(0, 5)
-        .map((p) => `${p.name}  ${p.kills}/${p.deaths}`)
-        .join('\n');
+      byId('clock').textContent = clock(left);
+      const best = ranked();
+      const mine = snap.players.find((p) => p.id === myId);
+      byId('score').textContent = `Kills ${mine?.kills ?? 0}   Leader ${best[0]?.name ?? ''} ${best[0]?.kills ?? 0}`;
+      byId('death').hidden = me.alive || left === 0;
+      if (me.alive) diedAt = 0;
+      else {
+        diedAt ||= performance.now();
+        byId('deathBy').textContent = killedBy ? `Killed by ${killedBy}` : 'You died';
+        byId('respawn').textContent = `Respawn in ${Math.max(1, Math.ceil(RESPAWN_SEC - (performance.now() - diedAt) / 1000))}`;
+      }
+      scoreboard(showBoard || left === 0, left === 0 ? `Match over. Winner: ${best[0]?.name ?? ''}` : `Scoreboard  ·  ${clock(left)}`);
     },
     events(events: MatchEvent[]): void {
       for (const e of events) {
-        if (e.type === 'matchEnd') byId('notice').textContent = 'Match over';
+        if (e.type === 'hit' && e.by === myId) flash(byId('hitmarker'));
         if (e.type !== 'kill') continue;
+        if (e.victim === myId) killedBy = nameOf(e.killer);
         const line = document.createElement('div');
-        line.textContent = `${names.get(e.killer) ?? '?'} killed ${names.get(e.victim) ?? '?'}`;
+        line.textContent = `${nameOf(e.killer)}  ⌖  ${nameOf(e.victim)}`;
+        if (e.killer === myId) {
+          line.className = 'me';
+          byId('banner').textContent = `You killed ${nameOf(e.victim)}`;
+          flash(byId('banner'));
+        }
         byId('kills').prepend(line);
-        setTimeout(() => line.remove(), 5000);
+        setTimeout(() => line.remove(), 6000);
       }
+    },
+    /** red glow and an arrow towards where the shot came from */
+    hurt(from: Vec3 | null, me: { x: number; z: number; yaw: number }): void {
+      flash(byId('damage'));
+      if (!from) return;
+      const angle = Math.atan2(from.x - me.x, -(from.z - me.z)) + me.yaw;
+      byId('direction').style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
+      flash(byId('direction'));
+    },
+    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number }): void {
+      byId('scope').hidden = !view.scoped;
+      byId('cross').hidden = view.aiming;
+      byId('cross').style.setProperty('--gap', `${6 + view.speed * 2.5}px`);
+      minimap(x, z, yaw);
     },
     notice(text: string): void {
       byId('notice').textContent = text;
     },
   };
 }
+export type Hud = ReturnType<typeof createHud>;

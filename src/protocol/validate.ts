@@ -1,3 +1,4 @@
+import { PRIMARY_IDS } from '../content/weapons';
 import type { InputCmd } from '../core/types';
 import { MAX_CMDS_PER_MSG, MAX_MSG_BYTES, NAME_MAX, type ClientMsg } from './messages';
 
@@ -7,7 +8,7 @@ const clamp = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v))
 
 function parseCmd(v: unknown): InputCmd | null {
   if (!isRecord(v)) return null;
-  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire } = v;
+  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire, reload, slot } = v;
   const numbers = [seq, moveX, moveZ, yaw, pitch, viewTimeMs];
   if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   return {
@@ -20,6 +21,8 @@ function parseCmd(v: unknown): InputCmd | null {
     sprint: sprint === true,
     crouch: crouch === true,
     fire: fire === true,
+    reload: reload === true,
+    slot: slot === 1 ? 1 : 0,
   };
 }
 
@@ -34,7 +37,11 @@ export function parseClientMsg(raw: string): ClientMsg | null {
   }
   if (!isRecord(msg)) return null;
   if (msg.t === 'hello' && typeof msg.name === 'string') {
-    return { t: 'hello', name: msg.name.trim().slice(0, NAME_MAX) || 'Player' };
+    return {
+      t: 'hello',
+      name: msg.name.trim().slice(0, NAME_MAX) || 'Player',
+      primary: PRIMARY_IDS.includes(msg.primary as string) ? (msg.primary as string) : PRIMARY_IDS[0]!,
+    };
   }
   if (msg.t !== 'input' || !Array.isArray(msg.cmds) || msg.cmds.length > MAX_CMDS_PER_MSG) return null;
   const cmds = msg.cmds.map(parseCmd);

@@ -1,7 +1,7 @@
 import { stepBullet, type Projectile } from './ballistics';
 import { EYE, MATCH_SEC, MAX_HEALTH, MAX_REWIND_MS, RESPAWN_SEC } from './constants';
 import { createHistory } from './history';
-import { segmentBox, segmentPlayer } from './hit';
+import { faceNormal, segmentBox, segmentPlayer } from './hit';
 import { isSprinting, type Mover } from './movement';
 import { pickSpawn } from './spawn';
 import type { Body, InputCmd, MapDef, MatchEvent, PlayerId, Snapshot, Vec3, WeaponDef } from './types';
@@ -19,8 +19,11 @@ interface Player {
   pitch: number;
   health: number;
   alive: boolean;
-  ammo: number;
-  cooldown: number;
+  loadout: WeaponDef[];
+  slot: number;
+  mags: number[];
+  triggerHeld: boolean;
+  cooldowns: number[];
   reloadLeft: number;
   respawnLeft: number;
   kills: number;
@@ -31,12 +34,18 @@ interface Player {
   queue: InputCmd[];
   history: ReturnType<typeof createHistory>;
 }
-interface Bullet extends Projectile { owner: PlayerId; rewindMs: number; age: number }
+interface Bullet extends Projectile { owner: PlayerId; weapon: WeaponDef; from: Vec3; rewindMs: number; age: number }
 
-export interface MatchOptions { map: MapDef; mover: Mover; weapon: WeaponDef }
+/** Weapons a player can carry, by id. `primaries` are the choices offered at spawn. */
+export interface Arsenal { get(id: string): WeaponDef }
+export const DEFAULT_PRIMARY = 'rifle';
+export const SIDEARM = 'pistol';
+const UP: Vec3 = { x: 0, y: 1, z: 0 };
+
+export interface MatchOptions { map: MapDef; mover: Mover; weapons: Arsenal }
 export type Match = ReturnType<typeof createMatch>;
 
-export function createMatch({ map, mover, weapon }: MatchOptions) {
+export function createMatch({ map, mover, weapons }: MatchOptions) {
   const players = new Map<PlayerId, Player>();
   let bullets: Bullet[] = [];
   let timeMs = 0;
@@ -49,27 +58,52 @@ export function createMatch({ map, mover, weapon }: MatchOptions) {
     p.body = { pos: pickSpawn(map.spawns, enemiesOf(p.id)), velY: 0, crouched: false };
     p.health = MAX_HEALTH;
     p.alive = true;
-    p.ammo = weapon.magSize;
-    p.cooldown = 0;
+    p.mags = p.loadout.map((w) => w.magSize);
+    p.slot = 0;
+    p.triggerHeld = false;
+    p.cooldowns = p.loadout.map(() => 0);
     p.reloadLeft = 0;
     p.history.clear();
     p.history.push({ timeMs, pos: p.body.pos, crouched: false });
   }
 
-  function fire(p: Player, cmd: InputCmd): void {
+  const held = (p: Player): WeaponDef => p.loadout[p.slot]!;
+
+  function fire(p: Player, cmd: InputCmd, events: MatchEvent[]): void {
+    const weapon = held(p);
     const cos = Math.cos(cmd.pitch);
     const dir = { x: -Math.sin(cmd.yaw) * cos, y: Math.sin(cmd.pitch), z: -Math.cos(cmd.yaw) * cos };
     const speed = weapon.muzzleSpeed;
+    const pos = { x: p.body.pos.x, y: p.body.pos.y + (p.body.crouched ? EYE.crouch : EYE.stand), z: p.body.pos.z };
     bullets.push({
       owner: p.id,
-      pos: { x: p.body.pos.x, y: p.body.pos.y + (p.body.crouched ? EYE.crouch : EYE.stand), z: p.body.pos.z },
+      weapon,
+      from: pos,
+      pos,
       vel: { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed },
       rewindMs: Math.min(MAX_REWIND_MS, Math.max(0, timeMs - cmd.viewTimeMs)),
       age: 0,
     });
-    p.ammo--;
-    p.cooldown += weapon.fireIntervalSec;
-    if (p.ammo === 0) p.reloadLeft = weapon.reloadSec;
+    events.push({ type: 'shot', by: p.id, weapon: weapon.id, pos });
+    p.mags[p.slot] = p.mags[p.slot]! - 1;
+    p.cooldowns[p.slot] = p.cooldowns[p.slot]! + weapon.fireIntervalSec;
+    if (p.mags[p.slot] === 0) p.reloadLeft = weapon.reloadSec;
+  }
+
+  function updateWeapon(p: Player, cmds: InputCmd[], dt: number): void {
+    const cmd = cmds.at(-1);
+    if (cmd && cmd.slot !== p.slot && p.loadout[cmd.slot]) {
+      p.slot = cmd.slot;
+      p.reloadLeft = 0;
+    }
+    if (p.reloadLeft > 0) {
+      p.reloadLeft -= dt;
+      if (p.reloadLeft <= 1e-9) p.mags[p.slot] = held(p).magSize;
+    } else if (cmds.some((c) => c.reload) && p.mags[p.slot]! < held(p).magSize) {
+      p.reloadLeft = held(p).reloadSec;
+    } else if (p.mags[p.slot] === 0) {
+      p.reloadLeft = held(p).reloadSec; // empty after switching back
+    }
   }
 
   function updatePlayer(p: Player, dt: number, events: MatchEvent[]): void {
@@ -79,7 +113,6 @@ export function createMatch({ map, mover, weapon }: MatchOptions) {
     p.credit -= cmds.length;
     const cmd = cmds.at(-1);
     if (cmd) p.lastSeq = cmd.seq;
-    const shot = cmds.find((c) => c.fire && !isSprinting(c));
     if (!p.alive) {
       p.respawnLeft -= dt;
       if (p.respawnLeft <= 1e-9) {
@@ -88,18 +121,22 @@ export function createMatch({ map, mover, weapon }: MatchOptions) {
       }
       return;
     }
-    p.cooldown = Math.max(shot ? -1e-9 : 0, p.cooldown - dt);
-    if (p.reloadLeft > 0) {
-      p.reloadLeft -= dt;
-      if (p.reloadLeft <= 1e-9) p.ammo = weapon.magSize;
-    }
+    const shot = cmds.find((c) => c.fire && !isSprinting(c));
+    // each gun keeps its own delay, so switching neither blocks the other gun nor skips the wait
+    p.cooldowns = p.cooldowns.map((left, slot) => Math.max(shot && slot === p.slot ? -1e-9 : 0, left - dt));
+    updateWeapon(p, cmds, dt);
     for (const c of cmds) {
       p.yaw = c.yaw;
       p.pitch = c.pitch;
       p.body = mover.step(p.body, c, dt);
     }
     p.history.push({ timeMs, pos: p.body.pos, crouched: p.body.crouched });
-    if (shot && p.ammo > 0 && p.cooldown <= 1e-9) fire(p, shot);
+    const canPull = held(p).automatic || !p.triggerHeld;
+    if (shot && canPull && p.reloadLeft <= 0 && p.mags[p.slot]! > 0 && p.cooldowns[p.slot]! <= 1e-9) {
+      fire(p, shot, events);
+      p.triggerHeld = true;
+    }
+    if (cmd && !cmd.fire) p.triggerHeld = false;
   }
 
   function damage(target: Player, by: PlayerId, amount: number, events: MatchEvent[]): void {
@@ -114,11 +151,20 @@ export function createMatch({ map, mover, weapon }: MatchOptions) {
     events.push({ type: 'kill', killer: by, victim: target.id });
   }
 
+  const between = (a: Vec3, b: Vec3, t: number): Vec3 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+
   /** Moves a bullet one tick. Returns false when it is used up. */
   function updateBullet(b: Bullet, dt: number, events: MatchEvent[]): boolean {
-    const next = stepBullet(b, weapon.dragK, dt);
+    const next = stepBullet(b, b.weapon.dragK, dt);
     let nearest = Infinity;
-    for (const box of map.boxes) nearest = Math.min(nearest, segmentBox(b.pos, next.pos, box) ?? Infinity);
+    let wall: (typeof map.boxes)[number] | undefined;
+    for (const box of map.boxes) {
+      const t = segmentBox(b.pos, next.pos, box);
+      if (t !== null && t < nearest) {
+        nearest = t;
+        wall = box;
+      }
+    }
     let victim: { player: Player; head: boolean } | undefined;
     for (const p of players.values()) {
       if (!p.alive || p.id === b.owner) continue;
@@ -129,20 +175,30 @@ export function createMatch({ map, mover, weapon }: MatchOptions) {
         victim = { player: p, head: hit.head };
       }
     }
-    if (victim) damage(victim.player, b.owner, weapon.damage * (victim.head ? weapon.headMultiplier : 1), events);
-    if (nearest !== Infinity) return false;
+    const report = (pos: Vec3, surface: 'world' | 'player' | 'none', normal = UP) =>
+      events.push({ type: 'impact', by: b.owner, from: b.from, pos, normal, surface });
+    if (nearest !== Infinity) {
+      const pos = between(b.pos, next.pos, nearest);
+      if (victim) {
+        report(pos, 'player');
+        damage(victim.player, b.owner, b.weapon.damage * (victim.head ? b.weapon.headMultiplier : 1), events);
+      } else report(pos, 'world', faceNormal(pos, wall!));
+      return false;
+    }
     b.pos = next.pos;
     b.vel = next.vel;
     b.age += dt;
-    return b.age < BULLET_LIFE_SEC;
+    if (b.age < BULLET_LIFE_SEC) return true;
+    report(b.pos, 'none');
+    return false;
   }
 
   return {
-    addPlayer(id: PlayerId, name: string): void {
+    addPlayer(id: PlayerId, name: string, primary = DEFAULT_PRIMARY): void {
       if (players.has(id)) return;
       const p: Player = {
         id, name, body: { pos: { x: 0, y: 0, z: 0 }, velY: 0, crouched: false }, yaw: 0, pitch: 0, health: 0,
-        alive: false, ammo: 0, cooldown: 0, reloadLeft: 0, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
+        alive: false, loadout: [weapons.get(primary), weapons.get(SIDEARM)], slot: 0, mags: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
         queuedSeq: 0, credit: 0, queue: [], history: createHistory(),
       };
       spawn(p);
@@ -176,7 +232,8 @@ export function createMatch({ map, mover, weapon }: MatchOptions) {
         remainingSec: Math.max(0, MATCH_SEC - timeMs / 1000),
         players: [...players.values()].map((p) => ({
           id: p.id, name: p.name, teamId: p.id, pos: p.body.pos, velY: p.body.velY, yaw: p.yaw, pitch: p.pitch,
-          crouched: p.body.crouched, health: p.health, alive: p.alive, ammo: p.ammo, kills: p.kills,
+          crouched: p.body.crouched, health: p.health, alive: p.alive, ammo: p.mags[p.slot]!, weapon: held(p).id,
+          reloading: p.reloadLeft > 0, kills: p.kills,
           deaths: p.deaths, lastSeq: p.lastSeq,
         })),
       };

@@ -1,7 +1,7 @@
 import type { InputCmd, MatchEvent, PlayerId, Snapshot } from '../core/types';
 
 /** Inputs repeat the last few commands, because the fast channel may lose packets. */
-export type ClientMsg = { t: 'input'; cmds: InputCmd[] } | { t: 'hello'; name: string };
+export type ClientMsg = { t: 'input'; cmds: InputCmd[] } | { t: 'hello'; name: string; primary: string };
 
 export type HostMsg =
   | { t: 'welcome'; id: PlayerId; mapId: string }

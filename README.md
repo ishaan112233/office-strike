@@ -1,4 +1,4 @@
-# fps-shooting
+# fps-shooting (Deckfall)
 
 LAN browser FPS. The host's browser runs the match; a Cloudflare Worker serves the page and room codes.
 
@@ -12,4 +12,9 @@ npm run e2e                       # needs: npx playwright install chromium
 Layout: `src/core` game rules (no DOM or network), `src/content` weapons and maps,
 `src/net` WebRTC, `src/host` host game, `src/client` screen and controls, `signal` room codes.
 
-Testing on two laptops needs an https address, so deploy the Worker first.
+Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus its model and hold
+pose in `src/client/scene` (`assets.ts`, `viewModel.ts`). Add a map: a file in `src/content/maps` and a
+line in its `index.ts`.
+
+Two laptops on one Wi-Fi (not tested yet): `npm run signal -- --ip 0.0.0.0`, then both open
+`http://<host-laptop-ip>:8787`.

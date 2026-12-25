@@ -1,4 +1,5 @@
 import type { InputCmd } from '../core/types';
+import { settings } from './settings';
 
 const SENSITIVITY = 0.0022;
 
@@ -7,26 +8,58 @@ export function createInput(canvas: HTMLCanvasElement) {
   let yaw = 0;
   let pitch = 0;
   let firing = false;
+  let aiming = false;
+  let slot = 0;
+  let reload = false;
+  let clicked = false;
   const locked = () => document.pointerLockElement === canvas;
+  const release = () => { keys.clear(); firing = false; aiming = false; };
 
   canvas.addEventListener('click', () => void canvas.requestPointerLock());
-  addEventListener('keydown', (e) => keys.add(e.code));
+  addEventListener('keydown', (e) => {
+    keys.add(e.code);
+    if (e.code === 'Digit1') slot = 0;
+    if (e.code === 'Digit2') slot = 1;
+    if (e.code === 'KeyR') reload = true;
+    if (e.code === 'Tab' && locked()) e.preventDefault();
+  });
   addEventListener('keyup', (e) => keys.delete(e.code));
-  addEventListener('blur', () => { keys.clear(); firing = false; });
-  addEventListener('mousedown', (e) => { if (e.button === 0 && locked()) firing = true; });
-  addEventListener('mouseup', (e) => { if (e.button === 0) firing = false; });
+  addEventListener('blur', release);
+  document.addEventListener('pointerlockchange', () => { if (!locked()) release(); });
+  addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('mousedown', (e) => {
+    if (!locked()) return;
+    if (e.button === 0) firing = clicked = true;
+    if (e.button === 2) aiming = true;
+  });
+  addEventListener('mouseup', (e) => {
+    if (e.button === 0) firing = false;
+    if (e.button === 2) aiming = false;
+  });
+  addEventListener('wheel', (e) => { if (locked() && e.deltaY) slot = e.deltaY > 0 ? 1 : 0; });
   addEventListener('mousemove', (e) => {
     if (!locked()) return;
-    yaw -= e.movementX * SENSITIVITY;
-    pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * SENSITIVITY));
+    const speed = SENSITIVITY * settings.sensitivity * (aiming ? 0.45 : 1);
+    yaw -= e.movementX * speed;
+    pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * speed));
   });
 
   const axis = (plus: string, minus: string) => Number(keys.has(plus)) - Number(keys.has(minus));
 
   return {
-    look: () => ({ yaw, pitch }),
+    locked,
+    look: () => ({ yaw, pitch, aiming }),
+    face(angle: number): void {
+      yaw = angle;
+      pitch = 0;
+      slot = 0; // a fresh spawn starts with the main gun
+    },
+    held: (code: string) => keys.has(code),
     command(seq: number, viewTimeMs: number): InputCmd {
-      return {
+      // a click shorter than one tick must still fire
+      const fire = firing || clicked;
+      clicked = false;
+      const cmd = {
         seq,
         viewTimeMs,
         yaw,
@@ -35,8 +68,12 @@ export function createInput(canvas: HTMLCanvasElement) {
         moveZ: axis('KeyW', 'KeyS'),
         sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
         crouch: keys.has('KeyC'),
-        fire: firing,
+        fire,
+        reload,
+        slot,
       };
+      reload = false;
+      return cmd;
     },
   };
 }

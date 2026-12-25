@@ -27,7 +27,7 @@ export function createGameHost({ send, ...options }: MatchOptions & { send: Send
       }
       if (!joined.has(id) && joined.size >= MAX_PLAYERS) return send(id, { t: 'full' });
       joined.add(id);
-      match.addPlayer(id, msg.name);
+      match.addPlayer(id, msg.name, msg.primary);
       send(id, { t: 'welcome', id, mapId: options.map.id });
     },
     leave(id: PlayerId): void {

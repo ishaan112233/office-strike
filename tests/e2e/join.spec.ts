@@ -2,6 +2,16 @@ import { expect, test, type Page } from '@playwright/test';
 
 type State = { myId: string; snap?: { timeMs: number; players: { id: string; name: string; pos: { x: number; z: number }; ammo: number }[] } };
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __state?: () => State }).__state?.());
+async function openPlay(page: Page, path = '/') {
+  // software rendering in tests: low graphics keeps the frame rate usable
+  await page.addInitScript(() => localStorage.setItem('fps.settings', '{"quality":"low"}'));
+  await page.goto(path);
+  await page.click('[data-open="play"]');
+}
+const roomCode = async (host: Page) => {
+  await expect(host.locator('#room')).toContainText('Room ', { timeout: 60_000 });
+  return (await host.locator('#room').textContent())!.match(/Room ([A-Z2-9]{6})/)![1]!;
+};
 const player = async (page: Page, name: string) => (await state(page))?.snap?.players.find((p) => p.name === name);
 
 test('host creates a room, a guest joins by code and moves', async ({ browser }) => {
@@ -9,28 +19,40 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   const open = async () => {
     const page = await (await browser.newContext()).newPage();
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto('/');
+    await openPlay(page);
     return page;
   };
   const host = await open();
   await host.fill('#name', 'Hana');
   await host.click('#create');
-  await expect(host.locator('#room')).toContainText('Room ', { timeout: 30_000 });
-  const code = (await host.locator('#room').textContent())!.match(/Room ([A-Z2-9]{6})/)![1]!;
+  const code = await roomCode(host);
 
   const guest = await open();
   await guest.fill('#name', 'Gus');
   await guest.fill('#code', code);
   await guest.click('#join');
   await expect.poll(async () => (await player(host, 'Gus')) !== undefined, { timeout: 30_000 }).toBe(true);
-  await expect(guest.locator('#health')).toContainText('Health 100', { timeout: 30_000 });
+  await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 60_000 });
 
   const before = (await player(host, 'Gus'))!.pos;
+  const walked = async () => {
+    const now = (await player(host, 'Gus'))!.pos;
+    return Math.hypot(now.x - before.x, now.z - before.z);
+  };
+  // held until the player has moved: software rendering makes the pace uneven
   await guest.keyboard.down('KeyW');
-  await guest.waitForTimeout(1500);
+  await expect.poll(walked, { timeout: 30_000 }).toBeGreaterThan(2);
   await guest.keyboard.up('KeyW');
-  const after = (await player(host, 'Gus'))!.pos;
-  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(2);
+
+  // aiming at the other player and firing uses up ammo and is reported to both
+  await guest.click('#resume');
+  await expect(guest.locator('#menu')).toBeHidden();
+  await guest.mouse.down();
+  await guest.waitForTimeout(600);
+  await guest.mouse.up();
+  await expect.poll(async () => (await player(host, 'Gus'))!.ammo, { timeout: 30_000 }).toBeLessThan(30);
+  await guest.keyboard.press('Digit2');
+  await expect(guest.locator('#weapon')).toHaveText('Pistol', { timeout: 30_000 });
 
   await host.screenshot({ path: 'test-results/host.png' });
   await guest.screenshot({ path: 'test-results/guest.png' });
@@ -47,22 +69,21 @@ test('a guest can still join after the host loses the room service for a moment'
     const server = ws.connectToServer();
     drop = () => { void server.close(); void ws.close(); };
   });
-  await host.goto('/');
+  await openPlay(host);
   await host.click('#create');
-  await expect(host.locator('#room')).toContainText('Room ', { timeout: 30_000 });
-  const code = (await host.locator('#room').textContent())!.match(/Room ([A-Z2-9]{6})/)![1]!;
+  const code = await roomCode(host);
   await host.waitForTimeout(1000);
   drop();
   await host.waitForTimeout(4000);
 
   const guest = await (await browser.newContext()).newPage();
-  await guest.goto(`/r/${code}`);
+  await openPlay(guest, `/r/${code}`);
   await guest.click('#join');
-  await expect(guest.locator('#health')).toContainText('Health 100', { timeout: 30_000 });
+  await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 60_000 });
 });
 
 test('a wrong code gives a clear message', async ({ page }) => {
-  await page.goto('/');
+  await openPlay(page);
   await page.fill('#code', 'ZZZZZZ');
   await page.click('#join');
   await expect(page.locator('#status')).toHaveText('No room with that code.');

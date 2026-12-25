@@ -1,0 +1,79 @@
+import { beforeAll, expect, it } from 'vitest';
+import { weapons } from '../../src/content/weapons';
+import { createMatch } from '../../src/core/match';
+import { createMover, type Mover } from '../../src/core/movement';
+import type { MatchEvent } from '../../src/core/types';
+import { cmd, flatMap } from '../helpers';
+
+let mover: Mover;
+beforeAll(async () => { mover = await createMover(flatMap); });
+
+function setup(primary = 'rifle') {
+  const match = createMatch({ map: flatMap, mover, weapons });
+  match.addPlayer('a', 'A', primary);
+  match.addPlayer('b', 'B');
+  let seq = 0;
+  const events: MatchEvent[] = [];
+  const ticks = (n: number, input: Parameters<typeof cmd>[0] = {}) => {
+    for (let i = 0; i < n; i++) {
+      match.applyInput('a', cmd({ viewTimeMs: match.snapshot().timeMs, ...input, seq: ++seq }));
+      events.push(...match.tick(1 / 60));
+    }
+  };
+  const me = () => match.snapshot().players[0]!;
+  const b = () => match.snapshot().players[1]!;
+  return { ticks, me, b, events };
+}
+const aim = Math.atan2(1 - 1.6, 20);
+
+it('gives the chosen primary and a pistol in slot 1', () => {
+  const s = setup('sniper');
+  s.ticks(1);
+  expect([s.me().weapon, s.me().ammo]).toEqual(['sniper', 5]);
+  s.ticks(1, { slot: 1 });
+  expect([s.me().weapon, s.me().ammo]).toEqual(['pistol', 12]);
+});
+it('fires a semi-automatic once per trigger pull', () => {
+  const s = setup('sniper');
+  s.ticks(200, { fire: true, pitch: 1 });
+  expect(s.me().ammo).toBe(4);
+  s.ticks(1);
+  s.ticks(1, { fire: true, pitch: 1 });
+  expect(s.me().ammo).toBe(3);
+});
+it('reloads on request', () => {
+  const s = setup();
+  s.ticks(30, { fire: true, pitch: 1 });
+  s.ticks(1, { reload: true });
+  expect(s.me().reloading).toBe(true);
+  s.ticks(160);
+  expect([s.me().ammo, s.me().reloading]).toEqual([30, false]);
+});
+it('a sniper body shot does 80 damage', () => {
+  const s = setup('sniper');
+  s.ticks(1, { fire: true, pitch: aim });
+  s.ticks(5, { pitch: aim });
+  expect(s.b().health).toBe(20);
+});
+it('reports the shot, and where the bullet hit a player or the world', () => {
+  const s = setup();
+  s.ticks(1, { fire: true, pitch: aim });
+  s.ticks(8);
+  s.ticks(1, { fire: true, pitch: -0.5 });
+  s.ticks(3);
+  expect(s.events.filter((e) => e.type === 'shot')).toHaveLength(2);
+  const impacts = s.events.flatMap((e) => (e.type === 'impact' ? [e] : []));
+  expect(impacts.map((e) => e.surface)).toEqual(['player', 'world']);
+  expect(impacts[1]!.normal).toEqual({ x: 0, y: 1, z: 0 });
+  expect(impacts[1]!.pos.y).toBeCloseTo(0, 1);
+});
+it('lets the pistol fire straight after a sniper shot, without skipping the sniper delay', () => {
+  const s = setup('sniper');
+  s.ticks(1, { fire: true, pitch: 1 });
+  s.ticks(1, { slot: 1 });
+  s.ticks(1, { fire: true, pitch: 1, slot: 1 });
+  expect(s.me().ammo).toBe(11);
+  s.ticks(1);
+  s.ticks(1, { fire: true, pitch: 1 });
+  expect(s.me().ammo).toBe(4);
+});

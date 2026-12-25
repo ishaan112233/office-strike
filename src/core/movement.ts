@@ -49,18 +49,32 @@ export async function createMover(map: MapDef): Promise<Mover> {
       const cos = Math.cos(cmd.yaw);
       let velY = body.velY - GRAVITY * dt;
       const at = { x: body.pos.x, y: body.pos.y, z: body.pos.z };
-      const move = (desired: Vec3) => {
+      const sweep = (desired: Vec3) => {
         collider.setTranslation({ x: at.x, y: at.y + half, z: at.z });
         controller.computeColliderMovement(collider, desired, undefined, undefined, (other) => !isPlayer.has(other.handle));
-        const m = controller.computedMovement();
+        return controller.computedMovement();
+      };
+      const apply = (m: Vec3) => {
         at.x += m.x;
         at.y += m.y;
         at.z += m.z;
       };
       // walk and fall in separate passes: one combined pass stalls on large floors
-      move({ x: (cos * side - sin * ahead) * dt, y: 0, z: (-sin * side - cos * ahead) * dt });
-      move({ x: 0, y: velY * dt, z: 0 });
-      if (controller.computedGrounded()) velY = 0;
+      const walk = { x: (cos * side - sin * ahead) * dt, y: 0, z: (-sin * side - cos * ahead) * dt };
+      let step: Vec3 = sweep(walk);
+      const wanted = Math.hypot(walk.x, walk.z);
+      if (Math.hypot(step.x, step.z) < wanted * 0.9) {
+        // blocked: stepping up a stair only works when the sweep also presses down
+        const climb: Vec3 = sweep({ x: walk.x, y: -0.003, z: walk.z });
+        if (Math.hypot(climb.x, climb.z) > Math.hypot(step.x, step.z)) step = climb;
+      }
+      apply(step);
+      // while climbing a step, do not pull the player straight back down
+      if (step.y > 0.005) velY = 0;
+      else {
+        apply(sweep({ x: 0, y: velY * dt, z: 0 }));
+        if (controller.computedGrounded()) velY = 0;
+      }
       collider.setTranslation({ x: 0, y: -1000, z: 0 });
       return { pos: at, velY, crouched };
     },
