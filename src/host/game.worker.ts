@@ -12,7 +12,7 @@ export type FromWorker = { k: 'ready' } | { k: 'out'; to: string; msg: HostMsg }
 const post = (msg: FromWorker) => self.postMessage(msg);
 const send: Send = (to, msg) => post({ k: 'out', to, msg });
 
-const map = maps.get(DEFAULT_MAP);
+const map = maps.get(self.name || DEFAULT_MAP); // the host names the worker after the chosen map
 createMover(map).then((mover) => {
   const host = createGameHost({ map, mover, weapons, grenades, send });
   self.onmessage = ({ data }: MessageEvent<ToWorker>) => {

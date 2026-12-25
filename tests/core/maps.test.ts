@@ -1,4 +1,8 @@
 import { expect, it } from 'vitest';
+import { PLAY_MAPS } from '../../src/content/maps';
+import { constructionSite } from '../../src/content/maps/constructionSite';
+import { overgrownCity } from '../../src/content/maps/overgrownCity';
+import type { Body } from '../../src/core/types';
 import { findLedge } from '../../src/core/climb';
 import { maps } from '../../src/content/maps';
 import { PLAYER_RADIUS, MAX_PLAYERS } from '../../src/core/constants';
@@ -37,4 +41,25 @@ it('gives many containers a crate step, so players can get on top', () => {
   );
   expect(tops.length).toBeGreaterThan(50);
   expect(reachable.length).toBeGreaterThan(40);
+});
+it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: big enough, spawns for everyone on open ground, and drawable size', (_id, map) => {
+  expect(map.boxes[0]!.size.x).toBeGreaterThanOrEqual(320);
+  expect(map.spawns.length).toBeGreaterThanOrEqual(MAX_PLAYERS);
+  for (const s of map.spawns) {
+    const inside = map.boxes.filter(
+      (b) => b.center.y + b.size.y / 2 > 0.1 && b.center.y - b.size.y / 2 < 1.8 &&
+        Math.abs(s.x - b.center.x) < b.size.x / 2 + PLAYER_RADIUS && Math.abs(s.z - b.center.z) < b.size.z / 2 + PLAYER_RADIUS,
+    );
+    expect(inside, JSON.stringify(s)).toEqual([]);
+  }
+  expect(map.boxes.length).toBeLessThan(2500);
+});
+it.each([['construction', constructionSite], ['city', overgrownCity]] as const)('lets a player walk up stairs in the %s map', async (_n, map) => {
+  const mover = await createMover(map);
+  const flights = map.boxes.filter((b) => b.kind === 'stairs' && b.size.y > 3);
+  expect(flights.length).toBeGreaterThan(3);
+  const top = flights[0]!;
+  let body: Body = { pos: { x: top.center.x - 6, y: 0, z: top.center.z }, velY: 0, crouched: false };
+  for (let i = 0; i < 200; i++) body = mover.step(body, cmd({ moveZ: 1, yaw: -Math.PI / 2 }), 1 / 60);
+  expect(body.pos.y).toBeGreaterThan(3);
 });

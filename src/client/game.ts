@@ -1,11 +1,11 @@
-import { DEFAULT_MAP, maps } from '../content/maps';
+import { maps } from '../content/maps';
 import { weapons } from '../content/weapons';
 import { TICK_HZ } from '../core/constants';
 import { createLoop } from '../core/loop';
 import { inReach } from '../core/loot';
 import { createMover } from '../core/movement';
 import type { Body, InputCmd, MatchEvent, Snapshot } from '../core/types';
-import type { Link } from '../net/clientPeer';
+import { JoinError, type Link } from '../net/clientPeer';
 import { MAX_CMDS_PER_MSG } from '../protocol/messages';
 import { createAudio } from './audio';
 import { createHud } from './hud';
@@ -26,14 +26,23 @@ const REDUNDANT_CMDS = Math.min(3, MAX_CMDS_PER_MSG);
 export interface GameOptions { link: Link; name: string; primary: string; assets: Assets; canvas: HTMLCanvasElement }
 
 export async function startGame({ link, name, primary, assets, canvas }: GameOptions) {
-  const map = maps.get(DEFAULT_MAP);
+  // the host says which map it is running, so wait for that before building anything
+  const welcome = await new Promise<{ id: string; mapId: string }>((resolve, reject) => {
+    link.onMessage((msg) => {
+      if (msg.t === 'welcome') resolve(msg);
+      else if (msg.t === 'full') reject(new JoinError('full'));
+    });
+    link.onClose(() => reject(new JoinError('closed')));
+    link.send({ t: 'hello', name, primary });
+  });
+  const map = maps.get(welcome.mapId);
   const mover = await createMover(map);
   const renderer = createRenderer(canvas, map, assets, settings.quality);
   const input = createInput(canvas);
   const audio = createAudio();
   const hud = createHud(map, (id) => weapons.get(id).name);
 
-  let myId = '';
+  const myId = welcome.id;
   let seq = 0;
   let body: Body | null = null;
   let pending: InputCmd[] = [];
@@ -72,9 +81,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   }
 
   link.onMessage((msg) => {
-    if (msg.t === 'welcome') myId = msg.id;
-    else if (msg.t === 'full') hud.notice('This room is full.');
-    else if (msg.t === 'events') onEvents(msg.events);
+    if (msg.t === 'events') onEvents(msg.events);
     else if (msg.t === 'snap') {
       if (performance.now() - heardAt > HOST_SILENT_MS) hud.notice('');
       heardAt = performance.now();
@@ -97,7 +104,6 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     document.exitPointerLock();
     hud.notice('The host closed this room.');
   });
-  link.send({ t: 'hello', name, primary });
 
   const loop = createLoop(TICK_HZ, (dt) => {
     const me = mine();
@@ -121,7 +127,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   const ticker = setInterval(() => {
     const now = performance.now();
     loop.advance((now - last) / 1000);
-    if (myId && now - heardAt > HOST_SILENT_MS) hud.notice('Lost connection to the host.');
+    if (now - heardAt > HOST_SILENT_MS) hud.notice('Lost connection to the host.');
     last = now;
   }, 1000 / 120);
 

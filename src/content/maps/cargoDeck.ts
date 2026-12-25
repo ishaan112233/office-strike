@@ -79,4 +79,4 @@ for (const z of [-60, 70]) {
 }
 spawns.push({ x: 0, y: 0, z: 12 }, { x: 0, y: 0, z: -12 }, { x: 5, y: 0, z: 140 }, { x: -5, y: 0, z: -140 });
 
-export const cargoDeck: MapDef = { id: 'cargo-deck', boxes, spawns };
+export const cargoDeck: MapDef = { id: 'cargo-deck', name: 'Cargo deck', theme: 'cargo', boxes, spawns };

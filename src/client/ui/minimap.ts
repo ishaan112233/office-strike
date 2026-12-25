@@ -5,7 +5,7 @@ const SCALE = 1.6; // pixels per metre
 
 export function createMinimap(canvas: HTMLCanvasElement, map: MapDef) {
   const g = canvas.getContext('2d')!;
-  const solid = map.boxes.filter((b) => b.kind !== 'deck' && b.center.y - b.size.y / 2 < 2.5);
+  const solid = map.boxes.filter((b) => b.center.y + b.size.y / 2 > 0.1 && b.center.y - b.size.y / 2 < 2.5);
   const size = canvas.width;
 
   return function draw(x: number, z: number, yaw: number): void {

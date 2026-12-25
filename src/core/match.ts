@@ -1,6 +1,7 @@
 import { stepBullet, type Projectile } from './ballistics';
 import { MATCH_SEC, MAX_HEALTH, MAX_REWIND_MS, RESPAWN_SEC } from './constants';
 import { createHistory } from './history';
+import { createBoxIndex } from './boxIndex';
 import { bodyPoints, clearLine, createGrenades, type Grenades } from './grenades';
 import { faceNormal, segmentBox, segmentPlayer } from './hit';
 import { createLoot, type Bag } from './loot';
@@ -54,6 +55,7 @@ export type Match = ReturnType<typeof createMatch>;
 export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
   const thrown = createGrenades(map.boxes);
   const loot = createLoot();
+  const near = createBoxIndex(map.boxes);
   const players = new Map<PlayerId, Player>();
   let bullets: Bullet[] = [];
   let timeMs = 0;
@@ -100,7 +102,7 @@ export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
         players: [...players.values()].filter((p) => p.alive).map((p) => ({
           id: p.id, feet: p.body.pos, yaw: p.yaw, pitch: p.pitch, ...bodyPoints(p.body.pos, p.body.crouched),
         })),
-        clear: (from, to) => clearLine(from, to, map.boxes),
+        clear: (from, to) => clearLine(from, to, near(from, to)),
         damage: (id, amount) => {
           const target = players.get(id);
           if (target?.alive && amount > 0) damage(target, owner, amount, events);
@@ -221,7 +223,7 @@ export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
     const next = stepBullet(b, b.weapon.dragK, dt);
     let nearest = Infinity;
     let wall: (typeof map.boxes)[number] | undefined;
-    for (const box of map.boxes) {
+    for (const box of near(b.pos, next.pos)) {
       const t = segmentBox(b.pos, next.pos, box);
       if (t !== null && t < nearest) {
         nearest = t;

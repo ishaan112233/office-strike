@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Box, MapDef } from '../../core/types';
-import { corrugated, deckPlate, hazard, planks } from './textures';
+import { buildDecor } from './decor';
+import { asphalt, corrugated, deckPlate, facade, hazard, planks, speckled } from './textures';
+import { themes } from './themes';
+import type { Theme } from './themes/types';
 
 interface Style { material: THREE.MeshStandardMaterial; tile: number; shape?: (b: Box) => THREE.BufferGeometry }
 
@@ -19,6 +22,21 @@ function styles(): Record<string, Style> {
       tile: 0,
       shape: (b) => new THREE.CylinderGeometry(b.size.x / 2, b.size.x / 2, b.size.y, 14),
     },
+    dirt: { material: make({ map: speckled('#8a6f4e', '#3f2f1e', '#c2a57a', '#5e4a32'), roughness: 1, metalness: 0 }), tile: 9 },
+    sand: { material: make({ map: speckled('#c9a86a', '#7a5f34', '#ecd49b', '#b08d52'), roughness: 1, metalness: 0 }), tile: 4 },
+    concrete: { material: make({ map: speckled('#a9a7a0', '#56554f', '#d8d6cf', '#8d8a80'), metalness: 0 }), tile: 4 },
+    rubble: { material: make({ map: speckled('#8f8679', '#3c362d', '#c5beb0', '#55663a'), metalness: 0 }), tile: 2.5 },
+    street: { material: make({ map: asphalt(), roughness: 0.95, metalness: 0 }), tile: 12 },
+    building: { material: make({ map: facade(), vertexColors: true, metalness: 0 }), tile: 3 },
+    beam: { material: make({ color: 0xc8622a, metalness: 0.5, roughness: 0.55 }), tile: 2 },
+    fence: { material: make({ map: corrugated(), color: 0x8c9aa3 }), tile: 1.2 },
+    pipe: {
+      material: make({ color: 0x9aa3a8, metalness: 0.6, roughness: 0.4 }),
+      tile: 0,
+      shape: (b) => new THREE.CylinderGeometry(b.size.y / 2, b.size.y / 2, b.size.x, 12).rotateZ(Math.PI / 2),
+    },
+    car: { material: make({ vertexColors: true, metalness: 0.55, roughness: 0.4 }), tile: 0 },
+    trunk: { material: make({ color: 0x5b4331, metalness: 0 }), tile: 1 },
     default: { material: make({ color: 0x8a7a62 }), tile: 2 },
   };
 }
@@ -67,6 +85,15 @@ function containerTrim(b: Box): THREE.BufferGeometry[] {
   return out;
 }
 
+/** Windows on the cabin, wheels under the body. */
+function carTrim(b: Box): THREE.BufferGeometry[] {
+  const { x, y, z } = b.size;
+  const at = (g: THREE.BufferGeometry, px: number, py: number, pz: number) => g.translate(b.center.x + px, b.center.y + py, b.center.z + pz);
+  if (b.center.y > 0.9) return [at(new THREE.BoxGeometry(x * 0.86, y * 0.62, z + 0.04), 0, 0.02, 0), at(new THREE.BoxGeometry(x + 0.04, y * 0.62, z * 0.8), 0, 0.02, 0)];
+  const wheel = () => new THREE.CylinderGeometry(0.36, 0.36, 0.3, 12).rotateX(Math.PI / 2);
+  return [-1, 1].flatMap((sx) => [-1, 1].map((sz) => at(wheel(), sx * x * 0.32, -y / 2 + 0.34, (sz * z) / 2)));
+}
+
 function buildMap(map: MapDef): THREE.Group {
   const table = styles();
   const batches = new Map<string, THREE.BufferGeometry[]>();
@@ -81,6 +108,7 @@ function buildMap(map: MapDef): THREE.Group {
     if (style.material.vertexColors) tint(g, b.color ?? 0xffffff);
     push(key, g);
     if (b.kind === 'container') trim.push(...containerTrim(b));
+    if (b.kind === 'car') trim.push(...carTrim(b));
   }
 
   const group = new THREE.Group();
@@ -94,55 +122,25 @@ function buildMap(map: MapDef): THREE.Group {
   return group;
 }
 
-/** Scenery outside the play area: ship hull, sea, harbour cranes and a bridge tower. None of it collides. */
-function scenery(half: number): THREE.Group {
-  const group = new THREE.Group();
-  const solid = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true });
-  const block = (w: number, h: number, d: number, x: number, y: number, z: number, color: number) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), solid(color));
-    mesh.position.set(x, y, z);
-    group.add(mesh);
-  };
-  block(half * 2 + 1, 9, half * 2 + 1, 0, -5.6, 0, 0x7a2a22);
-  // painted walkway lines along the deck
-  for (const x of [-7.6, 7.6]) block(0.22, 0.02, half * 2 - 8, x, 0.012, 0, 0xe3b113);
-  for (let z = -half + 8; z < half - 8; z += 9) block(0.18, 0.02, 4, 0, 0.011, z, 0xd9dde0);
-  // bridge windows
-  for (const y of [6, 12, 18, 24]) for (let x = -12; x <= 12; x += 4) block(2.4, 2, 0.2, x, y, -half - 1.9, 0x2b4a66);
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x1d5570, roughness: 0.25, metalness: 0.35 }));
-  sea.rotation.x = -Math.PI / 2;
-  sea.position.y = -9;
-  group.add(sea);
-  // bridge tower of the ship
-  block(30, 26, 14, 0, 13, -half - 9, 0xe8ecee);
-  block(36, 4, 16, 0, 28, -half - 9, 0x22303c);
-  block(3, 14, 3, 8, 37, -half - 9, 0xc0392b);
-  for (const side of [-1, 1]) {
-    for (const z of [-110, -30, 60, 140]) {
-      const x = side * (half + 70);
-      for (const dz of [-9, 9]) block(3, 60, 3, x, 21, z + dz, 0xd9822b);
-      block(70, 4, 6, x - side * 18, 52, z, 0xd9822b);
-      block(8, 6, 8, x - side * 40, 47, z, 0x2c3e50);
-    }
-  }
-  return group;
-}
-
-function sky(): THREE.Mesh {
+function sky({ top, horizon }: Theme['sky']): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: { sun: { value: new THREE.Vector3(0.45, 0.65, 0.35).normalize() } },
+    uniforms: {
+      sun: { value: new THREE.Vector3(0.45, 0.65, 0.35).normalize() },
+      top: { value: new THREE.Vector3(...top) },
+      horizon: { value: new THREE.Vector3(...horizon) },
+    },
     vertexShader: 'varying vec3 dir; void main(){ dir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `
-      uniform vec3 sun; varying vec3 dir;
+      uniform vec3 sun; uniform vec3 top; uniform vec3 horizon; varying vec3 dir;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
       void main(){
         vec3 d = normalize(dir);
         float up = clamp(d.y, 0.0, 1.0);
-        vec3 col = mix(vec3(0.78,0.86,0.92), vec3(0.20,0.45,0.78), pow(up, 0.55));
+        vec3 col = mix(horizon, top, pow(up, 0.55));
         vec2 p = d.xz / (d.y + 0.12) * 1.6;
         float cloud = noise(p) * 0.55 + noise(p*2.3) * 0.3 + noise(p*5.1) * 0.15;
         col = mix(col, vec3(0.97), smoothstep(0.52, 0.8, cloud) * smoothstep(0.02, 0.2, d.y));
@@ -158,12 +156,13 @@ function sky(): THREE.Mesh {
 
 export function createWorld(map: MapDef, shadows: boolean) {
   const scene = new THREE.Scene();
-  const dome = sky();
+  const theme = themes[map.theme ?? 'cargo'] ?? themes.cargo!;
+  const dome = sky(theme.sky);
   const half = Math.max(...map.boxes.map((b) => Math.abs(b.center.x) + b.size.x / 2));
-  scene.add(dome, buildMap(map), scenery(half));
-  scene.fog = new THREE.Fog(0xbfd3e0, 180, 700);
+  scene.add(dome, buildMap(map), theme.scenery(half), buildDecor(map.decor ?? []));
+  scene.fog = new THREE.Fog(theme.fog.color, theme.fog.near, theme.fog.far);
 
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
+  const sun = new THREE.DirectionalLight(theme.sun, 2.6);
   sun.castShadow = shadows;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });

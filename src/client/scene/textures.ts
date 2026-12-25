@@ -95,3 +95,53 @@ export const hazard = () =>
     }
     grime(g, s, 150, '#000000', 3);
   });
+
+/** Flat noisy surfaces: concrete, soil, sand, broken stone. */
+export const speckled = (base: string, dark: string, light: string, patch: string) =>
+  paint(512, (g, s) => {
+    g.fillStyle = base;
+    g.fillRect(0, 0, s, s);
+    grime(g, s, 30, patch, 55);
+    grime(g, s, 3000, dark, 4);
+    grime(g, s, 1800, light, 3);
+  });
+
+/** Cracked asphalt with weeds pushing through. */
+export const asphalt = () =>
+  paint(512, (g, s) => {
+    g.fillStyle = '#55585a';
+    g.fillRect(0, 0, s, s);
+    grime(g, s, 3000, '#202224', 4);
+    grime(g, s, 1500, '#9a9c9d', 2);
+    grime(g, s, 45, '#4d6b2a', 30);
+    grime(g, s, 500, '#6d9136', 5);
+    g.strokeStyle = '#26282a';
+    g.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      g.beginPath();
+      g.moveTo((i * 97) % s, 0);
+      for (let y = 0; y <= s; y += 64) g.lineTo(((i * 97 + Math.sin(y * 0.05 + i) * 30) % s), y);
+      g.stroke();
+    }
+  });
+
+/** One repeat is 3 m of wall with one dark window. Painted pale, tinted per building. */
+export const facade = () =>
+  paint(256, (g, s) => {
+    g.fillStyle = '#d6d0c8';
+    g.fillRect(0, 0, s, s);
+    g.fillStyle = '#b4aca2';
+    for (let y = 0; y < s; y += 21) {
+      g.fillRect(0, y, s, 2);
+      for (let x = (y / 21) % 2 ? 0 : 24; x < s; x += 48) g.fillRect(x, y, 2, 21);
+    }
+    g.fillStyle = '#1c242a';
+    g.fillRect(72, 48, 112, 128);
+    g.strokeStyle = '#6b6258';
+    g.lineWidth = 9;
+    g.strokeRect(72, 48, 112, 128);
+    g.fillStyle = '#6b6258';
+    g.fillRect(124, 48, 7, 128);
+    grime(g, s, 500, '#35301f', 5);
+    grime(g, s, 14, '#41601f', 26);
+  });

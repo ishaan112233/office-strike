@@ -1,4 +1,4 @@
-import { DEFAULT_MAP, maps } from '../content/maps';
+import { DEFAULT_MAP, maps, PLAY_MAPS } from '../content/maps';
 import { PRIMARY_IDS } from '../content/weapons';
 import { JoinError } from '../net/clientPeer';
 import type { Link } from '../net/clientPeer';
@@ -35,6 +35,9 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-weapon]')) {
     for (const other of document.querySelectorAll<HTMLElement>('[data-weapon]')) other.classList.toggle('picked', other === button);
   });
 }
+
+const mapPicker = byId<HTMLSelectElement>('map');
+mapPicker.append(...PLAY_MAPS.map((m) => new Option(m.name ?? m.id, m.id)));
 
 const sensitivity = byId<HTMLInputElement>('sensitivity');
 const volume = byId<HTMLInputElement>('volume');
@@ -95,7 +98,7 @@ async function enter(connect: () => Promise<Link>, waiting: string): Promise<voi
 
 byId('create').addEventListener('click', () =>
   enter(async () => {
-    const { code, link } = await hostRoom();
+    const { code, link } = await hostRoom(mapPicker.value);
     byId('room').textContent = `Room ${code}`;
     byId('invite').textContent = `${location.origin}/r/${code}`;
     byId('hostTip').hidden = false;
