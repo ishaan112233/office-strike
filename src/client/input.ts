@@ -1,4 +1,5 @@
 import type { InputCmd } from '../core/types';
+import { createAim } from './aim';
 import { settings } from './settings';
 
 const SENSITIVITY = 0.0022;
@@ -8,18 +9,24 @@ export function createInput(canvas: HTMLCanvasElement) {
   let yaw = 0;
   let pitch = 0;
   let firing = false;
-  let aiming = false;
+  const aim = createAim();
   let slot = 0;
   let reload = false;
   let clicked = false;
   const locked = () => document.pointerLockElement === canvas;
-  const release = () => { keys.clear(); firing = false; aiming = false; };
+  const release = () => { keys.clear(); firing = false; aim.reset(); };
+  const select = (next: number) => {
+    if (next !== slot) aim.reset();
+    slot = next;
+  };
 
   canvas.addEventListener('click', () => void canvas.requestPointerLock());
   addEventListener('keydown', (e) => {
     keys.add(e.code);
-    if (e.code === 'Digit1') slot = 0;
-    if (e.code === 'Digit2') slot = 1;
+    // a toggle, so a trackpad is free to look and tap-fire while scoped
+    if (e.code === 'KeyQ' && !e.repeat && locked()) aim.toggle();
+    if (e.code === 'Digit1') select(0);
+    if (e.code === 'Digit2') select(1);
     if (e.code === 'KeyR') reload = true;
     if (e.code === 'Tab' && locked()) e.preventDefault();
   });
@@ -30,16 +37,16 @@ export function createInput(canvas: HTMLCanvasElement) {
   addEventListener('mousedown', (e) => {
     if (!locked()) return;
     if (e.button === 0) firing = clicked = true;
-    if (e.button === 2) aiming = true;
+    if (e.button === 2) aim.hold(true);
   });
   addEventListener('mouseup', (e) => {
     if (e.button === 0) firing = false;
-    if (e.button === 2) aiming = false;
+    if (e.button === 2) aim.hold(false);
   });
-  addEventListener('wheel', (e) => { if (locked() && e.deltaY) slot = e.deltaY > 0 ? 1 : 0; });
+  addEventListener('wheel', (e) => { if (locked() && e.deltaY) select(e.deltaY > 0 ? 1 : 0); });
   addEventListener('mousemove', (e) => {
     if (!locked()) return;
-    const speed = SENSITIVITY * settings.sensitivity * (aiming ? 0.45 : 1);
+    const speed = SENSITIVITY * settings.sensitivity * (aim.active() ? 0.45 : 1);
     yaw -= e.movementX * speed;
     pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * speed));
   });
@@ -48,11 +55,12 @@ export function createInput(canvas: HTMLCanvasElement) {
 
   return {
     locked,
-    look: () => ({ yaw, pitch, aiming }),
+    look: () => ({ yaw, pitch, aiming: aim.active() }),
     face(angle: number): void {
       yaw = angle;
       pitch = 0;
       slot = 0; // a fresh spawn starts with the main gun
+      aim.reset();
     },
     held: (code: string) => keys.has(code),
     command(seq: number, viewTimeMs: number): InputCmd {

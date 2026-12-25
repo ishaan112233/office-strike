@@ -77,3 +77,11 @@ it('lets the pistol fire straight after a sniper shot, without skipping the snip
   s.ticks(1, { fire: true, pitch: 1 });
   expect(s.me().ammo).toBe(4);
 });
+it('keeps a quick tap when a burst of late inputs overflows the queue', () => {
+  const match = createMatch({ map: flatMap, mover, weapons });
+  match.addPlayer('a', 'A');
+  match.tick(1 / 60);
+  for (let seq = 1; seq <= 12; seq++) match.applyInput('a', cmd({ seq, pitch: 1, fire: seq === 2 }));
+  for (let i = 0; i < 12; i++) match.tick(1 / 60);
+  expect(match.snapshot().players[0]!.ammo).toBe(29);
+});

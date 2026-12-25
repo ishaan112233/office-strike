@@ -212,7 +212,11 @@ export function createMatch({ map, mover, weapons }: MatchOptions) {
       if (!p || cmd.seq <= p.queuedSeq) return;
       p.queuedSeq = cmd.seq;
       p.queue.push(cmd);
-      if (p.queue.length > INPUT_QUEUE_MAX) p.queue.shift();
+      if (p.queue.length <= INPUT_QUEUE_MAX) return;
+      // drop the oldest movement, but never a tap: a shot or reload moves on to the next input
+      const old = p.queue.shift()!;
+      const next = p.queue[0]!;
+      p.queue[0] = { ...next, fire: next.fire || old.fire, reload: next.reload || old.reload };
     },
     tick(dt: number): MatchEvent[] {
       const events: MatchEvent[] = [];
