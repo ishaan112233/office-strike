@@ -22,3 +22,8 @@ with `b.prop(id, x, z, turn)`. Credit it in `public/assets/LICENSES.md`.
 
 Two laptops on one Wi-Fi (not tested yet): `npm run signal -- --ip 0.0.0.0`, then both open
 `http://<host-laptop-ip>:8787`.
+
+## License
+
+Code: MIT (see `LICENSE`). Models, textures and skies in `public/assets` keep their own licenses,
+listed in `public/assets/LICENSES.md`.
