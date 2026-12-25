@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "rewrites": [
+    { "source": "/r/:code", "destination": "/index.html" },
+    { "source": "/api/rooms", "destination": "/api/server" },
+    { "source": "/api/rooms/:code", "destination": "/api/server?room=:code" },
+    { "source": "/api/rooms/:code/ws", "destination": "/api/server?room=:code" }
+  ]
+}

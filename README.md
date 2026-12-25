@@ -23,6 +23,11 @@ with `b.prop(id, x, z, turn)`. Credit it in `public/assets/LICENSES.md`.
 Two laptops on one Wi-Fi (not tested yet): `npm run signal -- --ip 0.0.0.0`, then both open
 `http://<host-laptop-ip>:8787`.
 
+## Hosting on Vercel
+
+The site is static. `api/server.ts` serves room codes over WebSockets and needs Redis (`REDIS_URL`).
+Deploy with `vercel --prod`. `signal/worker.ts` stays as the Cloudflare version and for local `npm run signal`.
+
 ## License
 
 Code: MIT (see `LICENSE`). Models, textures and skies in `public/assets` keep their own licenses,

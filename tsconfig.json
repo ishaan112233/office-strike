@@ -4,5 +4,6 @@
     "strict": true, "noEmit": true, "skipLibCheck": true, "noUncheckedIndexedAccess": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["vite/client"]
   },
-  "include": ["src", "signal/room.ts", "tests", "vite.config.ts"]
+  "include": ["src", "signal/room.ts", "tests", "vite.config.ts"],
+  "exclude": ["tests/signal/service.test.ts"]
 }

@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [],
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node"] },
+  "include": ["api", "signal/service.ts", "signal/http.ts", "signal/redisStore.ts", "signal/memoryStore.ts", "tests/signal"]
+}

@@ -6,3 +6,4 @@ playwright-report/
 .superpowers/
 .env*
 .dev.vars
+.vercel
