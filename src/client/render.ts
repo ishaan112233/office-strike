@@ -18,6 +18,8 @@ export interface View {
   speed: number;
   reloading: boolean;
   alive: boolean;
+  /** 0..1 while climbing */
+  climb: number | null;
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: Assets, quality: 'high' | 'low') {

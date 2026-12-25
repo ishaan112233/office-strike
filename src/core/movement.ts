@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { GRAVITY, HEIGHT, PLAYER_RADIUS, SPEED } from './constants';
+import { climbStep, findLedge } from './climb';
+import { GRAVITY, HEIGHT, JUMP_SPEED, PLAYER_RADIUS, SPEED } from './constants';
 import type { Body, InputCmd, MapDef, Vec3 } from './types';
 
 export interface Mover { step(body: Body, cmd: InputCmd, dt: number): Body }
@@ -37,6 +38,15 @@ export async function createMover(map: MapDef): Promise<Mover> {
 
   return {
     step(body, cmd, dt) {
+      if (body.climb) return { velY: 0, crouched: false, grounded: false, ...climbStep(body.climb, dt) };
+      let grounded = body.grounded ?? true;
+      let jumping = false;
+      if (cmd.jump && grounded && !body.crouched) {
+        const ledge = findLedge(body.pos, cmd.yaw, map.boxes);
+        if (ledge) return { velY: 0, crouched: false, grounded: false, ...climbStep({ from: body.pos, to: ledge, t: 0 }, dt) };
+        jumping = true;
+        grounded = false;
+      }
       const crouched = cmd.crouch || (body.crouched && !hasHeadroom(body.pos));
       const collider = crouched ? shapes.crouch : shapes.stand;
       const half = (crouched ? HEIGHT.crouch : HEIGHT.stand) / 2;
@@ -47,7 +57,10 @@ export async function createMover(map: MapDef): Promise<Mover> {
       const ahead = (cmd.moveZ / length) * speed;
       const sin = Math.sin(cmd.yaw);
       const cos = Math.cos(cmd.yaw);
-      let velY = body.velY - GRAVITY * dt;
+      let velY = (jumping ? JUMP_SPEED : body.velY) - GRAVITY * dt;
+      // snapping to the ground would cut a jump short
+      if (grounded && velY <= 0) controller.enableSnapToGround(0.2);
+      else controller.disableSnapToGround();
       const at = { x: body.pos.x, y: body.pos.y, z: body.pos.z };
       const sweep = (desired: Vec3) => {
         collider.setTranslation({ x: at.x, y: at.y + half, z: at.z });
@@ -63,20 +76,23 @@ export async function createMover(map: MapDef): Promise<Mover> {
       const walk = { x: (cos * side - sin * ahead) * dt, y: 0, z: (-sin * side - cos * ahead) * dt };
       let step: Vec3 = sweep(walk);
       const wanted = Math.hypot(walk.x, walk.z);
-      if (Math.hypot(step.x, step.z) < wanted * 0.9) {
+      if (grounded && Math.hypot(step.x, step.z) < wanted * 0.9) {
         // blocked: stepping up a stair only works when the sweep also presses down
         const climb: Vec3 = sweep({ x: walk.x, y: -0.003, z: walk.z });
         if (Math.hypot(climb.x, climb.z) > Math.hypot(step.x, step.z)) step = climb;
       }
       apply(step);
       // while climbing a step, do not pull the player straight back down
-      if (step.y > 0.005) velY = 0;
+      if (grounded && step.y > 0.005) velY = 0;
       else {
-        apply(sweep({ x: 0, y: velY * dt, z: 0 }));
-        if (controller.computedGrounded()) velY = 0;
+        const fall = sweep({ x: 0, y: velY * dt, z: 0 });
+        apply(fall);
+        grounded = velY <= 0 && controller.computedGrounded();
+        if (grounded) velY = 0;
+        else if (velY > 0 && fall.y < velY * dt * 0.5) velY = 0; // bumped our head
       }
       collider.setTranslation({ x: 0, y: -1000, z: 0 });
-      return { pos: at, velY, crouched };
+      return { pos: at, velY, crouched, grounded, climb: null };
     },
   };
 }

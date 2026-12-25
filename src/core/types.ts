@@ -14,13 +14,16 @@ export interface InputCmd {
   slot: number; // 0 = primary, 1 = pistol
   grenade: string; // id of the grenade thrown now, or ''
   use: boolean; // pick up a bag
+  jump: boolean; // jump, or climb the ledge in front
   viewTimeMs: number; // match time the player was seeing
 }
 
 /** `kind` and `color` only affect how a box is drawn. */
 export interface Box { center: Vec3; size: Vec3; kind?: string; color?: number }
 export interface MapDef { id: string; boxes: Box[]; spawns: Vec3[] }
-export interface Body { pos: Vec3; velY: number; crouched: boolean } // pos = feet
+export interface Climb { from: Vec3; to: Vec3; t: number } // t runs 0..1
+/** pos = feet. A body with no `grounded` is standing on something. */
+export interface Body { pos: Vec3; velY: number; crouched: boolean; grounded?: boolean; climb?: Climb | null }
 
 export interface WeaponDef {
   id: string;
@@ -45,6 +48,8 @@ export interface PlayerSnapshot {
   yaw: number;
   pitch: number;
   crouched: boolean;
+  grounded: boolean;
+  climb: Climb | null;
   health: number;
   alive: boolean;
   ammo: number;

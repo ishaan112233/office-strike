@@ -88,7 +88,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       if (me.alive && !before?.alive) input.face(me.yaw || Math.atan2(me.pos.x, me.pos.z)); // spawn looking inwards
       if (me.reloading && !before?.reloading) audio.reload();
       pending = pending.filter((c) => c.seq > me.lastSeq);
-      const server = { pos: me.pos, velY: me.velY, crouched: me.crouched };
+      const server = { pos: me.pos, velY: me.velY, crouched: me.crouched, grounded: me.grounded, climb: me.climb };
       body = me.alive ? reconcile(server, me.lastSeq, pending, mover, 1 / TICK_HZ) : server;
       hud.update(msg.snap, me, input.held('Tab'));
     }
@@ -110,7 +110,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const moved = Math.hypot(body.pos.x - from.x, body.pos.z - from.z);
       speed = moved / dt;
       walked += moved;
-      if (walked > STRIDE_M && !body.crouched) {
+      if (walked > STRIDE_M && !body.crouched && body.grounded) {
         audio.step(body.pos, ear());
         walked = 0;
       }
@@ -141,8 +141,8 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
         if (s.walked > STRIDE_M) audio.step(p.pos, ear());
         strides.set(p.id, { x: p.pos.x, z: p.pos.z, walked: s.walked % STRIDE_M });
       }
-      const aiming = look.aiming && me.alive && !me.reloading;
-      const view = { me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive };
+      const aiming = look.aiming && me.alive && !me.reloading && !body.climb;
+      const view = { me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
       renderer.draw(view, players, myId, dt);

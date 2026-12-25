@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { findLedge } from '../../src/core/climb';
 import { maps } from '../../src/content/maps';
 import { PLAYER_RADIUS, MAX_PLAYERS } from '../../src/core/constants';
 import { cargoDeck } from '../../src/content/maps/cargoDeck';
@@ -24,4 +25,16 @@ it('lets a player walk up the stairs onto a container', async () => {
 });
 it('is registered', () => {
   expect(maps.get('cargo-deck')).toBe(cargoDeck);
+});
+it('gives many containers a crate step, so players can get on top', () => {
+  const tops = cargoDeck.boxes.filter((b) => b.kind === 'container' && b.center.y < 2.6);
+  const steps = cargoDeck.boxes.filter((b) => b.kind === 'crate' && b.size.y === 1.2 && b.center.y < 1.2);
+  const reachable = steps.filter((c) =>
+    [0, Math.PI / 2, Math.PI, -Math.PI / 2].some((yaw) => {
+      const up = findLedge({ x: c.center.x, y: 1.2, z: c.center.z }, yaw, cargoDeck.boxes);
+      return up && Math.abs(up.y - 2.6) < 0.01;
+    }),
+  );
+  expect(tops.length).toBeGreaterThan(50);
+  expect(reachable.length).toBeGreaterThan(40);
 });

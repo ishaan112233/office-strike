@@ -36,23 +36,25 @@ function stairs(x: number, z: number): void {
 }
 
 const crate = (x: number, z: number, size = 1.2, bottom = 0) => add('crate', x, bottom, z, size, size, size);
+/** how far from a container's middle line a crate sits to touch its side */
+const BESIDE = WIDE / 2 + 0.62;
 const barrel = (x: number, z: number) => add('barrel', x, 0, z, 0.8, 1.15, 0.8, pick([0xc0392b, 0x2471a3, 0xd4ac0d]));
 
 const layouts: ((x: number, z: number) => void)[] = [
-  (x, z) => { container(x, z - 4, true); container(x, z + 4, true); crate(x + 2, z); },
-  (x, z) => { container(x - 4, z, false); container(x - 4, z, false, 1); container(x + 4, z + 1, false); },
+  (x, z) => { container(x, z - 4, true); container(x, z + 4, true); crate(x + 2, z - 4 + BESIDE); },
+  (x, z) => { container(x - 4, z, false); container(x - 4, z, false, 1); container(x + 4, z + 1, false); crate(x + 4 + BESIDE, z + 3); },
   (x, z) => { container(x + 1.5, z, true); stairs(x - 4.9, z); crate(x + 9, z + 3, 1.2); },
-  (x, z) => { container(x - 3, z - 3, true, 0, 6.1); container(x + 3, z + 3, false, 0, 6.1); barrel(x, z); barrel(x + 1, z + 0.3); },
+  (x, z) => { container(x - 3, z - 3, true, 0, 6.1); container(x + 3, z + 3, false, 0, 6.1); crate(x - 3, z - 3 + BESIDE); barrel(x, z); barrel(x + 1, z + 0.3); },
   (x, z) => { crate(x, z, 1.8); crate(x + 1.9, z, 1.2); crate(x, z, 1, 1.8); crate(x - 5, z + 5); barrel(x + 6, z - 5); barrel(x + 6.9, z - 4.6); },
-  (x, z) => { container(x, z, false); container(x, z, false, 1); container(x + 2.5, z, false); },
+  (x, z) => { container(x, z, false); container(x, z, false, 1); container(x + 2.5, z, false); crate(x + 2.5 + BESIDE, z); },
   (x, z) => { container(x, z, true); container(x, z, true, 1); crate(x - 7.6, z); crate(x + 7.6, z + 1); },
 ];
 
 // deck and sides
 add('deck', 0, -1, 0, HALF * 2, 1, HALF * 2);
 for (const side of [-1, 1]) {
-  add('rail', 0, 0, side * HALF, HALF * 2, 1.3, 0.4);
-  add('rail', side * HALF, 0, 0, 0.4, 1.3, HALF * 2);
+  add('rail', 0, 0, side * HALF, HALF * 2, 1.7, 0.4); // too high to jump over
+  add('rail', side * HALF, 0, 0, 0.4, 1.7, HALF * 2);
 }
 
 // container blocks; lanes are staggered so only the centre lane runs the whole deck

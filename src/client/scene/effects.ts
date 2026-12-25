@@ -15,7 +15,7 @@ function glow(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
-interface Live { object: THREE.Object3D; life: number; max: number; velocity?: THREE.Vector3; gravity?: number; fade?: THREE.Material }
+interface Live { object: THREE.Object3D; life: number; max: number; velocity?: THREE.Vector3; gravity?: number; fade?: THREE.Material; alpha?: number }
 const MAX_HOLES = 150;
 
 export function createEffects(scene: THREE.Scene) {
@@ -87,11 +87,11 @@ export function createEffects(scene: THREE.Scene) {
       burst(p, up, sparks, 40, 9);
       burst(p, up, dust, 50, 5);
       for (let i = 0; i < 10; i++) {
-        const material = new THREE.MeshBasicMaterial({ color: 0x3a3631, transparent: true, depthWrite: false });
+        const material = new THREE.MeshBasicMaterial({ color: 0x6b655d, transparent: true, opacity: 0.4, depthWrite: false });
         const object = new THREE.Mesh(puff, material);
         object.position.copy(p).add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).multiplyScalar(2));
         object.scale.setScalar(0.5 + Math.random() * 0.8);
-        add({ object, fade: material, life: 0.8 + Math.random(), velocity: new THREE.Vector3(0, 0.9, 0) });
+        add({ object, fade: material, alpha: 0.4, life: 0.8 + Math.random(), velocity: new THREE.Vector3(0, 0.9, 0) });
       }
       const scorch = new THREE.Mesh(holeShape, holeMaterial);
       scorch.rotation.x = -Math.PI / 2;
@@ -112,7 +112,7 @@ export function createEffects(scene: THREE.Scene) {
           item.velocity.y -= (item.gravity ?? 0) * dt;
           item.object.position.addScaledVector(item.velocity, dt);
         }
-        if (item.fade) item.fade.opacity = item.life / item.max;
+        if (item.fade) item.fade.opacity = (item.life / item.max) * (item.alpha ?? 1);
         return true;
       });
     },

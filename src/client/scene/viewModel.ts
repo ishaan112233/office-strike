@@ -66,6 +66,10 @@ export function createViewModel(assets: Assets) {
   let reload = 0;
   let swap = 0;
   const muzzle = new THREE.Object3D();
+  // two hands on the ledge, shown in place of the gun while climbing
+  const grip = new THREE.Group();
+  for (const side of [-1, 1]) grip.add(arm(new THREE.Vector3(side * 0.3, -0.42, -0.05), new THREE.Vector3(side * 0.17, -0.06, -0.52)));
+  scene.add(grip);
 
   // built once per gun: switching must not create new GPU objects
   const built = new Map<GunId, THREE.Object3D[]>();
@@ -100,8 +104,13 @@ export function createViewModel(assets: Assets) {
       rig.updateMatrixWorld(true);
       return muzzle.getWorldPosition(new THREE.Vector3());
     },
-    update(s: { weapon: GunId; aiming: boolean; speed: number; reloading: boolean; aspect: number }, dt: number): void {
+    update(s: { weapon: GunId; aiming: boolean; speed: number; reloading: boolean; aspect: number; climb: number | null }, dt: number): void {
       if (s.weapon !== id) equip(s.weapon);
+      grip.visible = s.climb !== null;
+      rig.visible = s.climb === null;
+      // the hands reach up, then push down past the view as the body comes over
+      if (s.climb !== null) grip.position.set(0, 0.16 - s.climb * 0.45, 0);
+      if (s.climb !== null) swap = 1; // bring the gun back up afterwards
       const ease = (value: number, target: number, rate: number) => value + (target - value) * Math.min(1, dt * rate);
       aimed = ease(aimed, s.aiming ? 1 : 0, 14);
       reload = ease(reload, s.reloading ? 1 : 0, 8);

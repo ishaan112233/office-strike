@@ -179,7 +179,7 @@ export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
       }
       return;
     }
-    const shot = cmds.find((c) => c.fire && !isSprinting(c));
+    const shot = p.body.climb ? undefined : cmds.find((c) => c.fire && !isSprinting(c)); // hands are busy climbing
     // each gun keeps its own delay, so switching neither blocks the other gun nor skips the wait
     p.cooldowns = p.cooldowns.map((left, slot) => Math.max(shot && slot === p.slot ? -1e-9 : 0, left - dt));
     updateWeapon(p, cmds, dt);
@@ -279,7 +279,7 @@ export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
       // drop the oldest movement, but never a tap: a shot or reload moves on to the next input
       const old = p.queue.shift()!;
       const next = p.queue[0]!;
-      p.queue[0] = { ...next, fire: next.fire || old.fire, reload: next.reload || old.reload, grenade: next.grenade || old.grenade, use: next.use || old.use };
+      p.queue[0] = { ...next, fire: next.fire || old.fire, reload: next.reload || old.reload, grenade: next.grenade || old.grenade, use: next.use || old.use, jump: next.jump || old.jump };
     },
     tick(dt: number): MatchEvent[] {
       const events: MatchEvent[] = [];
@@ -303,7 +303,7 @@ export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
         bags: loot.list(),
         players: [...players.values()].map((p) => ({
           id: p.id, name: p.name, teamId: p.id, pos: p.body.pos, velY: p.body.velY, yaw: p.yaw, pitch: p.pitch,
-          crouched: p.body.crouched, health: p.health, alive: p.alive, ammo: p.mags[p.slot]!, reserve: p.reserves[p.slot]!, weapon: held(p).id,
+          crouched: p.body.crouched, grounded: p.body.grounded ?? true, climb: p.body.climb ?? null, health: p.health, alive: p.alive, ammo: p.mags[p.slot]!, reserve: p.reserves[p.slot]!, weapon: held(p).id,
           reloading: p.reloadLeft > 0, grenades: { ...p.grenades }, kills: p.kills,
           deaths: p.deaths, lastSeq: p.lastSeq,
         })),

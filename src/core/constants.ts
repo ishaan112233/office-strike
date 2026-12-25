@@ -11,3 +11,4 @@ export const HEIGHT = { stand: 1.8, crouch: 1.2 };
 export const EYE = { stand: 1.6, crouch: 1.05 };
 export const PLAYER_RADIUS = 0.35;
 export const HEAD_RADIUS = 0.18;
+export const JUMP_SPEED = 4.5; // about a metre high

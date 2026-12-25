@@ -79,10 +79,12 @@ function prepareClips(all: THREE.AnimationClip[]) {
     aimUp: half(get('Pistol_Aim_Up'), true, 'aimUp'),
     aimDown: half(get('Pistol_Aim_Down'), true, 'aimDown'),
     runArms: half(get('Sprint_Loop'), true, 'runArms'),
+    jump: half(get('Jump_Loop'), false, 'jump'),
+    climb: half(get('Jump_Start'), false, 'climb'),
     death: get('Death01'),
   };
 }
-type Legs = 'idle' | 'jog' | 'sprint' | 'crouchIdle' | 'crouchWalk';
+type Legs = 'idle' | 'jog' | 'sprint' | 'crouchIdle' | 'crouchWalk' | 'jump' | 'climb';
 
 function material(color: number, rough = 0.8): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness: rough, flatShading: true });
@@ -219,7 +221,7 @@ export function createSoldierFactory(assets: Assets) {
         root.position.set(p.pos.x, p.pos.y, p.pos.z);
         root.rotation.y = p.yaw;
 
-        const next: Legs = p.crouched ? (speed > 0.3 ? 'crouchWalk' : 'crouchIdle') : speed > 4.5 ? 'sprint' : speed > 0.4 ? 'jog' : 'idle';
+        const next: Legs = p.climb ? 'climb' : !p.grounded ? 'jump' : p.crouched ? (speed > 0.3 ? 'crouchWalk' : 'crouchIdle') : speed > 4.5 ? 'sprint' : speed > 0.4 ? 'jog' : 'idle';
         if (next !== legs) {
           actions[next].reset().setEffectiveWeight(1).fadeIn(0.15).play();
           actions[legs].fadeOut(0.15);
@@ -228,9 +230,12 @@ export function createSoldierFactory(assets: Assets) {
         if ((next === 'sprint') !== armsRunning) armsRunning = next === 'sprint';
         const up = Math.max(0, Math.min(1, p.pitch / 1.2));
         const down = Math.max(0, Math.min(1, -p.pitch / 1.2));
+        // climbing: gun away, arms reaching up for the ledge, body leaning into it
+        holder.visible = !p.climb;
+        model.rotation.x = p.climb ? -0.35 * Math.sin(Math.PI * p.climb.t) : 0;
         actions.runArms.setEffectiveWeight(armsRunning ? 1 : 0);
-        actions.aim.setEffectiveWeight(armsRunning ? 0 : Math.max(0.001, 1 - up - down));
-        actions.aimUp.setEffectiveWeight(armsRunning ? 0 : up);
+        actions.aim.setEffectiveWeight(armsRunning || p.climb ? 0 : Math.max(0.001, 1 - up - down));
+        actions.aimUp.setEffectiveWeight(p.climb ? 1 : armsRunning ? 0 : up);
         actions.aimDown.setEffectiveWeight(armsRunning ? 0 : down);
         actions[legs].timeScale = next === 'jog' ? Math.max(0.6, speed / 3.6) : 1;
         mixer.update(dt);

@@ -9,7 +9,7 @@ const clamp = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v))
 
 function parseCmd(v: unknown): InputCmd | null {
   if (!isRecord(v)) return null;
-  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire, reload, slot, grenade, use } = v;
+  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire, reload, slot, grenade, use, jump } = v;
   const numbers = [seq, moveX, moveZ, yaw, pitch, viewTimeMs];
   if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   return {
@@ -24,6 +24,7 @@ function parseCmd(v: unknown): InputCmd | null {
     fire: fire === true,
     reload: reload === true,
     use: use === true,
+    jump: jump === true,
     slot: slot === 1 ? 1 : 0,
     grenade: GRENADE_IDS.includes(grenade as string) ? (grenade as string) : '',
   };
