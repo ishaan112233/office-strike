@@ -1,9 +1,16 @@
 import type * as THREE from 'three';
+import type { Look, SkyName } from '../look';
+import type { WeatherName } from '../weather';
 
-/** How a map looks: sky, haze and what stands beyond its edge. */
+export interface Scenery { object: THREE.Object3D; update?(seconds: number): void }
+
+/** How a map looks: sky, light, haze, weather and what stands beyond its edge. */
 export interface Theme {
-  sky: { top: [number, number, number]; horizon: [number, number, number] };
+  sky: SkyName;
+  /** brightness of the sky picture, and of the light it throws back on surfaces */
+  skyLight: { backdrop: number; bounce: number };
+  sun: { color: number; strength: number };
   fog: { color: number; near: number; far: number };
-  sun: number;
-  scenery(half: number): THREE.Object3D;
+  weather: WeatherName;
+  scenery(half: number, look: Look): Scenery;
 }

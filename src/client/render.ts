@@ -6,6 +6,7 @@ import { createEffects } from './scene/effects';
 import { createBagProps, createGrenadeProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
 import { createViewModel } from './scene/viewModel';
+import type { Look } from './scene/look';
 import { createWorld } from './scene/world';
 
 export const BASE_FOV = 78;
@@ -22,7 +23,7 @@ export interface View {
   climb: number | null;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: Assets, quality: 'high' | 'low') {
+export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: Assets, look: Look, quality: 'high' | 'low') {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'high' });
   renderer.setPixelRatio(quality === 'high' ? Math.min(devicePixelRatio, 1.5) : 0.75);
   renderer.shadowMap.enabled = quality === 'high';
@@ -31,10 +32,14 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   renderer.toneMappingExposure = 1.05;
   renderer.autoClear = false;
 
-  const world = createWorld(map, quality === 'high');
+  const world = createWorld(map, look, quality === 'high');
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.08, 1200);
   camera.rotation.order = 'YXZ';
   const gun = createViewModel(assets);
+  if (quality === 'high') {
+    gun.scene.environment = look.sky;
+    gun.scene.environmentIntensity = 0.5;
+  }
   const effects = createEffects(world.scene);
   const syncGrenades = createGrenadeProps(world.scene);
   const syncBags = createBagProps(world.scene);
@@ -117,7 +122,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 14);
       camera.updateProjectionMatrix();
 
-      world.follow(view.me.pos.x, view.me.pos.z);
+      world.follow(camera.position, dt);
       syncSoldiers(players, dt);
       const scoped = view.aiming && view.weapon === 'sniper';
       gun.update({ ...view, aspect }, dt);
@@ -142,7 +147,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       camera.position.set(Math.sin(angle) * 62, 17, Math.cos(angle) * 62);
       camera.lookAt(0, 3, 0);
       camera.updateProjectionMatrix();
-      world.follow(camera.position.x * 0.4, camera.position.z * 0.4);
+      world.follow(camera.position, dt);
       syncSoldiers(players, dt);
       renderer.clear();
       renderer.render(world.scene, camera);

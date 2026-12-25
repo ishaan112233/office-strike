@@ -5,6 +5,8 @@ import type { Link } from '../net/clientPeer';
 import { startGame, type Game } from './game';
 import { createRenderer } from './render';
 import { loadAssets } from './scene/assets';
+import { loadLook } from './scene/look';
+import { themeOf } from './scene/world';
 import { hostRoom, joinRoom } from './session';
 import { saveSettings, settings } from './settings';
 
@@ -60,12 +62,15 @@ const loading = loadAssets((fraction) => (byId('loading').textContent = `Loading
 
 // the map turns slowly behind the menu until you join
 let backdrop = true;
-void loading.then((assets) => {
+void loading.then(async (assets) => {
+  const map = maps.get(DEFAULT_MAP);
+  const look = await loadLook(themeOf(map).sky);
+  if (!backdrop) return; // a match started while the sky was loading
   byId('loading').textContent = '';
   const scene = document.createElement('canvas');
   scene.id = 'backdrop';
   document.body.prepend(scene);
-  const renderer = createRenderer(scene, maps.get(DEFAULT_MAP), assets, settings.quality);
+  const renderer = createRenderer(scene, map, assets, look, settings.quality);
   const spin = (now: number) => {
     if (!backdrop) {
       renderer.dispose();

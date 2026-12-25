@@ -2,42 +2,43 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Box, MapDef } from '../../core/types';
 import { buildDecor } from './decor';
-import { asphalt, corrugated, deckPlate, facade, hazard, planks, speckled } from './textures';
+import type { Look } from './look';
+import { groundShade } from './shade';
+import { facade, facadeShine, hazard } from './textures';
 import { themes } from './themes';
 import type { Theme } from './themes/types';
+import { weathers } from './weather';
 
 interface Style { material: THREE.MeshStandardMaterial; tile: number; shape?: (b: Box) => THREE.BufferGeometry }
 
-function styles(): Record<string, Style> {
-  const make = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.2, ...p });
+function styles(look: Look): Record<string, Style> {
+  const paintwork = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.6, ...p });
+  const shine = facadeShine();
+  const cylinder = (b: Box) => new THREE.CylinderGeometry(b.size.x / 2, b.size.x / 2, b.size.y, 28);
   return {
-    container: { material: make({ map: corrugated(), vertexColors: true, emissive: 0x141414 }), tile: 1.2 },
-    deck: { material: make({ map: deckPlate(), roughness: 0.9 }), tile: 6 },
-    crate: { material: make({ map: planks(), metalness: 0 }), tile: 0 },
-    stairs: { material: make({ map: deckPlate(), color: 0xaab0b5 }), tile: 1.5 },
-    rail: { material: make({ color: 0xd8dde0 }), tile: 1 },
-    crane: { material: make({ map: hazard() }), tile: 1.6 },
-    barrel: {
-      material: make({ vertexColors: true, metalness: 0.5, roughness: 0.45 }),
-      tile: 0,
-      shape: (b) => new THREE.CylinderGeometry(b.size.x / 2, b.size.x / 2, b.size.y, 14),
-    },
-    dirt: { material: make({ map: speckled('#8a6f4e', '#3f2f1e', '#c2a57a', '#5e4a32'), roughness: 1, metalness: 0 }), tile: 9 },
-    sand: { material: make({ map: speckled('#c9a86a', '#7a5f34', '#ecd49b', '#b08d52'), roughness: 1, metalness: 0 }), tile: 4 },
-    concrete: { material: make({ map: speckled('#a9a7a0', '#56554f', '#d8d6cf', '#8d8a80'), metalness: 0 }), tile: 4 },
-    rubble: { material: make({ map: speckled('#8f8679', '#3c362d', '#c5beb0', '#55663a'), metalness: 0 }), tile: 2.5 },
-    street: { material: make({ map: asphalt(), roughness: 0.95, metalness: 0 }), tile: 12 },
-    building: { material: make({ map: facade(), vertexColors: true, metalness: 0 }), tile: 3 },
-    beam: { material: make({ color: 0xc8622a, metalness: 0.5, roughness: 0.55 }), tile: 2 },
-    fence: { material: make({ map: corrugated(), color: 0x8c9aa3 }), tile: 1.2 },
+    container: { material: look.material('ribbed', { vertexColors: true, metalness: 0.45, roughness: 0.8 }), tile: 2.4 },
+    deck: { material: look.material('plate', { metalness: 0.55, color: 0xaab2b8 }), tile: 2.5 },
+    crate: { material: look.material('planks'), tile: 0 },
+    stairs: { material: look.material('plate', { metalness: 0.55, color: 0xc4cacf }), tile: 1.5 },
+    rail: { material: paintwork({ color: 0xd8dde0 }), tile: 1 },
+    crane: { material: paintwork({ map: hazard() }), tile: 1.6 },
+    barrel: { material: look.material('rust', { vertexColors: true, metalness: 0.55, roughness: 0.7 }), tile: 0, shape: cylinder },
+    dirt: { material: look.material('soil', { color: 0xc4a888 }), tile: 4 },
+    sand: { material: look.material('soil', { color: 0xfff0c8 }), tile: 3 },
+    concrete: { material: look.material('concrete'), tile: 3 },
+    rubble: { material: look.material('rubble'), tile: 2.5 },
+    street: { material: look.material('asphalt', { roughness: 0.75 }), tile: 6 },
+    building: { material: paintwork({ map: facade(), roughnessMap: shine, metalnessMap: shine, vertexColors: true, metalness: 1, roughness: 1 }), tile: 3 },
+    beam: { material: look.material('rust', { color: 0xd9703a, metalness: 0.6 }), tile: 2 },
+    fence: { material: look.material('ribbed', { color: 0x93a1aa, metalness: 0.5 }), tile: 2.4 },
     pipe: {
-      material: make({ color: 0x9aa3a8, metalness: 0.6, roughness: 0.4 }),
+      material: look.material('rust', { color: 0xaab4ba, metalness: 0.7, roughness: 0.6 }),
       tile: 0,
-      shape: (b) => new THREE.CylinderGeometry(b.size.y / 2, b.size.y / 2, b.size.x, 12).rotateZ(Math.PI / 2),
+      shape: (b) => new THREE.CylinderGeometry(b.size.y / 2, b.size.y / 2, b.size.x, 24).rotateZ(Math.PI / 2),
     },
-    car: { material: make({ vertexColors: true, metalness: 0.55, roughness: 0.4 }), tile: 0 },
-    trunk: { material: make({ color: 0x5b4331, metalness: 0 }), tile: 1 },
-    default: { material: make({ color: 0x8a7a62 }), tile: 2 },
+    car: { material: paintwork({ vertexColors: true, metalness: 0.7, roughness: 0.28 }), tile: 0 },
+    trunk: { material: look.material('planks', { color: 0x8a6c52 }), tile: 1 },
+    default: { material: look.material('wall'), tile: 2 },
   };
 }
 
@@ -94,8 +95,13 @@ function carTrim(b: Box): THREE.BufferGeometry[] {
   return [-1, 1].flatMap((sx) => [-1, 1].map((sz) => at(wheel(), sx * x * 0.32, -y / 2 + 0.34, (sz * z) / 2)));
 }
 
-function buildMap(map: MapDef): THREE.Group {
-  const table = styles();
+function buildMap(map: MapDef, look: Look, high: boolean): THREE.Group {
+  const table = styles(look);
+  for (const { material } of Object.values(table)) {
+    // weak computers skip the bump and shading pictures
+    if (!high) material.normalMap = material.aoMap = null;
+    groundShade(material);
+  }
   const batches = new Map<string, THREE.BufferGeometry[]>();
   const trim: THREE.BufferGeometry[] = [];
   const push = (key: string, g: THREE.BufferGeometry) => batches.set(key, [...(batches.get(key) ?? []), g]);
@@ -122,61 +128,41 @@ function buildMap(map: MapDef): THREE.Group {
   return group;
 }
 
-function sky({ top, horizon }: Theme['sky']): THREE.Mesh {
-  const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: {
-      sun: { value: new THREE.Vector3(0.45, 0.65, 0.35).normalize() },
-      top: { value: new THREE.Vector3(...top) },
-      horizon: { value: new THREE.Vector3(...horizon) },
-    },
-    vertexShader: 'varying vec3 dir; void main(){ dir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `
-      uniform vec3 sun; uniform vec3 top; uniform vec3 horizon; varying vec3 dir;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-        return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-      void main(){
-        vec3 d = normalize(dir);
-        float up = clamp(d.y, 0.0, 1.0);
-        vec3 col = mix(horizon, top, pow(up, 0.55));
-        vec2 p = d.xz / (d.y + 0.12) * 1.6;
-        float cloud = noise(p) * 0.55 + noise(p*2.3) * 0.3 + noise(p*5.1) * 0.15;
-        col = mix(col, vec3(0.97), smoothstep(0.52, 0.8, cloud) * smoothstep(0.02, 0.2, d.y));
-        col += vec3(1.0,0.9,0.7) * pow(max(dot(d, sun), 0.0), 600.0) * 2.0;
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), material);
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
-export function createWorld(map: MapDef, shadows: boolean) {
+/** `high` adds shadows, bumps, light bounced off the sky, and weather. */
+export function createWorld(map: MapDef, look: Look, high: boolean) {
   const scene = new THREE.Scene();
-  const theme = themes[map.theme ?? 'cargo'] ?? themes.cargo!;
-  const dome = sky(theme.sky);
+  const theme = themeOf(map);
   const half = Math.max(...map.boxes.map((b) => Math.abs(b.center.x) + b.size.x / 2));
-  scene.add(dome, buildMap(map), theme.scenery(half), buildDecor(map.decor ?? []));
+  const scenery = theme.scenery(half, look);
+  const weather = high ? weathers[theme.weather]?.() : undefined;
+  scene.add(buildMap(map, look, high), scenery.object, buildDecor(map.decor ?? []));
+  if (weather) scene.add(weather.object);
+  scene.background = look.sky;
+  scene.backgroundIntensity = theme.skyLight.backdrop;
+  if (high) {
+    scene.environment = look.sky;
+    scene.environmentIntensity = theme.skyLight.bounce;
+  } else scene.add(new THREE.HemisphereLight(0xcfe3f5, 0x8a745c, 1.7)); // much cheaper than sky reflections
   scene.fog = new THREE.Fog(theme.fog.color, theme.fog.near, theme.fog.far);
 
-  const sun = new THREE.DirectionalLight(theme.sun, 2.6);
-  sun.castShadow = shadows;
+  const sun = new THREE.DirectionalLight(theme.sun.color, theme.sun.strength);
+  sun.castShadow = high;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
-  scene.add(sun, sun.target, new THREE.HemisphereLight(0xcfe3f5, 0x8a745c, 1.7));
+  scene.add(sun, sun.target);
 
   return {
     scene,
-    /** keeps shadows sharp around the viewer */
-    follow(x: number, z: number): void {
-      dome.position.set(x, 0, z);
-      sun.target.position.set(x, 0, z);
-      sun.position.set(x + 45, 65, z + 35);
+    /** keeps shadows sharp around the viewer, and the air and water moving */
+    follow(at: THREE.Vector3, dt: number): void {
+      sun.target.position.set(at.x, 0, at.z);
+      sun.position.copy(look.sunDirection).multiplyScalar(90).add(sun.target.position);
+      weather?.update(dt, at);
+      scenery.update?.(performance.now() / 1000);
     },
   };
 }
+
+export const themeOf = (map: MapDef): Theme => themes[map.theme ?? 'cargo'] ?? themes.cargo!;

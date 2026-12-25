@@ -1,13 +1,13 @@
-/** All surface textures are painted in code: nothing to download, and no licences to track. */
+/** Signs and windows painted in code. Photo surfaces live in look.ts. */
 import * as THREE from 'three';
 
-function paint(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void): THREE.CanvasTexture {
+function paint(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, color = true): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   draw(canvas.getContext('2d')!, size);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   texture.anisotropy = 8;
   return texture;
 }
@@ -26,60 +26,6 @@ function grime(g: CanvasRenderingContext2D, s: number, count: number, color: str
   g.globalAlpha = 1;
 }
 
-/** One repeat is 1.2 m of corrugated steel. Painted white, tinted per container. */
-export const corrugated = () =>
-  paint(256, (g, s) => {
-    g.fillStyle = '#d8d8d8';
-    g.fillRect(0, 0, s, s);
-    for (let x = 0; x < s; x += 64) {
-      const shade = g.createLinearGradient(x, 0, x + 64, 0);
-      shade.addColorStop(0, '#ffffff');
-      shade.addColorStop(0.35, '#e8e8e8');
-      shade.addColorStop(0.5, '#8a8a8a');
-      shade.addColorStop(0.85, '#b4b4b4');
-      shade.addColorStop(1, '#ffffff');
-      g.fillStyle = shade;
-      g.fillRect(x, 0, 64, s);
-    }
-    grime(g, s, 500, '#4a2a12', 5);
-    grime(g, s, 60, '#3a1d0a', 14);
-  });
-
-export const deckPlate = () =>
-  paint(512, (g, s) => {
-    g.fillStyle = '#6d7276';
-    g.fillRect(0, 0, s, s);
-    grime(g, s, 2500, '#1c2024', 4);
-    grime(g, s, 1200, '#c9ced2', 3);
-    grime(g, s, 25, '#5c3d22', 40);
-    g.strokeStyle = '#43484d';
-    g.lineWidth = 3;
-    for (let i = 0; i <= s; i += 256) {
-      g.strokeRect(i, 0, 256, 256);
-      g.strokeRect(i, 256, 256, 256);
-    }
-    g.fillStyle = '#383d42';
-    for (let x = 16; x < s; x += 256) for (let y = 16; y < s; y += 56) g.fillRect(x, y, 7, 7);
-  });
-
-export const planks = () =>
-  paint(256, (g, s) => {
-    for (let y = 0; y < s; y += 42) {
-      g.fillStyle = y % 84 ? '#a9743f' : '#b98249';
-      g.fillRect(0, y, s, 42);
-      g.fillStyle = '#5c3a1c';
-      g.fillRect(0, y, s, 3);
-    }
-    grime(g, s, 700, '#3b220e', 3);
-    g.strokeStyle = '#6e4522';
-    g.lineWidth = 22;
-    g.strokeRect(11, 11, s - 22, s - 22);
-    g.beginPath();
-    g.moveTo(20, 20);
-    g.lineTo(s - 20, s - 20);
-    g.stroke();
-  });
-
 export const hazard = () =>
   paint(128, (g, s) => {
     g.fillStyle = '#e3b113';
@@ -94,35 +40,6 @@ export const hazard = () =>
       g.fill();
     }
     grime(g, s, 150, '#000000', 3);
-  });
-
-/** Flat noisy surfaces: concrete, soil, sand, broken stone. */
-export const speckled = (base: string, dark: string, light: string, patch: string) =>
-  paint(512, (g, s) => {
-    g.fillStyle = base;
-    g.fillRect(0, 0, s, s);
-    grime(g, s, 30, patch, 55);
-    grime(g, s, 3000, dark, 4);
-    grime(g, s, 1800, light, 3);
-  });
-
-/** Cracked asphalt with weeds pushing through. */
-export const asphalt = () =>
-  paint(512, (g, s) => {
-    g.fillStyle = '#55585a';
-    g.fillRect(0, 0, s, s);
-    grime(g, s, 3000, '#202224', 4);
-    grime(g, s, 1500, '#9a9c9d', 2);
-    grime(g, s, 45, '#4d6b2a', 30);
-    grime(g, s, 500, '#6d9136', 5);
-    g.strokeStyle = '#26282a';
-    g.lineWidth = 3;
-    for (let i = 0; i < 6; i++) {
-      g.beginPath();
-      g.moveTo((i * 97) % s, 0);
-      for (let y = 0; y <= s; y += 64) g.lineTo(((i * 97 + Math.sin(y * 0.05 + i) * 30) % s), y);
-      g.stroke();
-    }
   });
 
 /** One repeat is 3 m of wall with one dark window. Painted pale, tinted per building. */
@@ -144,4 +61,64 @@ export const facade = () =>
     g.fillRect(124, 48, 7, 128);
     grime(g, s, 500, '#35301f', 5);
     grime(g, s, 14, '#41601f', 26);
+  });
+
+/** Shine for the same wall: dull stone, mirror-like glass. */
+export const facadeShine = () =>
+  paint(256, (g, s) => {
+    g.fillStyle = '#00e800'; // green sets roughness, blue sets metalness
+    g.fillRect(0, 0, s, s);
+    g.fillStyle = '#0010b0';
+    g.fillRect(72, 48, 112, 128);
+  }, false);
+
+/** A sprig of leaves on a clear background, for foliage cards. */
+export const leafSprig = () =>
+  paint(256, (g, s) => {
+    let seed = 11;
+    const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 110; i++) {
+      const angle = next() * Math.PI * 2;
+      const r = Math.sqrt(next()) * s * 0.4;
+      const light = 30 + next() * 28;
+      g.save();
+      g.translate(s / 2 + Math.cos(angle) * r, s / 2 + Math.sin(angle) * r);
+      g.rotate(angle + (next() - 0.5));
+      g.fillStyle = `hsl(${80 + next() * 30}, ${38 + next() * 22}%, ${light}%)`;
+      g.beginPath();
+      g.ellipse(0, 0, 17 + next() * 6, 8 + next() * 3, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = `hsl(90, 35%, ${light - 14}%)`;
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(-18, 0);
+      g.lineTo(18, 0);
+      g.stroke();
+      g.restore();
+    }
+  });
+
+/** Woodland camouflage cloth with a fine weave. */
+export const camo = () =>
+  paint(256, (g, s) => {
+    g.fillStyle = '#66703f';
+    g.fillRect(0, 0, s, s);
+    let seed = 5;
+    const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const color of ['#3f4a2a', '#8c8456', '#4d4432']) {
+      g.fillStyle = color;
+      for (let i = 0; i < 26; i++) {
+        const [x, y] = [next() * s, next() * s];
+        for (let k = 0; k < 5; k++) {
+          g.beginPath();
+          g.ellipse(x + next() * 26 - 13, y + next() * 26 - 13, 6 + next() * 12, 4 + next() * 8, next() * 3, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+    for (let i = 0; i < s; i += 3) {
+      g.fillStyle = 'rgba(0,0,0,0.12)';
+      g.fillRect(i, 0, 1, s);
+      g.fillRect(0, i, s, 1);
+    }
   });

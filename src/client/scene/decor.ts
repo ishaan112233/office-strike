@@ -2,11 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Decor } from '../../core/types';
+import { leafCluster, leafMaterial } from './foliage';
 
-interface Kind { geometry: () => THREE.BufferGeometry; colors: number[]; shadow?: boolean }
-
-const blob = (parts: [number, number, number, number][]) =>
-  mergeGeometries(parts.map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, 1).translate(x, y, z)));
+interface Kind { geometry: () => THREE.BufferGeometry; colors: number[]; shadow?: boolean; leafy?: boolean }
 
 /** a fan of thin blades */
 function tuft(): THREE.BufferGeometry {
@@ -34,8 +32,9 @@ function jib(): THREE.BufferGeometry {
 }
 
 const KINDS: Record<string, Kind> = {
-  canopy: { geometry: () => blob([[0, 0.2, 0, 0.8], [0.6, -0.1, 0.2, 0.55], [-0.55, 0, -0.3, 0.6], [0.1, 0.7, -0.2, 0.5], [-0.2, -0.2, 0.6, 0.5]]), colors: [0x3f6b2a, 0x56822f, 0x2f5524], shadow: true },
-  bush: { geometry: () => blob([[0, 0.45, 0, 0.6], [0.5, 0.3, 0.1, 0.4], [-0.45, 0.3, -0.2, 0.45]]), colors: [0x4a7a2c, 0x668f38, 0x38602a], shadow: true },
+  // tints are pale because the leaf picture already carries the green
+  canopy: { geometry: () => leafCluster([[0, 0.2, 0, 0.85], [0.6, -0.1, 0.2, 0.6], [-0.55, 0, -0.3, 0.65], [0.1, 0.7, -0.2, 0.55], [-0.2, -0.2, 0.6, 0.55]], 70, 0.42), colors: [0x93a878, 0xb0c092, 0x7c906c], shadow: true, leafy: true },
+  bush: { geometry: () => leafCluster([[0, 0.45, 0, 0.6], [0.5, 0.3, 0.1, 0.4], [-0.45, 0.3, -0.2, 0.45]], 55, 0.34), colors: [0xa8b890, 0x9aa87c, 0x82946c], shadow: true, leafy: true },
   grass: { geometry: tuft, colors: [0x6f9b3c, 0x8aad46, 0x517a2e] },
   vine: { geometry: vine, colors: [0x487a2b, 0x35601f] },
   jib: { geometry: jib, colors: [0xe0a21b] },
@@ -46,10 +45,11 @@ export function buildDecor(items: Decor[]): THREE.Group {
   const byKind = new Map<string, Decor[]>();
   for (const d of items) byKind.set(d.kind, [...(byKind.get(d.kind) ?? []), d]);
   const at = new THREE.Object3D();
+  const leaves = leafMaterial();
   for (const [name, list] of byKind) {
     const kind = KINDS[name];
     if (!kind) continue;
-    const mesh = new THREE.InstancedMesh(kind.geometry(), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), list.length);
+    const mesh = new THREE.InstancedMesh(kind.geometry(), kind.leafy ? leaves : new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), list.length);
     list.forEach((d, i) => {
       at.position.set(d.pos.x, d.pos.y, d.pos.z);
       at.rotation.set(0, d.turn, 0);
@@ -59,6 +59,8 @@ export function buildDecor(items: Decor[]): THREE.Group {
       mesh.setColorAt(i, new THREE.Color(kind.colors[i % kind.colors.length]!));
     });
     mesh.castShadow = !!kind.shadow;
+    // shadows must follow the leaf outlines, not the square cards
+    if (kind.leafy) mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leaves.map, alphaTest: 0.5 });
     mesh.receiveShadow = true;
     group.add(mesh);
   }

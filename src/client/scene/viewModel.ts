@@ -1,6 +1,7 @@
 /** The arms and gun seen in first person. Drawn in its own scene, so it never pokes through walls. */
 import * as THREE from 'three';
 import type { Assets, GunId } from './assets';
+import { camo } from './textures';
 
 const HOLD: Record<GunId, { hip: [number, number, number]; aim: [number, number, number]; support: number; kick: number }> = {
   rifle: { hip: [0.22, -0.29, -0.64], aim: [0, -0.232, -0.46], support: 0.3, kick: 0.05 },
@@ -8,45 +9,27 @@ const HOLD: Record<GunId, { hip: [number, number, number]; aim: [number, number,
   pistol: { hip: [0.16, -0.2, -0.52], aim: [0, -0.115, -0.44], support: 0.02, kick: 0.07 },
 };
 
-/** A camouflage sleeve: each face gets one of three shades. */
-function camoTube(length: number): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(0.036, 0.056, length, 9, 7).rotateX(-Math.PI / 2).toNonIndexed();
-  const shades = [0x76854c, 0x525f33, 0xa39a68].map((c) => new THREE.Color(c));
-  const colors = new Float32Array(g.getAttribute('position').count * 3);
-  for (let i = 0; i < colors.length / 3; i++) {
-    const face = Math.floor(i / 6);
-    const shade = shades[Math.floor((Math.abs(Math.sin(face * 91.7) * 43758.5453) % 1) * shades.length)]!;
-    colors.set([shade.r, shade.g, shade.b], i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return g;
-}
+const finger = (radius: number, length: number) => new THREE.CapsuleGeometry(radius, length, 4, 10).rotateZ(Math.PI / 2);
 
-function arm(from: THREE.Vector3, to: THREE.Vector3): THREE.Group {
+function arm(from: THREE.Vector3, to: THREE.Vector3, cloth: THREE.Texture): THREE.Group {
   const group = new THREE.Group();
-  const sleeve = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
-  const glove = new THREE.MeshStandardMaterial({ color: 0x33322c, roughness: 0.8, flatShading: true });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xc99673, roughness: 0.9, flatShading: true });
-  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, at: number) => {
+  const sleeve = new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.92 });
+  const glove = new THREE.MeshStandardMaterial({ color: 0x2c2b27, roughness: 0.65 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc08a68, roughness: 0.6 });
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, position: THREE.Vector3) => {
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.lerpVectors(from, to, at);
-    mesh.lookAt(to);
+    mesh.position.copy(position);
     group.add(mesh);
     return mesh;
   };
-  add(camoTube(from.distanceTo(to) * 0.92), sleeve, 0.46);
-  add(new THREE.CylinderGeometry(0.043, 0.043, 0.045, 9).rotateX(-Math.PI / 2), glove, 0.86);
-  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.09), glove);
-  hand.position.copy(to);
-  group.add(hand);
-  for (let i = 0; i < 4; i++) {
-    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.018, 0.022), i < 1 ? skin : glove);
-    finger.position.copy(to).add(new THREE.Vector3(0, 0.025 - i * 0.021, -0.045));
-    group.add(finger);
-  }
-  const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.028, 0.075), skin);
-  thumb.position.copy(to).add(new THREE.Vector3(-0.042, 0.032, -0.012));
-  group.add(thumb);
+  const along = (at: number) => new THREE.Vector3().lerpVectors(from, to, at);
+  const length = from.distanceTo(to) * 0.92;
+  add(new THREE.CylinderGeometry(0.036, 0.058, length, 20, 1).rotateX(-Math.PI / 2), sleeve, along(0.46)).lookAt(to);
+  add(new THREE.CylinderGeometry(0.043, 0.043, 0.045, 20).rotateX(-Math.PI / 2), glove, along(0.86)).lookAt(to);
+  add(new THREE.CapsuleGeometry(0.036, 0.04, 6, 14).rotateX(Math.PI / 2), glove, to).scale.set(1, 0.95, 1);
+  const beside = (x: number, y: number, z: number) => to.clone().add(new THREE.Vector3(x, y, z));
+  for (let i = 0; i < 4; i++) add(finger(0.0105, 0.062), i < 1 ? skin : glove, beside(0, 0.025 - i * 0.021, -0.045));
+  add(new THREE.CapsuleGeometry(0.013, 0.05, 4, 10).rotateX(Math.PI / 2), skin, beside(-0.042, 0.032, -0.012));
   return group;
 }
 
@@ -67,8 +50,9 @@ export function createViewModel(assets: Assets) {
   let swap = 0;
   const muzzle = new THREE.Object3D();
   // two hands on the ledge, shown in place of the gun while climbing
+  const cloth = camo();
   const grip = new THREE.Group();
-  for (const side of [-1, 1]) grip.add(arm(new THREE.Vector3(side * 0.3, -0.42, -0.05), new THREE.Vector3(side * 0.17, -0.06, -0.52)));
+  for (const side of [-1, 1]) grip.add(arm(new THREE.Vector3(side * 0.3, -0.42, -0.05), new THREE.Vector3(side * 0.17, -0.06, -0.52), cloth));
   scene.add(grip);
 
   // built once per gun: switching must not create new GPU objects
@@ -77,8 +61,8 @@ export function createViewModel(assets: Assets) {
     const { support } = HOLD[next];
     return [
       assets.guns[next].model.clone(),
-      arm(new THREE.Vector3(0.13, -0.27, 0.3), new THREE.Vector3(0.005, -0.045, 0.02)),
-      arm(new THREE.Vector3(-0.34, -0.32, 0.05), new THREE.Vector3(-0.012, -0.04, -support)),
+      arm(new THREE.Vector3(0.13, -0.27, 0.3), new THREE.Vector3(0.005, -0.045, 0.02), cloth),
+      arm(new THREE.Vector3(-0.34, -0.32, 0.05), new THREE.Vector3(-0.012, -0.04, -support), cloth),
     ];
   };
 

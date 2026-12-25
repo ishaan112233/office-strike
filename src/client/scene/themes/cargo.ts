@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { blockMaker } from './blocks';
-import type { Theme } from './types';
+import type { Scenery, Theme } from './types';
+import { sea } from './water';
 
 /** The ship's hull, the sea, harbour cranes and the bridge tower. */
-function scenery(half: number): THREE.Group {
+function scenery(half: number): Scenery {
   const group = new THREE.Group();
   const block = blockMaker(group);
   block(half * 2 + 1, 9, half * 2 + 1, 0, -5.6, 0, 0x7a2a22);
@@ -12,10 +13,8 @@ function scenery(half: number): THREE.Group {
   for (let z = -half + 8; z < half - 8; z += 9) block(0.18, 0.02, 4, 0, 0.011, z, 0xd9dde0);
   // bridge windows
   for (const y of [6, 12, 18, 24]) for (let x = -12; x <= 12; x += 4) block(2.4, 2, 0.2, x, y, -half - 1.9, 0x2b4a66);
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x1d5570, roughness: 0.25, metalness: 0.35 }));
-  sea.rotation.x = -Math.PI / 2;
-  sea.position.y = -9;
-  group.add(sea);
+  const water = sea(-9);
+  group.add(water.object);
   // bridge tower of the ship
   block(30, 26, 14, 0, 13, -half - 9, 0xe8ecee);
   block(36, 4, 16, 0, 28, -half - 9, 0x22303c);
@@ -28,12 +27,14 @@ function scenery(half: number): THREE.Group {
       block(8, 6, 8, x - side * 40, 47, z, 0x2c3e50);
     }
   }
-  return group;
+  return { object: group, update: water.update };
 }
 
 export const cargoTheme: Theme = {
-  sky: { top: [0.2, 0.45, 0.78], horizon: [0.78, 0.86, 0.92] },
-  fog: { color: 0xbfd3e0, near: 180, far: 700 },
-  sun: 0xfff1d6,
+  sky: 'day',
+  skyLight: { backdrop: 0.85, bounce: 0.7 },
+  sun: { color: 0xfff1d6, strength: 2.6 },
+  fog: { color: 0xb7cbdc, near: 200, far: 800 },
+  weather: 'clear',
   scenery,
 };

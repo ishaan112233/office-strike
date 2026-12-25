@@ -1,12 +1,18 @@
 import * as THREE from 'three';
 import { blockMaker } from './blocks';
-import type { Theme } from './types';
+import type { Look } from '../look';
+import type { Scenery, Theme } from './types';
 
 /** Bare soil and a skyline of unfinished towers around the hoarding. */
-function scenery(half: number): THREE.Group {
+function scenery(half: number, look: Look): Scenery {
   const group = new THREE.Group();
   const block = blockMaker(group);
-  block(half * 6, 1, half * 6, 0, -1.6, 0, 0x7a6245);
+  const earth = new THREE.PlaneGeometry(half * 6, half * 6).rotateX(-Math.PI / 2);
+  const uv = earth.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * half * 6) / 5, (uv.getY(i) * half * 6) / 5);
+  const soil = new THREE.Mesh(earth, look.material('soil', { color: 0xb09a7a }));
+  soil.position.y = -1.1;
+  group.add(soil);
   for (let i = 0; i < 28; i++) {
     const angle = (i / 28) * Math.PI * 2;
     const r = half + 60 + ((i * 37) % 70);
@@ -22,12 +28,14 @@ function scenery(half: number): THREE.Group {
       block(36, 1.2, 1.2, x + 2, floors * 4 + 30, z, 0xe0a21b);
     }
   }
-  return group;
+  return { object: group };
 }
 
 export const constructionTheme: Theme = {
-  sky: { top: [0.3, 0.5, 0.75], horizon: [0.93, 0.85, 0.72] },
-  fog: { color: 0xd9c7a8, near: 150, far: 620 },
-  sun: 0xffe2b0,
+  sky: 'afternoon',
+  skyLight: { backdrop: 0.9, bounce: 0.75 },
+  sun: { color: 0xffd9a0, strength: 3 },
+  fog: { color: 0xd4bd98, near: 120, far: 600 },
+  weather: 'dust',
   scenery,
 };

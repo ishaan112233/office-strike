@@ -14,6 +14,8 @@ import { interpolate } from './interpolation';
 import { reconcile } from './prediction';
 import { createRenderer } from './render';
 import type { Assets, GunId } from './scene/assets';
+import { loadLook } from './scene/look';
+import { themeOf } from './scene/world';
 import { settings } from './settings';
 
 // below the 100 ms rewind limit, so there is room left for network and input delay
@@ -37,7 +39,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   });
   const map = maps.get(welcome.mapId);
   const mover = await createMover(map);
-  const renderer = createRenderer(canvas, map, assets, settings.quality);
+  const renderer = createRenderer(canvas, map, assets, await loadLook(themeOf(map).sky), settings.quality);
   const input = createInput(canvas);
   const audio = createAudio();
   const hud = createHud(map, (id) => weapons.get(id).name);

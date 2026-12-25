@@ -25,7 +25,7 @@ function prepareGun(raw: THREE.Object3D, { length, grip, barrel }: (typeof GUNS)
   raw.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const convert = (m: THREE.MeshPhongMaterial) =>
-      new THREE.MeshStandardMaterial({ color: m.color.clone().multiplyScalar(1.6).lerp(new THREE.Color(0x8a8f96), 0.22), metalness: 0.45, roughness: 0.5, flatShading: true });
+      new THREE.MeshStandardMaterial({ color: m.color.clone().multiplyScalar(1.3).lerp(new THREE.Color(0x8a8f96), 0.15), metalness: 0.75, roughness: 0.34, flatShading: true });
     o.material = Array.isArray(o.material) ? o.material.map(convert) : convert(o.material as THREE.MeshPhongMaterial);
     o.castShadow = true;
   });
