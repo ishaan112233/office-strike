@@ -1,13 +1,23 @@
 /** The arms and gun seen in first person. Drawn in its own scene, so it never pokes through walls. */
 import * as THREE from 'three';
+import { createArms, type HandPose } from './arms';
 import type { Assets, GunId } from './assets';
-import { camo } from './textures';
 
-const HOLD: Record<GunId, { hip: [number, number, number]; aim: [number, number, number]; support: number; kick: number }> = {
-  rifle: { hip: [0.22, -0.29, -0.64], aim: [0, -0.232, -0.46], support: 0.3, kick: 0.05 },
-  sniper: { hip: [0.22, -0.23, -0.68], aim: [0, -0.14, -0.48], support: 0.34, kick: 0.12 },
-  pistol: { hip: [0.16, -0.2, -0.52], aim: [0, -0.115, -0.44], support: 0.02, kick: 0.07 },
+const HOLD: Record<GunId, { hip: [number, number, number]; aim: [number, number, number]; kick: number }> = {
+  rifle: { hip: [0.17, -0.2, -0.46], aim: [0, -0.125, -0.56], kick: 0.05 },
+  sniper: { hip: [0.16, -0.18, -0.5], aim: [0, -0.11, -0.56], kick: 0.12 },
+  pistol: { hip: [0.13, -0.16, -0.44], aim: [0, -0.1, -0.4], kick: 0.07 },
 };
+const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+/** hands wrapped round the grip and under the front of the gun */
+function holding(model: THREE.Object3D, support: number, twoHandGrip: boolean): THREE.Group {
+  const right: HandPose = { wrist: at(0.035, -0.035, 0.085), fingers: at(-0.15, -0.2, -1), palm: at(-1, 0, 0), curl: 0.75 };
+  const left: HandPose = twoHandGrip
+    ? { wrist: at(-0.04, -0.065, 0.075), fingers: at(0.55, 0.05, -1), palm: at(1, 0.35, 0), curl: 0.95 }
+    : { wrist: at(-0.055, -0.04, -support + 0.07), fingers: at(0.45, 0, -1), palm: at(0.3, 1, 0), curl: 0.6 };
+  return createArms(model, right, left);
+}
 
 /** Without sky reflections, shiny metal is near black. */
 function matte<T extends THREE.Object3D>(model: T): T {
@@ -17,30 +27,6 @@ function matte<T extends THREE.Object3D>(model: T): T {
     o.material = Array.isArray(o.material) ? o.material.map(dull) : dull(o.material as THREE.MeshStandardMaterial);
   });
   return model;
-}
-
-const finger = (radius: number, length: number) => new THREE.CapsuleGeometry(radius, length, 4, 10).rotateZ(Math.PI / 2);
-
-function arm(from: THREE.Vector3, to: THREE.Vector3, cloth: THREE.Texture): THREE.Group {
-  const group = new THREE.Group();
-  const sleeve = new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.92 });
-  const glove = new THREE.MeshStandardMaterial({ color: 0x2c2b27, roughness: 0.65 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xc08a68, roughness: 0.6 });
-  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, position: THREE.Vector3) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.copy(position);
-    group.add(mesh);
-    return mesh;
-  };
-  const along = (at: number) => new THREE.Vector3().lerpVectors(from, to, at);
-  const length = from.distanceTo(to) * 0.92;
-  add(new THREE.CylinderGeometry(0.036, 0.058, length, 20, 1).rotateX(-Math.PI / 2), sleeve, along(0.46)).lookAt(to);
-  add(new THREE.CylinderGeometry(0.043, 0.043, 0.045, 20).rotateX(-Math.PI / 2), glove, along(0.86)).lookAt(to);
-  add(new THREE.CapsuleGeometry(0.036, 0.04, 6, 14).rotateX(Math.PI / 2), glove, to).scale.set(1, 0.95, 1);
-  const beside = (x: number, y: number, z: number) => to.clone().add(new THREE.Vector3(x, y, z));
-  for (let i = 0; i < 4; i++) add(finger(0.0105, 0.062), i < 1 ? skin : glove, beside(0, 0.025 - i * 0.021, -0.045));
-  add(new THREE.CapsuleGeometry(0.013, 0.05, 4, 10).rotateX(Math.PI / 2), skin, beside(-0.042, 0.032, -0.012));
-  return group;
 }
 
 export function createViewModel(assets: Assets, high = true) {
@@ -58,22 +44,18 @@ export function createViewModel(assets: Assets, high = true) {
   let bob = 0;
   let reload = 0;
   let swap = 0;
+  let lowered = 0;
   const muzzle = new THREE.Object3D();
   // two hands on the ledge, shown in place of the gun while climbing
-  const cloth = camo();
-  const grip = new THREE.Group();
-  for (const side of [-1, 1]) grip.add(arm(new THREE.Vector3(side * 0.3, -0.42, -0.05), new THREE.Vector3(side * 0.17, -0.06, -0.52), cloth));
+  const reach = (x: number): HandPose => ({ wrist: at(x, -0.1, -0.4), fingers: at(0, 0.5, -1), palm: at(0, -1, -0.3), curl: 0.5 });
+  const grip = createArms(assets.arms, reach(0.17), reach(-0.17));
   scene.add(grip);
 
   // built once per gun: switching must not create new GPU objects
   const built = new Map<GunId, THREE.Object3D[]>();
   const build = (next: GunId): THREE.Object3D[] => {
-    const { support } = HOLD[next];
-    return [
-      high ? assets.guns[next].model.clone() : matte(assets.guns[next].model.clone()),
-      arm(new THREE.Vector3(0.13, -0.27, 0.3), new THREE.Vector3(0.005, -0.045, 0.02), cloth),
-      arm(new THREE.Vector3(-0.34, -0.32, 0.05), new THREE.Vector3(-0.012, -0.04, -support), cloth),
-    ];
+    const model = assets.guns[next].model.clone();
+    return [high ? model : matte(model), holding(assets.arms, assets.guns[next].support, next === 'pistol')];
   };
 
   function equip(next: GunId): void {
@@ -98,7 +80,7 @@ export function createViewModel(assets: Assets, high = true) {
       rig.updateMatrixWorld(true);
       return muzzle.getWorldPosition(new THREE.Vector3());
     },
-    update(s: { weapon: GunId; aiming: boolean; speed: number; reloading: boolean; aspect: number; climb: number | null }, dt: number): void {
+    update(s: { weapon: GunId; aiming: boolean; speed: number; reloading: boolean; aspect: number; climb: number | null; toss?: unknown }, dt: number): void {
       if (s.weapon !== id) equip(s.weapon);
       grip.visible = s.climb !== null;
       rig.visible = s.climb === null;
@@ -109,6 +91,7 @@ export function createViewModel(assets: Assets, high = true) {
       aimed = ease(aimed, s.aiming ? 1 : 0, 14);
       reload = ease(reload, s.reloading ? 1 : 0, 8);
       kick = ease(kick, 0, 12);
+      lowered = ease(lowered, s.toss ? 1 : 0, 14); // out of the way of the aim line
       swap = ease(swap, 0, 9);
       bob += dt * (s.speed > 0.3 ? 4 + s.speed : 1.2);
       const sway = (s.speed > 0.3 ? 0.004 + s.speed * 0.0016 : 0.0015) * (1 - aimed * 0.85);
@@ -116,7 +99,7 @@ export function createViewModel(assets: Assets, high = true) {
       const mix = (i: number) => hip[i]! + (aim[i]! - hip[i]!) * aimed;
       rig.position.set(
         mix(0) + Math.cos(bob) * sway,
-        mix(1) + Math.abs(Math.sin(bob)) * sway - reload * 0.09 - swap * 0.25 + kick * strength * 0.15,
+        mix(1) + Math.abs(Math.sin(bob)) * sway - reload * 0.09 - swap * 0.25 - lowered * 0.17 + kick * strength * 0.15,
         mix(2) + kick * strength,
       );
       const sprinting = s.speed > 4.5 && !s.aiming ? 1 : 0;

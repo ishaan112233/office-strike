@@ -3,7 +3,10 @@ import type { Box, Vec3 } from './types';
 
 const CELL = 12;
 
-export function createBoxIndex(boxes: Box[]) {
+/** the boxes that could be crossed going from one point to another */
+export type Near = (from: Vec3, to: Vec3) => Box[];
+
+export function createBoxIndex(boxes: Box[]): Near {
   const cells = new Map<string, Box[]>();
   const big: Box[] = []; // the ground and long walls are always tested
   const cell = (v: number) => Math.floor(v / CELL);

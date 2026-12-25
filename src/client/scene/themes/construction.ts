@@ -10,7 +10,7 @@ function scenery(half: number, look: Look): Scenery {
   const earth = new THREE.PlaneGeometry(half * 6, half * 6).rotateX(-Math.PI / 2);
   const uv = earth.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * half * 6) / 5, (uv.getY(i) * half * 6) / 5);
-  const soil = new THREE.Mesh(earth, look.material('soil', { color: 0xb09a7a }));
+  const soil = new THREE.Mesh(earth, look.material('soil', { color: 0xa39683 }));
   soil.position.y = -1.1;
   group.add(soil);
   for (let i = 0; i < 28; i++) {

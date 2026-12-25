@@ -19,10 +19,14 @@ export interface InputCmd {
 }
 
 /** `kind` and `color` only affect how a box is drawn. */
-export interface Box { center: Vec3; size: Vec3; kind?: string; color?: number }
+export interface Box { center: Vec3; size: Vec3; kind?: string; color?: number; /** collision only; something else draws it */ hidden?: boolean }
 /** Scenery inside the play area that never blocks anything. */
 export interface Decor { kind: string; pos: Vec3; size: number; turn: number }
-export interface MapDef { id: string; boxes: Box[]; spawns: Vec3[]; name?: string; theme?: string; decor?: Decor[] }
+/** `turn` counts quarter turns */
+export interface Prop { model: string; pos: Vec3; turn: number }
+export interface MapDef { id: string; boxes: Box[];
+  /** real objects to draw; their collision boxes are already in `boxes` */
+  props?: Prop[]; spawns: Vec3[]; name?: string; theme?: string; decor?: Decor[] }
 export interface Climb { from: Vec3; to: Vec3; t: number } // t runs 0..1
 /** pos = feet. A body with no `grounded` is standing on something. */
 export interface Body { pos: Vec3; velY: number; crouched: boolean; grounded?: boolean; climb?: Climb | null }

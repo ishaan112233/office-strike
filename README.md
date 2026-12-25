@@ -16,5 +16,9 @@ Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus
 pose in `src/client/scene` (`assets.ts`, `viewModel.ts`). Add a map: a file in `src/content/maps` and a
 line in its `index.ts`.
 
+Add an object (car, barrel, ...): put `<id>.glb` in `public/assets/models` (metres, long side on x, base
+at y=0, centred), add one line with its collision shape in `src/content/props.ts`, then place it in a map
+with `b.prop(id, x, z, turn)`. Credit it in `public/assets/LICENSES.md`.
+
 Two laptops on one Wi-Fi (not tested yet): `npm run signal -- --ip 0.0.0.0`, then both open
 `http://<host-laptop-ip>:8787`.

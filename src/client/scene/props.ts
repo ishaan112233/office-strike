@@ -26,13 +26,8 @@ export function createSynced<T extends { id: number; pos: Vec3 }>(scene: THREE.S
   };
 }
 
-export function createGrenadeProps(scene: THREE.Scene) {
-  const shape = new THREE.IcosahedronGeometry(0.11, 0);
-  const look: Record<string, THREE.Material> = {
-    frag: new THREE.MeshStandardMaterial({ color: 0x3f5a2a, roughness: 0.6, flatShading: true }),
-    flash: new THREE.MeshStandardMaterial({ color: 0xd5dbe0, roughness: 0.3, metalness: 0.6, flatShading: true }),
-  };
-  const sync = createSynced<ThrownSnapshot>(scene, (g) => new THREE.Mesh(shape, look[g.kind] ?? look.frag));
+export function createGrenadeProps(scene: THREE.Scene, models: Record<string, THREE.Object3D>) {
+  const sync = createSynced<ThrownSnapshot>(scene, (g) => (models[g.kind] ?? models.frag!).clone());
   return (list: ThrownSnapshot[]) => sync(list, (o) => { o.rotation.x += 0.2; o.rotation.z += 0.13; });
 }
 

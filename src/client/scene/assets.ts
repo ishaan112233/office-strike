@@ -1,52 +1,93 @@
 import * as THREE from 'three';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PROPS } from '../../content/props';
+import { prepareParts, type Part } from './lod';
+import { retargetClips } from './retarget';
 
-/** Length in metres, and where the hand holds it (metres behind the model origin). */
-/** `barrel` is the height of the barrel above the grip, in metres. */
+interface GunShape {
+  /** turn about the up axis that points the barrel to -Z */
+  yaw: number;
+  length: number;
+  /** where the trigger hand holds it: share of the length from the back, and of the height from the bottom */
+  grip: [number, number];
+  /** height of the barrel, and place of the front hand, as shares too */
+  barrel: number;
+  support: number;
+  /** parts of the file that are not the gun in the hand */
+  drop?: RegExp;
+}
 const GUNS = {
-  rifle: { length: 0.85, grip: 0.02, barrel: 0.13 },
-  sniper: { length: 1.15, grip: 0.04, barrel: 0.05 },
-  pistol: { length: 0.26, grip: 0.0, barrel: 0.08 },
-} as const;
+  rifle: { yaw: 0, length: 0.92, grip: [0.3, 0.42], barrel: 0.8, support: 0.68, drop: /bullet|shell|ammo/i },
+  sniper: { yaw: Math.PI / 2, length: 1.2, grip: [0.3, 0.3], barrel: 0.62, support: 0.56, drop: /bullet/i },
+  pistol: { yaw: Math.PI / 2, length: 0.23, grip: [0.2, 0.36], barrel: 0.85, support: 0.24, drop: /_b$|magazine|bullet/i },
+} satisfies Record<string, GunShape>;
 export type GunId = keyof typeof GUNS;
 
-export interface Gun { model: THREE.Group; muzzle: number; barrel: number }
+/** `muzzle` and `support` are metres ahead of the grip, `barrel` metres above it. */
+export interface Gun { model: THREE.Group; muzzle: number; barrel: number; support: number }
 export interface Assets {
   soldier: THREE.Object3D;
   clips: THREE.AnimationClip[];
+  arms: THREE.Object3D;
   guns: Record<GunId, Gun>;
+  grenades: Record<string, THREE.Object3D>;
+  props: Map<string, Part[]>;
 }
 
-/** Turns a raw gun model so its barrel points to -Z, with the grip at the origin. */
-function prepareGun(raw: THREE.Object3D, { length, grip, barrel }: (typeof GUNS)[GunId]): Gun {
-  const box = new THREE.Box3().setFromObject(raw);
-  const scale = length / box.getSize(new THREE.Vector3()).x;
-  raw.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const convert = (m: THREE.MeshPhongMaterial) =>
-      new THREE.MeshStandardMaterial({ color: m.color.clone().multiplyScalar(1.3).lerp(new THREE.Color(0x8a8f96), 0.15), metalness: 0.75, roughness: 0.34, flatShading: true });
-    o.material = Array.isArray(o.material) ? o.material.map(convert) : convert(o.material as THREE.MeshPhongMaterial);
-    o.castShadow = true;
-  });
+/** Turns a gun model so its barrel points to -Z, with the grip at the origin. */
+function prepareGun(raw: THREE.Object3D, shape: GunShape): Gun {
+  const extra: THREE.Object3D[] = [];
+  raw.traverse((o) => { if (shape.drop?.test(o.name)) extra.push(o); });
+  for (const o of extra) o.removeFromParent();
   const turned = new THREE.Group();
   turned.add(raw);
-  turned.scale.setScalar(scale);
-  turned.rotation.y = Math.PI / 2; // the source barrels point along +X
-  turned.position.z = -grip;
+  turned.rotation.y = shape.yaw;
+  const measure = () => new THREE.Box3().setFromObject(turned, true);
+  turned.scale.setScalar(shape.length / measure().getSize(new THREE.Vector3()).z);
+  const box = measure();
+  const size = box.getSize(new THREE.Vector3());
+  const grip = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y + size.y * shape.grip[1], box.max.z - size.z * shape.grip[0]);
+  turned.position.sub(grip);
+  turned.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
   const model = new THREE.Group();
   model.add(turned);
-  return { model, muzzle: box.max.x * scale + grip, barrel };
+  return { model, muzzle: size.z * (1 - shape.grip[0]), barrel: size.y * (shape.barrel - shape.grip[1]), support: size.z * (shape.support - shape.grip[0]) };
+}
+
+/** A grenade shown a little larger than life, standing on its own centre. */
+function prepareGrenade(raw: THREE.Object3D, height: number): THREE.Object3D {
+  const box = new THREE.Box3().setFromObject(raw, true);
+  const holder = new THREE.Group();
+  raw.position.sub(box.getCenter(new THREE.Vector3()));
+  holder.add(raw);
+  holder.scale.setScalar(height / box.getSize(new THREE.Vector3()).y);
+  const outer = new THREE.Group();
+  outer.add(holder);
+  return outer;
 }
 
 export async function loadAssets(onProgress: (fraction: number) => void): Promise<Assets> {
-  const ids = Object.keys(GUNS) as GunId[];
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const gunIds = Object.keys(GUNS) as GunId[];
+  const propIds = Object.keys(PROPS);
+  const files = [
+    'soldier/soldier', 'soldier/animations', 'models/arms', 'models/frag', 'models/flash',
+    ...gunIds.map((id) => `models/${id}`), ...propIds.map((id) => `models/${id}`),
+  ];
   let done = 0;
-  const track = <T>(p: Promise<T>): Promise<T> => p.then((v) => { onProgress(++done / (ids.length + 1)); return v; });
-  const [character, ...raws] = await Promise.all([
-    track(new GLTFLoader().loadAsync('/assets/soldier/soldier-base.glb')),
-    ...ids.map((id) => track(new FBXLoader().loadAsync(`/assets/guns/${id}.fbx`))),
-  ]);
-  const guns = Object.fromEntries(ids.map((id, i) => [id, prepareGun(raws[i] as THREE.Group, GUNS[id])])) as Record<GunId, Gun>;
-  return { soldier: character.scene, clips: character.animations, guns };
+  const loaded = await Promise.all(
+    files.map((f) => loader.loadAsync(`/assets/${f}.glb`).then((v) => { onProgress(++done / files.length); return v; })),
+  );
+  const [soldier, animations, arms, frag, flash, ...rest] = loaded;
+  const guns = Object.fromEntries(gunIds.map((id, i) => [id, prepareGun(rest[i]!.scene, GUNS[id])])) as Record<GunId, Gun>;
+  const props = new Map(await Promise.all(propIds.map(async (id, i) => [id, await prepareParts(rest[gunIds.length + i]!.scene)] as const)));
+  return {
+    soldier: soldier!.scene,
+    clips: retargetClips(animations!.scene, animations!.animations, soldier!.scene),
+    arms: arms!.scene,
+    guns,
+    grenades: { frag: prepareGrenade(frag!.scene, 0.17), flash: prepareGrenade(flash!.scene, 0.2) },
+    props,
+  };
 }

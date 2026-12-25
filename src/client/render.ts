@@ -3,6 +3,7 @@ import { EYE } from '../core/constants';
 import type { Body, MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
 import type { Assets, GunId } from './scene/assets';
 import { createEffects } from './scene/effects';
+import { createArc } from './scene/arc';
 import { createBagProps, createGrenadeProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
 import { createViewModel } from './scene/viewModel';
@@ -21,6 +22,8 @@ export interface View {
   alive: boolean;
   /** 0..1 while climbing */
   climb: number | null;
+  /** where the grenade being aimed would fly */
+  toss?: Vec3[] | null;
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: Assets, look: Look, quality: 'high' | 'low') {
@@ -32,7 +35,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   renderer.toneMappingExposure = 1.05;
   renderer.autoClear = false;
 
-  const world = createWorld(map, look, quality === 'high');
+  const world = createWorld(map, look, assets.props, quality === 'high');
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.08, 1200);
   camera.rotation.order = 'YXZ';
   const gun = createViewModel(assets, quality === 'high');
@@ -41,7 +44,8 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
     gun.scene.environmentIntensity = 0.5;
   }
   const effects = createEffects(world.scene);
-  const syncGrenades = createGrenadeProps(world.scene);
+  const arc = createArc(world.scene);
+  const syncGrenades = createGrenadeProps(world.scene, assets.grenades);
   const syncBags = createBagProps(world.scene);
   const makeSoldier = createSoldierFactory(assets);
   const soldiers = new Map<string, Soldier>();
@@ -122,7 +126,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 14);
       camera.updateProjectionMatrix();
 
-      world.follow(camera.position, dt);
+      world.follow(camera, dt);
       syncSoldiers(players, dt);
       const scoped = view.aiming && view.weapon === 'sniper';
       gun.update({ ...view, aspect }, dt);
@@ -132,6 +136,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         flashAtMuzzle = false;
       }
       effects.update(dt);
+      arc.show(view.toss ?? null, view.yaw);
       renderer.clear();
       renderer.render(world.scene, camera);
       if (view.alive && !scoped) {
@@ -147,7 +152,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       camera.position.set(Math.sin(angle) * 62, 17, Math.cos(angle) * 62);
       camera.lookAt(0, 3, 0);
       camera.updateProjectionMatrix();
-      world.follow(camera.position.clone().multiplyScalar(0.4), dt); // shadows stay over the middle
+      world.follow(camera, dt, camera.position.clone().multiplyScalar(0.4)); // shadows stay over the middle
       syncSoldiers(players, dt);
       renderer.clear();
       renderer.render(world.scene, camera);

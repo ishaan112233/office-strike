@@ -44,5 +44,5 @@ export async function hostRoom(options: { mapId: string; minutes: number }): Pro
 }
 
 export function joinRoom(code: string): Promise<Link> {
-  return connectToHost({ timeoutMs: 10_000, createPeer, signaling: wsSignaling(code) });
+  return connectToHost({ timeoutMs: 20_000, /* a slow laptop may be busy building the match */ createPeer, signaling: wsSignaling(code) });
 }

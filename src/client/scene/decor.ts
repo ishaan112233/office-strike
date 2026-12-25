@@ -3,8 +3,17 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Decor } from '../../core/types';
 import { leafCluster, leafMaterial } from './foliage';
+import type { Look } from './look';
+import { SITE_KINDS } from './siteDecor';
 
-interface Kind { geometry: () => THREE.BufferGeometry; colors: number[]; shadow?: boolean; leafy?: boolean }
+export interface Kind {
+  geometry: () => THREE.BufferGeometry;
+  colors: number[];
+  shadow?: boolean;
+  leafy?: boolean;
+  /** its own surface instead of flat colour */
+  material?: (look: Look) => THREE.Material;
+}
 
 /** a fan of thin blades */
 function tuft(): THREE.BufferGeometry {
@@ -13,16 +22,9 @@ function tuft(): THREE.BufferGeometry {
   );
 }
 
-/** strands hanging down from the origin */
-function vine(): THREE.BufferGeometry {
-  const leaves: THREE.BufferGeometry[] = [];
-  for (let strand = 0; strand < 5; strand++) {
-    const length = 0.45 + ((strand * 7) % 5) / 9;
-    for (let y = 0; y < length; y += 0.12) {
-      leaves.push(new THREE.IcosahedronGeometry(0.07, 0).scale(1, 1, 0.45).translate((strand - 2) * 0.16 + Math.sin(y * 17 + strand) * 0.05, -y, 0));
-    }
-  }
-  return mergeGeometries(leaves);
+/** a curtain of leaves hanging from the origin, one unit long, thinning towards the bottom */
+function ivy(): THREE.BufferGeometry {
+  return leafCluster([[-0.22, -0.1, 0, 0.2], [0.04, -0.14, 0, 0.24], [0.27, -0.08, 0, 0.18], [-0.1, -0.36, 0, 0.17], [0.16, -0.44, 0, 0.15], [-0.04, -0.66, 0, 0.11], [0.18, -0.84, 0, 0.07]], 34, 0.17).scale(1, 1, 0.3);
 }
 
 /** the arm of a tower crane, one unit long */
@@ -32,15 +34,16 @@ function jib(): THREE.BufferGeometry {
 }
 
 const KINDS: Record<string, Kind> = {
+  ...SITE_KINDS,
   // tints are pale because the leaf picture already carries the green
-  canopy: { geometry: () => leafCluster([[0, 0.2, 0, 0.85], [0.6, -0.1, 0.2, 0.6], [-0.55, 0, -0.3, 0.65], [0.1, 0.7, -0.2, 0.55], [-0.2, -0.2, 0.6, 0.55]], 70, 0.42), colors: [0x93a878, 0xb0c092, 0x7c906c], shadow: true, leafy: true },
-  bush: { geometry: () => leafCluster([[0, 0.45, 0, 0.6], [0.5, 0.3, 0.1, 0.4], [-0.45, 0.3, -0.2, 0.45]], 55, 0.34), colors: [0xa8b890, 0x9aa87c, 0x82946c], shadow: true, leafy: true },
-  grass: { geometry: tuft, colors: [0x6f9b3c, 0x8aad46, 0x517a2e] },
-  vine: { geometry: vine, colors: [0x487a2b, 0x35601f] },
+  canopy: { geometry: () => leafCluster([[0, 0.2, 0, 0.85], [0.6, -0.1, 0.2, 0.6], [-0.55, 0, -0.3, 0.65], [0.1, 0.7, -0.2, 0.55], [-0.2, -0.2, 0.6, 0.55]], 70, 0.42), colors: [0x748560, 0x8c9970, 0x5f7152], shadow: true, leafy: true },
+  bush: { geometry: () => leafCluster([[0, 0.45, 0, 0.6], [0.5, 0.3, 0.1, 0.4], [-0.45, 0.3, -0.2, 0.45]], 55, 0.34), colors: [0x84936c, 0x75845c, 0x63754e], shadow: true, leafy: true },
+  grass: { geometry: tuft, colors: [0x6d7f42, 0x87904e, 0x55682f] },
+  ivy: { geometry: ivy, colors: [0x7d8f66, 0x93a074, 0x66794f], shadow: true, leafy: true },
   jib: { geometry: jib, colors: [0xe0a21b] },
 };
 
-export function buildDecor(items: Decor[]): THREE.Group {
+export function buildDecor(items: Decor[], look: Look): THREE.Group {
   const group = new THREE.Group();
   const byKind = new Map<string, Decor[]>();
   for (const d of items) byKind.set(d.kind, [...(byKind.get(d.kind) ?? []), d]);
@@ -49,7 +52,7 @@ export function buildDecor(items: Decor[]): THREE.Group {
   for (const [name, list] of byKind) {
     const kind = KINDS[name];
     if (!kind) continue;
-    const mesh = new THREE.InstancedMesh(kind.geometry(), kind.leafy ? leaves : new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), list.length);
+    const mesh = new THREE.InstancedMesh(kind.geometry(), kind.leafy ? leaves : kind.material?.(look) ?? new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), list.length);
     list.forEach((d, i) => {
       at.position.set(d.pos.x, d.pos.y, d.pos.z);
       at.rotation.set(0, d.turn, 0);

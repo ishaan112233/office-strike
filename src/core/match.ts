@@ -7,6 +7,7 @@ import { faceNormal, segmentBox, segmentPlayer } from './hit';
 import { createLoot, type Bag } from './loot';
 import { isSprinting, type Mover } from './movement';
 import { pickSpawn } from './spawn';
+import { aimDir } from './aim';
 import type { Body, InputCmd, MapDef, MatchEvent, PlayerId, Snapshot, Vec3, WeaponDef } from './types';
 
 const INPUT_QUEUE_MAX = 6;
@@ -81,10 +82,6 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
 
   const held = (p: Player): WeaponDef => p.loadout[p.slot]!;
 
-  const aimDir = (cmd: InputCmd): Vec3 => {
-    const cos = Math.cos(cmd.pitch);
-    return { x: -Math.sin(cmd.yaw) * cos, y: Math.sin(cmd.pitch), z: -Math.cos(cmd.yaw) * cos };
-  };
 
   function throwGrenade(p: Player, cmd: InputCmd, events: MatchEvent[]): void {
     if (!p.grenades[cmd.grenade]) return;

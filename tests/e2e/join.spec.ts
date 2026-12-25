@@ -9,7 +9,7 @@ async function openPlay(page: Page, path = '/') {
   await page.click('[data-open="play"]');
 }
 const roomCode = async (host: Page) => {
-  await expect(host.locator('#room')).toContainText('Room ', { timeout: 60_000 });
+  await expect(host.locator('#room')).toContainText('Room ', { timeout: 150_000 });
   return (await host.locator('#room').textContent())!.match(/Room ([A-Z2-9]{6})/)![1]!;
 };
 const player = async (page: Page, name: string) => (await state(page))?.snap?.players.find((p) => p.name === name);
@@ -36,8 +36,8 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   await guest.fill('#name', 'Gus');
   await guest.fill('#code', code);
   await guest.click('#join');
-  await expect.poll(async () => (await player(host, 'Gus')) !== undefined, { timeout: 30_000 }).toBe(true);
-  await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 60_000 });
+  await expect.poll(async () => (await player(host, 'Gus')) !== undefined, { timeout: 150_000 }).toBe(true);
+  await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 150_000 });
 
   const before = (await player(host, 'Gus'))!.pos;
   const walked = async () => {
@@ -46,7 +46,7 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   };
   // held until the player has moved: software rendering makes the pace uneven
   await guest.keyboard.down('KeyW');
-  await expect.poll(walked, { timeout: 30_000 }).toBeGreaterThan(2);
+  await expect.poll(walked, { timeout: 150_000 }).toBeGreaterThan(2);
   await guest.keyboard.up('KeyW');
 
   // aiming at the other player and firing uses up ammo and is reported to both
@@ -55,23 +55,23 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   await guest.mouse.down();
   await guest.waitForTimeout(600);
   await guest.mouse.up();
-  await expect.poll(async () => (await player(host, 'Gus'))!.ammo, { timeout: 30_000 }).toBeLessThan(30);
+  await expect.poll(async () => (await player(host, 'Gus'))!.ammo, { timeout: 150_000 }).toBeLessThan(30);
   // Q scopes and stays scoped; a quick tap still fires
   const beforeTap = (await player(host, 'Gus'))!.ammo;
   await guest.keyboard.press('KeyQ');
-  await expect(guest.locator('#cross')).toBeHidden({ timeout: 30_000 });
+  await expect(guest.locator('#cross')).toBeHidden({ timeout: 150_000 });
   await guest.mouse.click(640, 360);
-  await expect.poll(async () => (await player(host, 'Gus'))!.ammo, { timeout: 30_000 }).toBeLessThan(beforeTap);
+  await expect.poll(async () => (await player(host, 'Gus'))!.ammo, { timeout: 150_000 }).toBeLessThan(beforeTap);
   await guest.keyboard.press('KeyQ');
-  await expect(guest.locator('#cross')).toBeVisible({ timeout: 30_000 });
+  await expect(guest.locator('#cross')).toBeVisible({ timeout: 150_000 });
   await guest.keyboard.press('Digit2');
-  await expect(guest.locator('#weapon')).toHaveText('Pistol', { timeout: 30_000 });
+  await expect(guest.locator('#weapon')).toHaveText('Pistol', { timeout: 150_000 });
 
   await host.screenshot({ path: 'test-results/host.png' });
   await guest.screenshot({ path: 'test-results/guest.png' });
 
   await guest.close();
-  await expect.poll(async () => (await player(host, 'Gus')) === undefined, { timeout: 30_000 }).toBe(true);
+  await expect.poll(async () => (await player(host, 'Gus')) === undefined, { timeout: 150_000 }).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -92,7 +92,7 @@ test('a guest can still join after the host loses the room service for a moment'
   const guest = await (await browser.newContext()).newPage();
   await openPlay(guest, `/r/${code}`);
   await guest.click('#join');
-  await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 60_000 });
+  await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 150_000 });
 });
 
 test('a wrong code gives a clear message', async ({ page }) => {

@@ -1,11 +1,12 @@
 /** A ruined city taken back by plants: broken buildings, wrecked cars, rubble and trees. */
 import type { MapDef } from '../../core/types';
 import { createBuilder } from './builder';
+import { BAY, building, FLOOR, type Plan } from './construction/building';
 
 const HALF = 180;
 const CELL = 28;
 const b = createBuilder(20261227);
-const BRICK = [0xa8695a, 0x9a8f80, 0x7f8a8c, 0xb59a74, 0x8d6e63];
+const BRICK = [0xa8695a, 0x9a8f80, 0x7f8a8c];
 
 function tree(x: number, z: number): void {
   const height = 4 + b.random() * 3;
@@ -14,30 +15,46 @@ function tree(x: number, z: number): void {
 }
 const bush = (x: number, z: number) => b.decorate('bush', x, 0, z, 0.6 + b.random() * 0.8, b.random() * 6);
 
-/** A shell of a building: walls with door gaps, broken to different heights, with vines on them. */
+const RUINS: Plan[] = [
+  { bays: [3, 2], floors: 2, walls: 'brick' },
+  { bays: [2, 2], floors: 3, walls: 'brick' },
+  { bays: [3, 2], floors: 3, walls: 'render' },
+  { bays: [4, 2], floors: 1, walls: 'brick' },
+];
+let ruins = 0;
+
+/** A building nature is taking back: you can go in and up, and ivy hangs from every floor. */
 function ruin(x: number, z: number): void {
-  const color = b.pick(BRICK);
-  const tall = () => b.pick([2.6, 5, 7.5, 11]);
-  const wall = (cx: number, cz: number, w: number, d: number, h: number) => {
-    b.add('building', cx, 0, cz, w, h, d, color);
-    b.decorate('vine', cx + (w < d ? 0.3 : 0), h, cz + (w < d ? 0 : 0.3), Math.min(h, 2 + b.random() * 4), w < d ? Math.PI / 2 : 0);
-  };
-  wall(x - 4.5, z - 6, 5, 0.5, tall());
-  wall(x + 4.5, z - 6, 5, 0.5, tall());
-  wall(x - 7, z - 2.5, 0.5, 7, tall());
-  wall(x + 7, z + 1, 0.5, 10, tall());
-  wall(x - 3, z + 6, 8, 0.5, b.pick([1.3, 2.6]));
-  bush(x - 6, z + 5);
-  bush(x + 5, z - 5);
+  const plan = RUINS[ruins++ % RUINS.length]!;
+  building(b, x, z, plan);
+  const [w, d] = [plan.bays[0] * BAY, plan.bays[1] * BAY];
+  for (let i = 0; i < 16; i++) {
+    const level = 1 + Math.floor(b.random() * plan.floors);
+    const front = i % 2 ? 1 : -1;
+    const along = (b.random() - 0.5) * (i % 4 < 2 ? w : d);
+    const [vx, vz, turn] = i % 4 < 2 ? [x + along, z + front * (d / 2 + 0.3), 0] : [x + front * (w / 2 + 0.3), z + along, Math.PI / 2];
+    b.decorate('ivy', vx, level * FLOOR, vz, 1.2 + b.random() * 2.2, turn);
+  }
+  for (let i = 0; i < 9; i++) bush(x + (b.random() - 0.5) * (w + 3), z + (i % 2 ? 1 : -1) * (d / 2 + 0.6));
 }
 
-/** body and cabin: get onto the bonnet, then the roof */
-function car(x: number, z: number): void {
-  const color = b.pick([0x8e4b32, 0x546e7a, 0xc9a227, 0x6d7f5a, 0x9e9e9e]);
-  b.add('car', x, 0, z, 4.4, 0.9, 1.9, color);
-  b.add('car', x - 0.4, 0.9, z, 2.3, 0.7, 1.8, color);
-  bush(x + 2.6, z + 0.6);
+const WRECKS = ['car-sedan-white', 'car-red', 'car-sedan-brown', 'car-wagon', 'car-crashed', 'car-van-small', 'truck-rusty', 'truck-farm', 'covered-car'] as const;
+let parked = 0;
+/** an abandoned car, the next model in turn so neighbours never match */
+function car(x: number, z: number, turn = b.pick([0, 2])): void {
+  b.prop(WRECKS[(parked++ * 4) % WRECKS.length]!, x, z, turn);
+  bush(x + 2.9, z + 0.8);
+  for (let i = 0; i < 7; i++) b.decorate('grass', x - 3 + b.random() * 6, 0, z - 1.8 + b.random() * 3.6, 0.25 + b.random() * 0.3, b.random() * 6);
 }
+
+/** what a city leaves behind on the pavement */
+const litter = (x: number, z: number) => b.pick([
+  () => b.prop('barrier', x, z, b.pick([0, 1])),
+  () => { b.prop('dumpster', x, z, b.pick([0, 1])); b.prop('tyre', x + 1.5, z); },
+  () => { b.prop('barrel', x, z); b.prop('barrel', x + 0.7, z + 0.3); },
+  () => b.prop('utility-box', x, z),
+  () => car(x, z, b.pick([0, 1, 2, 3])),
+])();
 
 const layouts: ((x: number, z: number) => void)[] = [
   ruin,
@@ -56,30 +73,41 @@ const layouts: ((x: number, z: number) => void)[] = [
     b.add('building', x + 1, 0, z, 9, 3.2, 7, b.pick(BRICK));
     b.stairs(x - 3.8, z + 2, 3.2);
     b.add('building', x + 3, 3.2, z - 3.3, 5, 1.1, 0.4, 0x8d8477);
-    b.decorate('vine', x + 1, 3.2, z + 3.6, 3);
+    b.decorate('ivy', x + 1, 3.2, z + 3.6, 3);
     tree(x + 8, z + 6);
   },
 ];
 
 b.arena(HALF, 'street', 'fence');
+for (let z = -HALF + 6; z < HALF - 6; z += 6) b.decorate('planks', -9 + b.random() * 18, 0, z, 0.5, b.random() * 6);
 const count = Math.floor((HALF * 2) / CELL);
 for (let i = 0; i < count; i++) {
   for (let j = 0; j < count; j++) {
     const x = -HALF + CELL * (i + 0.5) + (j % 2 ? 3 : -3);
     const z = -HALF + CELL * (j + 0.5);
+    // moss and grass breaking through the road
+    for (let k = 0; k < 2; k++) {
+      const [px, pz] = [x - 12 + b.random() * 24, z - 12 + b.random() * 24];
+      b.decorate('moss', px, 0, pz, 3 + b.random() * 5, b.random() * 6);
+      for (let t = 0; t < 22; t++) b.decorate('grass', px - 3 + b.random() * 6, 0, pz - 3 + b.random() * 6, 0.2 + b.random() * 0.4, b.random() * 6);
+    }
     if (Math.abs(x) < 9) continue; // the avenue: the long sniper view
-    (b.random() < 0.3 ? ruin : b.pick(layouts))(x, z);
+    (b.random() < 0.12 ? ruin : b.pick(layouts))(x, z);
     // loose cover between the plots, so there is no long walk in the open
     b.pick([
       () => tree(x + 12, z + 13),
       () => { b.add('rubble', x + 12, 0, z + 13, 3.5, 1.2, 0.9); b.decorate('bush', x + 14.4, 0, z + 13, 1.1); },
       () => { b.add('rubble', x + 12, 0, z + 13, 1.8, 1.8, 1.8); b.decorate('bush', x + 12, 0, z + 14.5, 1.3); },
     ])();
+    litter(x - 12, z - 12);
+    for (let k = 0; k < 14; k++) b.decorate('stone', x + 9 + b.random() * 7, 0, z - 12 + b.random() * 24, 0.06 + b.random() ** 2 * 0.25, b.random() * 6);
     if (i % 3 === 1 && j % 3 === 1) b.spawns.push({ x, y: 0, z: z + 10.5 });
   }
 }
-for (let z = -150; z <= 150; z += 34) car((z / 34) % 2 ? 4 : -4, z);
+for (let z = -150; z <= 150; z += 17) car((z / 17) % 2 ? 4 : -4, z, 1);
+b.prop('truck-cargo', -3, 75, 0);
+b.prop('truck-cargo', 4, -92, 1);
 for (let i = 0; i < 900; i++) b.decorate('grass', -HALF + b.random() * HALF * 2, 0, -HALF + b.random() * HALF * 2, 0.3 + b.random() * 0.5, b.random() * 6);
 b.spawns.push({ x: 0, y: 0, z: 18 }, { x: 0, y: 0, z: -18 }, { x: 5, y: 0, z: 165 }, { x: -5, y: 0, z: -165 });
 
-export const overgrownCity: MapDef = { id: 'overgrown-city', name: 'Overgrown city', theme: 'city', boxes: b.boxes, spawns: b.spawns, decor: b.decor };
+export const overgrownCity: MapDef = { id: 'overgrown-city', name: 'Overgrown city', theme: 'city', boxes: b.boxes, spawns: b.spawns, decor: b.decor, props: b.props };

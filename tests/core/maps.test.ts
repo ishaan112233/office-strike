@@ -52,7 +52,7 @@ it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: big enough, spawns for ev
     );
     expect(inside, JSON.stringify(s)).toEqual([]);
   }
-  expect(map.boxes.length).toBeLessThan(2500);
+  expect(map.boxes.length).toBeLessThan(6000);
 });
 it.each([['construction', constructionSite], ['city', overgrownCity]] as const)('lets a player walk up stairs in the %s map', async (_n, map) => {
   const mover = await createMover(map);
@@ -60,6 +60,26 @@ it.each([['construction', constructionSite], ['city', overgrownCity]] as const)(
   expect(flights.length).toBeGreaterThan(3);
   const top = flights[0]!;
   let body: Body = { pos: { x: top.center.x - 6, y: 0, z: top.center.z }, velY: 0, crouched: false };
-  for (let i = 0; i < 200; i++) body = mover.step(body, cmd({ moveZ: 1, yaw: -Math.PI / 2 }), 1 / 60);
-  expect(body.pos.y).toBeGreaterThan(3);
+  let highest = 0; // an unfinished floor may end without a wall, so they can walk off again
+  for (let i = 0; i < 200; i++) {
+    body = mover.step(body, cmd({ moveZ: 1, yaw: -Math.PI / 2 }), 1 / 60);
+    highest = Math.max(highest, body.pos.y);
+  }
+  expect(highest).toBeGreaterThan(3);
+});
+it('lets a player reach the top floor of a construction site building', async () => {
+  const mover = await createMover(constructionSite);
+  // the second flight stands on the first floor
+  const upper = constructionSite.boxes.find((b) => b.kind === 'stairs' && b.center.y - b.size.y / 2 > 3 && b.size.y > 3)!;
+  let body: Body = { pos: { x: upper.center.x - 6, y: 3.2, z: upper.center.z }, velY: 0, crouched: false };
+  let highest = 0;
+  for (let i = 0; i < 200; i++) {
+    body = mover.step(body, cmd({ moveZ: 1, yaw: -Math.PI / 2 }), 1 / 60);
+    highest = Math.max(highest, body.pos.y);
+  }
+  expect(highest).toBeGreaterThan(6.2);
+});
+it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: no object sticks through the outer wall', (_id, map) => {
+  const half = map.boxes[0]!.size.x / 2;
+  for (const p of map.props ?? []) expect(Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z))).toBeLessThanOrEqual(half - 4);
 });

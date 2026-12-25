@@ -1,5 +1,7 @@
 /** Cargo deck: container blocks on a ship deck. Generated from a fixed seed, so every browser builds the same map. */
-import type { Box, MapDef, Vec3 } from '../../core/types';
+import type { Box, MapDef, Prop, Vec3 } from '../../core/types';
+import { placer } from './builder';
+import type { PropId } from '../props';
 
 export const HALF = 160;
 const CELL = 20;
@@ -19,6 +21,8 @@ function seeded(seed: number): () => number {
 
 const boxes: Box[] = [];
 const spawns: Vec3[] = [];
+const props: Prop[] = [];
+const prop = placer(boxes, props, () => HALF);
 const random = seeded(20261225);
 const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)]!;
 
@@ -32,13 +36,27 @@ function container(x: number, z: number, alongX: boolean, level = 0, length = 12
 /** Steps a player can walk up (each below the step height) onto a container roof. */
 function stairs(x: number, z: number): void {
   const steps = 9;
+  if (x - steps * 0.55 < 1 - HALF) return; // no room for them inside the rail
   for (let i = 0; i < steps; i++) add('stairs', x - (steps - 1 - i) * 0.55, 0, z, 0.55, ((i + 1) * HIGH) / steps, 1.6);
 }
 
 const crate = (x: number, z: number, size = 1.2, bottom = 0) => add('crate', x, bottom, z, size, size, size);
 /** how far from a container's middle line a crate sits to touch its side */
 const BESIDE = WIDE / 2 + 0.62;
-const barrel = (x: number, z: number) => add('barrel', x, 0, z, 0.8, 1.15, 0.8, pick([0xc0392b, 0x2471a3, 0xd4ac0d]));
+const barrel = (x: number, z: number) => prop('barrel', x, z);
+
+const loose = seeded(31); // its own dice, so freight never moves the containers
+/** loose freight waiting to be lashed down */
+const freight: ((x: number, z: number) => void)[] = [
+  (x, z) => { for (let i = 0; i < 4; i++) prop('wooden-pallet', x, z, 0, i * 0.14); prop('barrel', x + 1.3, z); prop('barrel', x + 1.3, z + 0.7); },
+  (x, z) => { prop('generator', x, z); prop('utility-box', x + 1.2, z, 1); prop('tyre', x - 1, z); },
+  (x, z) => { prop('sandbags', x, z); prop('sandbags', x, z, 0, 0.34); },
+  (x, z) => { prop('dumpster', x, z, 1); prop('pipes', x + 1.6, z); },
+];
+/** vehicles being shipped */
+const VEHICLES: PropId[] = ['car-sedan-white', 'truck-cargo', 'car-red', 'truck-farm', 'covered-car', 'car-wagon'];
+let shipped = 0;
+const vehicle = (x: number, z: number, turn: number) => prop(VEHICLES[shipped++ % VEHICLES.length]!, x, z, turn);
 
 const layouts: ((x: number, z: number) => void)[] = [
   (x, z) => { container(x, z - 4, true); container(x, z + 4, true); crate(x + 2, z - 4 + BESIDE); },
@@ -67,7 +85,11 @@ for (let i = 0; i < count; i++) {
     if (Math.abs(x) < 8) continue; // centre lane: the long sniper view
     const plaza = Math.abs(x) < 26 && Math.abs(z) < 22;
     if (plaza) { crate(x, z, 1.2); barrel(x + 3, z + 2); continue; }
-    pick(layouts)(x, z);
+    if ((i + j * 2) % 9 === 4) for (const dz of [-6, 0, 6]) vehicle(x, z + dz, 0);
+    else {
+      pick(layouts)(x, z);
+      freight[Math.floor(loose() * freight.length)]!(x + 8.5, z - 7.5);
+    }
     if (i % 3 === 1 && j % 3 === 1) spawns.push({ x, y: 0, z: z + 8.5 });
   }
 }
@@ -79,4 +101,4 @@ for (const z of [-60, 70]) {
 }
 spawns.push({ x: 0, y: 0, z: 12 }, { x: 0, y: 0, z: -12 }, { x: 5, y: 0, z: 140 }, { x: -5, y: 0, z: -140 });
 
-export const cargoDeck: MapDef = { id: 'cargo-deck', name: 'Cargo deck', theme: 'cargo', boxes, spawns };
+export const cargoDeck: MapDef = { id: 'cargo-deck', name: 'Cargo deck', theme: 'cargo', boxes, spawns, props };

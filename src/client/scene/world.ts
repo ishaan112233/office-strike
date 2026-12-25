@@ -3,6 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Box, MapDef } from '../../core/types';
 import { buildDecor } from './decor';
 import type { Look } from './look';
+import type { Part } from './lod';
+import { mergeStatic } from './merge';
+import { buildObjects } from './objects';
 import { groundShade } from './shade';
 import { facade, facadeShine, hazard } from './textures';
 import { themes } from './themes';
@@ -14,16 +17,14 @@ interface Style { material: THREE.MeshStandardMaterial; tile: number; shape?: (b
 function styles(look: Look): Record<string, Style> {
   const paintwork = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.6, ...p });
   const shine = facadeShine();
-  const cylinder = (b: Box) => new THREE.CylinderGeometry(b.size.x / 2, b.size.x / 2, b.size.y, 28);
   return {
-    container: { material: look.material('ribbed', { vertexColors: true, metalness: 0.45, roughness: 0.8 }), tile: 2.4 },
+    container: { material: look.material('ribbed', { vertexColors: true, metalness: 0.25, roughness: 0.75 }), tile: 2.4 },
     deck: { material: look.material('plate', { metalness: 0.55, color: 0xaab2b8 }), tile: 2.5 },
     crate: { material: look.material('planks'), tile: 0 },
     stairs: { material: look.material('plate', { metalness: 0.55, color: 0xc4cacf }), tile: 1.5 },
     rail: { material: paintwork({ color: 0xd8dde0 }), tile: 1 },
     crane: { material: paintwork({ map: hazard() }), tile: 1.6 },
-    barrel: { material: look.material('rust', { vertexColors: true, metalness: 0.55, roughness: 0.7 }), tile: 0, shape: cylinder },
-    dirt: { material: look.material('soil', { color: 0xc4a888 }), tile: 4 },
+    dirt: { material: look.material('soil', { color: 0xb3a590 }), tile: 4 },
     sand: { material: look.material('soil', { color: 0xfff0c8 }), tile: 3 },
     concrete: { material: look.material('concrete'), tile: 3 },
     rubble: { material: look.material('rubble'), tile: 2.5 },
@@ -36,8 +37,15 @@ function styles(look: Look): Record<string, Style> {
       tile: 0,
       shape: (b) => new THREE.CylinderGeometry(b.size.y / 2, b.size.y / 2, b.size.x, 24).rotateZ(Math.PI / 2),
     },
-    car: { material: paintwork({ vertexColors: true, metalness: 0.7, roughness: 0.28 }), tile: 0 },
-    trunk: { material: look.material('planks', { color: 0x8a6c52 }), tile: 1 },
+    trunk: {
+      material: look.material('planks', { color: 0x6d5a48 }),
+      tile: 0,
+      shape: (b) => new THREE.CylinderGeometry(b.size.x * 0.32, b.size.x * 0.6, b.size.y, 10),
+    },
+    brick: { material: look.material('brick'), tile: 2.2 },
+    render: { material: look.material('wall', { color: 0xc3c8ce }), tile: 2.5 },
+    gravel: { material: look.material('rubble', { color: 0xc9bda8 }), tile: 3 },
+    portacabin: { material: look.material('ribbed', { vertexColors: true, metalness: 0.4, roughness: 0.7 }), tile: 2.4 },
     default: { material: look.material('wall'), tile: 2 },
   };
 }
@@ -86,15 +94,6 @@ function containerTrim(b: Box): THREE.BufferGeometry[] {
   return out;
 }
 
-/** Windows on the cabin, wheels under the body. */
-function carTrim(b: Box): THREE.BufferGeometry[] {
-  const { x, y, z } = b.size;
-  const at = (g: THREE.BufferGeometry, px: number, py: number, pz: number) => g.translate(b.center.x + px, b.center.y + py, b.center.z + pz);
-  if (b.center.y > 0.9) return [at(new THREE.BoxGeometry(x * 0.86, y * 0.62, z + 0.04), 0, 0.02, 0), at(new THREE.BoxGeometry(x + 0.04, y * 0.62, z * 0.8), 0, 0.02, 0)];
-  const wheel = () => new THREE.CylinderGeometry(0.36, 0.36, 0.3, 12).rotateX(Math.PI / 2);
-  return [-1, 1].flatMap((sx) => [-1, 1].map((sz) => at(wheel(), sx * x * 0.32, -y / 2 + 0.34, (sz * z) / 2)));
-}
-
 function buildMap(map: MapDef, look: Look, high: boolean): THREE.Group {
   const table = styles(look);
   for (const { material } of Object.values(table)) {
@@ -109,14 +108,14 @@ function buildMap(map: MapDef, look: Look, high: boolean): THREE.Group {
   const push = (key: string, g: THREE.BufferGeometry) => batches.set(key, [...(batches.get(key) ?? []), g]);
 
   for (const b of map.boxes) {
+    if (b.hidden) continue;
     const key = b.kind && table[b.kind] ? b.kind : 'default';
     const style = table[key]!;
     const g = style.shape?.(b) ?? boxGeometry(b, style.tile);
     g.translate(b.center.x, b.center.y, b.center.z);
     if (style.material.vertexColors) tint(g, b.color ?? 0xffffff);
     push(key, g);
-    if (b.kind === 'container') trim.push(...containerTrim(b));
-    if (b.kind === 'car') trim.push(...carTrim(b));
+    if (b.kind === 'container' || b.kind === 'portacabin') trim.push(...containerTrim(b));
   }
 
   const group = new THREE.Group();
@@ -131,13 +130,15 @@ function buildMap(map: MapDef, look: Look, high: boolean): THREE.Group {
 }
 
 /** `high` adds shadows, bumps, light bounced off the sky, and weather. */
-export function createWorld(map: MapDef, look: Look, high: boolean) {
+export function createWorld(map: MapDef, look: Look, models: Map<string, Part[]>, high: boolean) {
   const scene = new THREE.Scene();
   const theme = themeOf(map);
   const half = Math.max(...map.boxes.map((b) => Math.abs(b.center.x) + b.size.x / 2));
   const scenery = theme.scenery(half, look);
+  mergeStatic(scenery.object);
   const weather = high ? weathers[theme.weather]?.() : undefined;
-  scene.add(buildMap(map, look, high), scenery.object, buildDecor(map.decor ?? []));
+  const objects = buildObjects(map, models);
+  scene.add(objects.object, buildMap(map, look, high), scenery.object, buildDecor(map.decor ?? [], look));
   if (weather) scene.add(weather.object);
   // with no sky to reflect, metal looks black, so weak computers get dull paint instead
   if (!high) {
@@ -165,7 +166,8 @@ export function createWorld(map: MapDef, look: Look, high: boolean) {
   return {
     scene,
     /** keeps shadows sharp around the viewer, and the air and water moving */
-    follow(at: THREE.Vector3, dt: number): void {
+    follow(camera: THREE.PerspectiveCamera, dt: number, at = camera.position): void {
+      objects.cull(camera);
       sun.target.position.set(at.x, 0, at.z);
       sun.position.copy(look.sunDirection).multiplyScalar(90).add(sun.target.position);
       if (weather) {

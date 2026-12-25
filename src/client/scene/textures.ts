@@ -97,28 +97,3 @@ export const leafSprig = () =>
       g.restore();
     }
   });
-
-/** Woodland camouflage cloth with a fine weave. */
-export const camo = () =>
-  paint(256, (g, s) => {
-    g.fillStyle = '#66703f';
-    g.fillRect(0, 0, s, s);
-    let seed = 5;
-    const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (const color of ['#3f4a2a', '#8c8456', '#4d4432']) {
-      g.fillStyle = color;
-      for (let i = 0; i < 26; i++) {
-        const [x, y] = [next() * s, next() * s];
-        for (let k = 0; k < 5; k++) {
-          g.beginPath();
-          g.ellipse(x + next() * 26 - 13, y + next() * 26 - 13, 6 + next() * 12, 4 + next() * 8, next() * 3, 0, Math.PI * 2);
-          g.fill();
-        }
-      }
-    }
-    for (let i = 0; i < s; i += 3) {
-      g.fillStyle = 'rgba(0,0,0,0.12)';
-      g.fillRect(i, 0, 1, s);
-      g.fillRect(0, i, s, 1);
-    }
-  });

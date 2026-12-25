@@ -1,5 +1,6 @@
 /** Thrown grenades: flight under gravity, bouncing off the map, and going off after a fuse. */
-import { EYE, GRAVITY, HEIGHT } from './constants';
+import { createBoxIndex, type Near } from './boxIndex';
+import { EYE, GRAVITY, HEIGHT, TICK_HZ } from './constants';
 import { faceNormal, segmentBox } from './hit';
 import type { Box, PlayerId, Vec3 } from './types';
 
@@ -45,37 +46,51 @@ export function bodyPoints(feet: Vec3, crouched: boolean): { eye: Vec3; chest: V
   };
 }
 
+/** One step of flight, with a bounce if something is in the way. Shared by the match and the aim line. */
+function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): void {
+  g.vel.y -= GRAVITY * dt;
+  const to = { x: g.pos.x + g.vel.x * dt, y: g.pos.y + g.vel.y * dt, z: g.pos.z + g.vel.z * dt };
+  const hit = firstHit(g.pos, to, near(g.pos, to));
+  if (!hit) {
+    g.pos = to;
+    return;
+  }
+  const at = { x: g.pos.x + (to.x - g.pos.x) * hit.t, y: g.pos.y + (to.y - g.pos.y) * hit.t, z: g.pos.z + (to.z - g.pos.z) * hit.t };
+  const n = faceNormal(at, hit.box);
+  const into = g.vel.x * n.x + g.vel.y * n.y + g.vel.z * n.z;
+  for (const k of ['x', 'y', 'z'] as const) {
+    const normalPart = into * n[k];
+    g.vel[k] = (g.vel[k] - normalPart) * FRICTION - normalPart * RESTITUTION;
+    g.pos[k] = at[k] + n[k] * SKIN;
+  }
+}
+
+const launch = (def: GrenadeDef, dir: Vec3): Vec3 => ({ x: dir.x * def.throwSpeed, y: dir.y * def.throwSpeed, z: dir.z * def.throwSpeed });
+
+/** Where a grenade thrown now would fly until its fuse runs out. The last point is where it goes off. */
+export function predictPath(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt = 1 / TICK_HZ): Vec3[] {
+  const g = { pos: { ...from }, vel: launch(def, dir) };
+  const path = [g.pos];
+  for (let t = 0; t < def.fuseSec - 1e-9; t += dt) {
+    move(g, near, dt);
+    path.push({ ...g.pos });
+  }
+  return path;
+}
+
 export function createGrenades(boxes: Box[]) {
   let live: Live[] = [];
   let nextId = 1;
-
-  function move(g: Live, dt: number): void {
-    g.vel.y -= GRAVITY * dt;
-    const to = { x: g.pos.x + g.vel.x * dt, y: g.pos.y + g.vel.y * dt, z: g.pos.z + g.vel.z * dt };
-    const hit = firstHit(g.pos, to, boxes);
-    if (!hit) {
-      g.pos = to;
-      return;
-    }
-    const at = { x: g.pos.x + (to.x - g.pos.x) * hit.t, y: g.pos.y + (to.y - g.pos.y) * hit.t, z: g.pos.z + (to.z - g.pos.z) * hit.t };
-    const n = faceNormal(at, hit.box);
-    const into = g.vel.x * n.x + g.vel.y * n.y + g.vel.z * n.z;
-    for (const k of ['x', 'y', 'z'] as const) {
-      const normalPart = into * n[k];
-      g.vel[k] = (g.vel[k] - normalPart) * FRICTION - normalPart * RESTITUTION;
-      g.pos[k] = at[k] + n[k] * SKIN;
-    }
-  }
+  const near = createBoxIndex(boxes);
 
   return {
     throw(owner: PlayerId, def: GrenadeDef, from: Vec3, dir: Vec3): void {
-      const vel = { x: dir.x * def.throwSpeed, y: dir.y * def.throwSpeed, z: dir.z * def.throwSpeed };
-      live.push({ id: nextId++, owner, def, pos: { ...from }, vel, fuse: def.fuseSec });
+      live.push({ id: nextId++, owner, def, pos: { ...from }, vel: launch(def, dir), fuse: def.fuseSec });
     },
     /** Moves every grenade, and returns the ones whose fuse ran out. */
     tick(dt: number): { owner: PlayerId; def: GrenadeDef; pos: Vec3 }[] {
       for (const g of live) {
-        move(g, dt);
+        move(g, near, dt);
         g.fuse -= dt;
       }
       const done = live.filter((g) => g.fuse <= 1e-9);

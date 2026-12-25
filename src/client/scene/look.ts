@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
-export const SURFACES = ['asphalt', 'concrete', 'wall', 'plate', 'ribbed', 'planks', 'soil', 'grass', 'rubble', 'rust'] as const;
+export const SURFACES = ['asphalt', 'concrete', 'wall', 'plate', 'ribbed', 'planks', 'soil', 'grass', 'rubble', 'rust', 'brick'] as const;
 export type SurfaceName = (typeof SURFACES)[number];
 export type SkyName = 'day' | 'afternoon' | 'overcast';
 

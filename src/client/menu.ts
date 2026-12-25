@@ -69,6 +69,7 @@ loading.catch(() => (byId('loading').textContent = 'Could not load the game file
 
 // the map turns slowly behind the menu until you join
 let backdrop = true;
+let connecting = false; // the backdrop rests then: drawing it would delay the connection
 void loading.then(async (assets) => {
   const map = maps.get(DEFAULT_MAP);
   const look = await loadLook(themeOf(map).sky);
@@ -84,7 +85,7 @@ void loading.then(async (assets) => {
       scene.remove();
       return;
     }
-    renderer.flyover(now / 1000);
+    if (!connecting) renderer.flyover(now / 1000);
     requestAnimationFrame(spin);
   };
   requestAnimationFrame(spin);
@@ -96,6 +97,7 @@ async function enter(connect: () => Promise<Link>, waiting: string): Promise<voi
   localStorage.setItem('fps.name', playerName());
   try {
     const assets = await loading;
+    connecting = true;
     const link = await connect();
     backdrop = false;
     game = await startGame({ link, name: playerName(), primary, assets, canvas });
@@ -105,6 +107,8 @@ async function enter(connect: () => Promise<Link>, waiting: string): Promise<voi
     console.warn(error);
     status.textContent = error instanceof JoinError ? error.message : 'Could not start the game. Please try again.';
     buttons.forEach((b) => (b.disabled = false));
+  } finally {
+    connecting = false;
   }
 }
 

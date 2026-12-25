@@ -14,11 +14,12 @@ export function createInput(canvas: HTMLCanvasElement) {
   let slot = 0;
   let reload = false;
   let grenade = '';
+  let tossing = ''; // a grenade key held down: the aim line shows, letting go throws
   let use = false;
   let jump = false;
   let clicked = false;
   const locked = () => document.pointerLockElement === canvas;
-  const release = () => { keys.clear(); firing = false; aim.reset(); };
+  const release = () => { keys.clear(); firing = false; tossing = ''; aim.reset(); };
   const select = (next: number) => {
     if (next !== slot) aim.reset();
     slot = next;
@@ -37,10 +38,16 @@ export function createInput(canvas: HTMLCanvasElement) {
       e.preventDefault(); // or a focused menu button would be pressed
       if (!e.repeat) jump = true;
     }
-    if (GRENADE_KEYS[e.code] && !e.repeat && locked()) grenade = GRENADE_KEYS[e.code]!;
+    if (GRENADE_KEYS[e.code] && !e.repeat && locked()) tossing = GRENADE_KEYS[e.code]!;
     if (e.code === 'Tab' && locked()) e.preventDefault();
   });
-  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+    if (tossing && GRENADE_KEYS[e.code] === tossing) {
+      grenade = tossing;
+      tossing = '';
+    }
+  });
   addEventListener('blur', release);
   document.addEventListener('pointerlockchange', () => { if (!locked()) release(); });
   addEventListener('contextmenu', (e) => e.preventDefault());
@@ -70,9 +77,12 @@ export function createInput(canvas: HTMLCanvasElement) {
       yaw = angle;
       pitch = 0;
       slot = 0; // a fresh spawn starts with the main gun
+      tossing = ''; // a key held through death must not throw the new life's grenade
       aim.reset();
     },
     held: (code: string) => keys.has(code),
+    /** the grenade being aimed, or '' */
+    tossing: () => tossing,
     command(seq: number, viewTimeMs: number): InputCmd {
       // a click shorter than one tick must still fire
       const fire = firing || clicked;

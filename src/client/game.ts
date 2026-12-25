@@ -1,6 +1,10 @@
+import { grenades } from '../content/grenades';
 import { maps } from '../content/maps';
 import { weapons } from '../content/weapons';
 import { TICK_HZ } from '../core/constants';
+import { aimDir } from '../core/aim';
+import { createBoxIndex } from '../core/boxIndex';
+import { bodyPoints, predictPath } from '../core/grenades';
 import { createLoop } from '../core/loop';
 import { inReach } from '../core/loot';
 import { createMover } from '../core/movement';
@@ -38,6 +42,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     link.send({ t: 'hello', name, primary });
   });
   const map = maps.get(welcome.mapId);
+  const near = createBoxIndex(map.boxes); // for the grenade aim line
   // already downloaded by the menu; if anything here fails, leave the room rather than stand there
   const { mover, renderer } = await (async () => {
     const mover = await createMover(map);
@@ -158,7 +163,10 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
         strides.set(p.id, { x: p.pos.x, z: p.pos.z, walked: s.walked % STRIDE_M });
       }
       const aiming = look.aiming && me.alive && !me.reloading && !body.climb;
-      const view = { me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
+      const kind = me.alive && !body.climb ? input.tossing() : '';
+      const eye = bodyPoints(body.pos, body.crouched).eye;
+      const toss = kind && me.grenades[kind] ? predictPath(grenades.get(kind), eye, aimDir(look), near) : null;
+      const view = { toss, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
       renderer.draw(view, players, myId, dt);
