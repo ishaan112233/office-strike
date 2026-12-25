@@ -14,6 +14,11 @@ const roomCode = async (host: Page) => {
 };
 const player = async (page: Page, name: string) => (await state(page))?.snap?.players.find((p) => p.name === name);
 
+// pages left open by an earlier test keep running a match and starve the next one
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()));
+});
+
 test('host creates a room, a guest joins by code and moves', async ({ browser }) => {
   const errors: string[] = [];
   const open = async () => {

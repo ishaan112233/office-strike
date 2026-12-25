@@ -58,7 +58,14 @@ codeInput.value = location.pathname.match(/^\/r\/([A-Za-z2-9]{6})$/)?.[1]?.toUpp
 nameInput.value = localStorage.getItem('fps.name') ?? '';
 const playerName = () => nameInput.value.trim() || 'Player';
 
-const loading = loadAssets((fraction) => (byId('loading').textContent = `Loading ${Math.round(fraction * 100)}%`));
+// everything a match needs is fetched before joining, so nobody stands in a match while downloading
+const loading = (async () => {
+  const assets = await loadAssets((fraction) => (byId('loading').textContent = `Loading ${Math.round(fraction * 100)}%`));
+  byId('loading').textContent = 'Loading maps…';
+  await Promise.all(PLAY_MAPS.map((m) => loadLook(themeOf(m).sky)));
+  return assets;
+})();
+loading.catch(() => (byId('loading').textContent = 'Could not load the game files. Please reload the page.'));
 
 // the map turns slowly behind the menu until you join
 let backdrop = true;

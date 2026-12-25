@@ -9,6 +9,16 @@ const HOLD: Record<GunId, { hip: [number, number, number]; aim: [number, number,
   pistol: { hip: [0.16, -0.2, -0.52], aim: [0, -0.115, -0.44], support: 0.02, kick: 0.07 },
 };
 
+/** Without sky reflections, shiny metal is near black. */
+function matte<T extends THREE.Object3D>(model: T): T {
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const dull = (m: THREE.MeshStandardMaterial) => Object.assign(m.clone(), { metalness: 0.25 });
+    o.material = Array.isArray(o.material) ? o.material.map(dull) : dull(o.material as THREE.MeshStandardMaterial);
+  });
+  return model;
+}
+
 const finger = (radius: number, length: number) => new THREE.CapsuleGeometry(radius, length, 4, 10).rotateZ(Math.PI / 2);
 
 function arm(from: THREE.Vector3, to: THREE.Vector3, cloth: THREE.Texture): THREE.Group {
@@ -33,7 +43,7 @@ function arm(from: THREE.Vector3, to: THREE.Vector3, cloth: THREE.Texture): THRE
   return group;
 }
 
-export function createViewModel(assets: Assets) {
+export function createViewModel(assets: Assets, high = true) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
@@ -60,7 +70,7 @@ export function createViewModel(assets: Assets) {
   const build = (next: GunId): THREE.Object3D[] => {
     const { support } = HOLD[next];
     return [
-      assets.guns[next].model.clone(),
+      high ? assets.guns[next].model.clone() : matte(assets.guns[next].model.clone()),
       arm(new THREE.Vector3(0.13, -0.27, 0.3), new THREE.Vector3(0.005, -0.045, 0.02), cloth),
       arm(new THREE.Vector3(-0.34, -0.32, 0.05), new THREE.Vector3(-0.012, -0.04, -support), cloth),
     ];

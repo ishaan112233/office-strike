@@ -99,7 +99,9 @@ function buildMap(map: MapDef, look: Look, high: boolean): THREE.Group {
   const table = styles(look);
   for (const { material } of Object.values(table)) {
     // weak computers skip the bump and shading pictures
-    if (!high) material.normalMap = material.aoMap = null;
+    if (!high) {
+      material.normalMap = material.aoMap = null;
+    }
     groundShade(material);
   }
   const batches = new Map<string, THREE.BufferGeometry[]>();
@@ -137,6 +139,13 @@ export function createWorld(map: MapDef, look: Look, high: boolean) {
   const weather = high ? weathers[theme.weather]?.() : undefined;
   scene.add(buildMap(map, look, high), scenery.object, buildDecor(map.decor ?? []));
   if (weather) scene.add(weather.object);
+  // with no sky to reflect, metal looks black, so weak computers get dull paint instead
+  if (!high) {
+    scene.traverse((o) => {
+      const material = (o as THREE.Mesh).material;
+      if (material instanceof THREE.MeshStandardMaterial) material.metalness = Math.min(material.metalness, 0.25);
+    });
+  }
   scene.background = look.sky;
   scene.backgroundIntensity = theme.skyLight.backdrop;
   if (high) {
@@ -159,7 +168,11 @@ export function createWorld(map: MapDef, look: Look, high: boolean) {
     follow(at: THREE.Vector3, dt: number): void {
       sun.target.position.set(at.x, 0, at.z);
       sun.position.copy(look.sunDirection).multiplyScalar(90).add(sun.target.position);
-      weather?.update(dt, at);
+      if (weather) {
+        // no rain under a roof or a floor above the viewer
+        weather.object.visible = !map.boxes.some((b) => b.center.y - b.size.y / 2 > at.y && Math.abs(b.center.x - at.x) < b.size.x / 2 && Math.abs(b.center.z - at.z) < b.size.z / 2);
+        weather.update(dt, at);
+      }
       scenery.update?.(performance.now() / 1000);
     },
   };

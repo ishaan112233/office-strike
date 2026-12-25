@@ -31,7 +31,11 @@ function surface(name: SurfaceName): Promise<Maps> {
   if (!found) {
     const at = (kind: string) => `/assets/surfaces/${name}_${kind}.jpg`;
     found = Promise.all([texture(at('diff'), true), texture(at('nor'), false), texture(at('arm'), false)])
-      .then(([map, normal, arm]) => ({ map, normal, arm }));
+      .then(([map, normal, arm]) => ({ map, normal, arm }))
+      .catch((error: unknown) => {
+        surfaces.delete(name); // so the next try downloads it again
+        throw error;
+      });
     surfaces.set(name, found);
   }
   return found;
@@ -43,6 +47,9 @@ function sky(name: SkyName): Promise<THREE.DataTexture> {
     found = new HDRLoader().loadAsync(`/assets/skies/${name}.hdr`).then((t) => {
       t.mapping = THREE.EquirectangularReflectionMapping;
       return t;
+    }).catch((error: unknown) => {
+      skies.delete(name);
+      throw error;
     });
     skies.set(name, found);
   }

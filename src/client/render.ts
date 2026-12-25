@@ -35,7 +35,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const world = createWorld(map, look, quality === 'high');
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.08, 1200);
   camera.rotation.order = 'YXZ';
-  const gun = createViewModel(assets);
+  const gun = createViewModel(assets, quality === 'high');
   if (quality === 'high') {
     gun.scene.environment = look.sky;
     gun.scene.environmentIntensity = 0.5;
@@ -147,13 +147,15 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       camera.position.set(Math.sin(angle) * 62, 17, Math.cos(angle) * 62);
       camera.lookAt(0, 3, 0);
       camera.updateProjectionMatrix();
-      world.follow(camera.position, dt);
+      world.follow(camera.position.clone().multiplyScalar(0.4), dt); // shadows stay over the middle
       syncSoldiers(players, dt);
       renderer.clear();
       renderer.render(world.scene, camera);
     },
     dispose(): void {
       renderer.dispose();
+      // the shared pictures outlive this view, so drop its copies with the context
+      if (canvas.id === 'backdrop') renderer.forceContextLoss();
     },
   };
 }

@@ -38,8 +38,15 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     link.send({ t: 'hello', name, primary });
   });
   const map = maps.get(welcome.mapId);
-  const mover = await createMover(map);
-  const renderer = createRenderer(canvas, map, assets, await loadLook(themeOf(map).sky), settings.quality);
+  // already downloaded by the menu; if anything here fails, leave the room rather than stand there
+  const { mover, renderer } = await (async () => {
+    const mover = await createMover(map);
+    const look = await loadLook(themeOf(map).sky);
+    return { mover, renderer: createRenderer(canvas, map, assets, look, settings.quality) };
+  })().catch((error: unknown) => {
+    link.close();
+    throw error;
+  });
   const input = createInput(canvas);
   const audio = createAudio();
   const hud = createHud(map, (id) => weapons.get(id).name);
