@@ -49,10 +49,10 @@ export const DEFAULT_PRIMARY = 'rifle';
 export const SIDEARM = 'pistol';
 const UP: Vec3 = { x: 0, y: 1, z: 0 };
 
-export interface MatchOptions { map: MapDef; mover: Mover; weapons: Arsenal; grenades: Grenades }
+export interface MatchOptions { map: MapDef; mover: Mover; weapons: Arsenal; grenades: Grenades; durationSec?: number; random?: () => number }
 export type Match = ReturnType<typeof createMatch>;
 
-export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
+export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH_SEC, random }: MatchOptions) {
   const thrown = createGrenades(map.boxes);
   const loot = createLoot();
   const near = createBoxIndex(map.boxes);
@@ -65,7 +65,7 @@ export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
     [...players.values()].filter((p) => p.alive && p.id !== id).map((p) => p.body.pos);
 
   function spawn(p: Player): void {
-    p.body = { pos: pickSpawn(map.spawns, enemiesOf(p.id)), velY: 0, crouched: false };
+    p.body = { pos: pickSpawn(map.spawns, enemiesOf(p.id), random), velY: 0, crouched: false };
     p.health = MAX_HEALTH;
     p.alive = true;
     p.mags = p.loadout.map((w) => w.magSize);
@@ -291,7 +291,7 @@ export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
       bullets = bullets.filter((b) => updateBullet(b, dt, events));
       burstGrenades(dt, events);
       loot.expire(timeMs);
-      if (timeMs >= MATCH_SEC * 1000 - 1e-6) {
+      if (timeMs >= durationSec * 1000 - 1e-6) {
         ended = true;
         events.push({ type: 'matchEnd' });
       }
@@ -300,7 +300,7 @@ export function createMatch({ map, mover, weapons, grenades }: MatchOptions) {
     snapshot(): Snapshot {
       return {
         timeMs,
-        remainingSec: Math.max(0, MATCH_SEC - timeMs / 1000),
+        remainingSec: ended ? 0 : Math.max(0, durationSec - timeMs / 1000),
         grenades: thrown.list(),
         bags: loot.list(),
         players: [...players.values()].map((p) => ({

@@ -98,7 +98,7 @@ async function enter(connect: () => Promise<Link>, waiting: string): Promise<voi
 
 byId('create').addEventListener('click', () =>
   enter(async () => {
-    const { code, link } = await hostRoom(mapPicker.value);
+    const { code, link } = await hostRoom({ mapId: mapPicker.value, minutes: Number(byId<HTMLSelectElement>('minutes').value) });
     byId('room').textContent = `Room ${code}`;
     byId('invite').textContent = `${location.origin}/r/${code}`;
     byId('hostTip').hidden = false;
@@ -122,6 +122,7 @@ byId('resume').addEventListener('click', () => {
   show(null);
   void canvas.requestPointerLock();
 });
+byId('again').addEventListener('click', () => { location.href = '/'; });
 byId('leave').addEventListener('click', () => {
   // leaving the page ends the match; the host is asked to confirm first
   location.href = '/';

@@ -7,5 +7,5 @@ it('picks the spawn farthest from the nearest enemy', () => {
   expect(pickSpawn(spawns, [{ x: 0, y: 0, z: -5 }]).z).toBe(300);
 });
 it('uses the first spawn when nobody is there', () => {
-  expect(pickSpawn(spawns, []).z).toBe(0);
+  expect(pickSpawn(spawns, [], () => 0).z).toBe(0);
 });

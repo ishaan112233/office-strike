@@ -13,7 +13,7 @@ let walledMover: Mover;
 beforeAll(async () => { mover = await createMover(flatMap); walledMover = await createMover(walled); });
 
 function setup(map = flatMap, m = mover) {
-  const match = createMatch({ map, mover: m, weapons, grenades });
+  const match = createMatch({ map, mover: m, weapons, grenades, random: () => 0 });
   match.addPlayer('a', 'A');
   match.addPlayer('b', 'B');
   let seq = 0;

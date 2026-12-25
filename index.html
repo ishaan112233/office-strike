@@ -66,6 +66,14 @@
   #death { top: 30%; width: 100%; text-align: center; font-size: 30px; }
   #respawn { font-size: 18px; color: #9fb0bd; }
   #notice { top: 22%; width: 100%; text-align: center; font-size: 26px; }
+  #results { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; overflow: auto; padding: 24px; background: radial-gradient(ellipse at top, #24303c, #080c10 70%); }
+  #results h1 { margin: 0; font-size: clamp(28px, 4vw, 48px); color: #ffd35c; }
+  #results table { width: min(760px, 92vw); border-collapse: collapse; font-size: 18px; }
+  #results td, #results th { padding: 7px 14px; text-align: left; border-bottom: 1px solid #26323d; }
+  #results tr.gold { background: rgba(255,200,60,.18); font-size: 24px; } #results tr.silver { background: rgba(200,210,220,.14); font-size: 21px; } #results tr.bronze { background: rgba(205,127,50,.16); font-size: 20px; }
+  #results tr.me td:nth-child(2) { color: #ffb321; font-weight: 800; }
+  #results img { width: 56px; height: 56px; vertical-align: middle; margin-right: 10px; }
+  #results p { color: #9fb0bd; margin: 0; }
   #board { top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(8,12,16,.9); padding: 18px 26px; border-top: 3px solid #ffb321; min-width: 420px; }
   #board table { width: 100%; border-collapse: collapse; } #board td, #board th { padding: 4px 10px; text-align: left; } #board tr.me { color: #ffb321; }
   @keyframes fade { 0% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; } }
@@ -83,6 +91,12 @@
     <div id="kills"></div><div id="banner"></div><div id="notice"></div><div id="loot" class="panel" hidden>Press E to loot</div>
     <div id="death" hidden><div id="deathBy"></div><div id="respawn"></div></div>
     <div id="board" hidden><h2 id="boardTitle"></h2><table><thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+  <div id="results" hidden>
+    <h1 id="winner"></h1>
+    <table><thead><tr><th>Rank</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="resultRows"></tbody></table>
+    <p>Most kills wins. Equal kills: fewer deaths ranks higher.</p>
+    <button id="again" class="primary">Back to main menu</button>
   </div>
   <div id="menu">
     <h1 class="brand">DECK<b>FALL</b></h1>
@@ -102,6 +116,7 @@
       <input id="name" maxlength="16" placeholder="Your name" />
       <div class="row"><button data-weapon="rifle" class="picked">Assault rifle</button><button data-weapon="sniper">Sniper</button></div>
       <label>Map <select id="map"></select></label>
+      <label>Match length <select id="minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option></select></label>
       <button id="create" class="primary">Create room</button>
       <div class="row"><input id="code" maxlength="6" placeholder="Room code" /><button id="join">Join</button></div>
       <div id="status" role="status"></div>

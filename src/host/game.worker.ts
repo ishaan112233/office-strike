@@ -12,9 +12,12 @@ export type FromWorker = { k: 'ready' } | { k: 'out'; to: string; msg: HostMsg }
 const post = (msg: FromWorker) => self.postMessage(msg);
 const send: Send = (to, msg) => post({ k: 'out', to, msg });
 
-const map = maps.get(self.name || DEFAULT_MAP); // the host names the worker after the chosen map
+// the host puts the room's settings in the worker's name
+const settings = JSON.parse(self.name || '{}') as { mapId?: string; minutes?: number };
+const map = maps.get(settings.mapId ?? DEFAULT_MAP);
+const durationSec = settings.minutes ? settings.minutes * 60 : undefined;
 createMover(map).then((mover) => {
-  const host = createGameHost({ map, mover, weapons, grenades, send });
+  const host = createGameHost({ map, mover, weapons, grenades, durationSec, send });
   self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     if (data.k === 'msg') host.receive(data.id, data.raw);
     else host.leave(data.id);

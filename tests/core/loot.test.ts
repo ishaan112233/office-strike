@@ -9,7 +9,7 @@ let mover: Mover;
 beforeAll(async () => { mover = await createMover(flatMap); });
 
 function setup() {
-  const match = createMatch({ map: flatMap, mover, weapons, grenades });
+  const match = createMatch({ map: flatMap, mover, weapons, grenades, random: () => 0 });
   match.addPlayer('a', 'A');
   match.addPlayer('b', 'B');
   let seq = 0;

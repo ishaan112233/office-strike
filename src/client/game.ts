@@ -86,6 +86,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       if (performance.now() - heardAt > HOST_SILENT_MS) hud.notice('');
       heardAt = performance.now();
       over = msg.snap.remainingSec === 0;
+      if (over && document.pointerLockElement) document.exitPointerLock(); // the results need the mouse
       if (msg.snap.timeMs <= (snaps.at(-1)?.timeMs ?? -1)) return; // late packet
       const before = mine();
       snaps = [...snaps, msg.snap].slice(-SNAPSHOTS_KEPT);

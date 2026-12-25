@@ -11,7 +11,7 @@ beforeAll(async () => { mover = await createMover(flatMap); });
 
 function setup() {
   const sent: [string, HostMsg][] = [];
-  const host = createGameHost({ map: flatMap, mover, weapons, grenades, send: (to, msg) => sent.push([to, msg]) });
+  const host = createGameHost({ map: flatMap, mover, weapons, grenades, random: () => 0, send: (to, msg) => sent.push([to, msg]) });
   const hello = (id: string) => host.receive(id, JSON.stringify({ t: 'hello', name: id }));
   return { host, sent, hello };
 }

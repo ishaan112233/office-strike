@@ -1,6 +1,8 @@
 import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
 import type { MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
+import { rank } from '../core/ranking';
 import { createMinimap } from './ui/minimap';
+import { createResults } from './ui/results';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -23,7 +25,8 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
   byId('kills').replaceChildren();
 
   const nameOf = (id: string) => names.get(id) ?? '?';
-  const ranked = () => [...players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const ranked = () => rank(players);
+  const results = createResults();
 
   function scoreboard(open: boolean, title: string): void {
     const board = byId('board');
@@ -31,10 +34,10 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
     if (!open) return;
     byId('boardTitle').textContent = title;
     byId('rows').replaceChildren(
-      ...ranked().map((p, i) => {
+      ...ranked().map((p) => {
         const row = document.createElement('tr');
         if (p.id === myId) row.className = 'me';
-        for (const value of [i + 1, p.name, p.kills, p.deaths]) row.insertCell().textContent = String(value);
+        for (const value of [p.place, p.name, p.kills, p.deaths]) row.insertCell().textContent = String(value);
         return row;
       }),
     );
@@ -65,7 +68,8 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
         byId('deathBy').textContent = killedBy ? `Killed by ${killedBy}` : 'You died';
         byId('respawn').textContent = `Respawn in ${Math.max(1, Math.ceil(RESPAWN_SEC - (performance.now() - diedAt) / 1000))}`;
       }
-      scoreboard(showBoard || left === 0, left === 0 ? `Match over. Winner: ${best[0]?.name ?? ''}` : `Scoreboard  ·  ${clock(left)}`);
+      scoreboard(showBoard && left > 0, `Scoreboard  ·  ${clock(left)}`);
+      if (left === 0) results.show(best, myId);
     },
     events(events: MatchEvent[]): void {
       for (const e of events) {
