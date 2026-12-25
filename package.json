@@ -1,0 +1,26 @@
+{
+  "name": "fps-shooting",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "signal": "wrangler dev",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p signal"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@playwright/test": "1.66.1",
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  }
+}

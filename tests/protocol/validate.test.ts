@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { parseClientMsg } from '../../src/protocol/validate';
+import { cmd } from '../helpers';
+
+const input = (over: object) => JSON.stringify({ t: 'input', cmds: [{ ...cmd(), ...over }] });
+const parsedCmd = (over: object) => {
+  const m = parseClientMsg(input(over));
+  return m?.t === 'input' ? m.cmds[0]! : null;
+};
+
+describe('parseClientMsg', () => {
+  it.each([
+    ['bad JSON', '{'],
+    ['unknown type', '{"t":"boom"}'],
+    ['null', 'null'],
+    ['missing numbers', '{"t":"input","cmds":[{"seq":1}]}'],
+    ['NaN', input({ yaw: 'NaN' })],
+    ['infinite', '{"t":"input","cmds":[{"seq":1,"moveX":1e999}]}'],
+    ['too many cmds', JSON.stringify({ t: 'input', cmds: Array(9).fill(cmd()) })],
+    ['over 2 KB', JSON.stringify({ t: 'hello', name: 'x'.repeat(3000) })],
+  ])('rejects %s', (_n, raw) => expect(parseClientMsg(raw)).toBeNull());
+
+  it('clamps movement and pitch, and wraps yaw', () => {
+    const c = parsedCmd({ moveX: 50, moveZ: -50, pitch: 9, yaw: 1000 })!;
+    expect([c.moveX, c.moveZ, c.pitch]).toEqual([1, -1, 1.55]);
+    expect(Math.abs(c.yaw)).toBeLessThanOrEqual(Math.PI);
+  });
+  it('trims names and supplies a default', () => {
+    expect(parseClientMsg('{"t":"hello","name":"  abcdefghijklmnopqrstu "}')).toEqual({ t: 'hello', name: 'abcdefghijklmnop' });
+    expect(parseClientMsg('{"t":"hello","name":"   "}')).toEqual({ t: 'hello', name: 'Player' });
+  });
+});

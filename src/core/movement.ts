@@ -1,0 +1,68 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { GRAVITY, HEIGHT, PLAYER_RADIUS, SPEED } from './constants';
+import type { Body, InputCmd, MapDef, Vec3 } from './types';
+
+export interface Mover { step(body: Body, cmd: InputCmd, dt: number): Body }
+
+export const isSprinting = (cmd: InputCmd): boolean => cmd.sprint && !cmd.crouch && cmd.moveZ > 0;
+
+let ready: Promise<void> | undefined;
+
+export async function createMover(map: MapDef): Promise<Mover> {
+  ready ??= RAPIER.init();
+  await ready;
+  const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+  for (const b of map.boxes) {
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(b.size.x / 2, b.size.y / 2, b.size.z / 2).setTranslation(b.center.x, b.center.y, b.center.z),
+    );
+  }
+  const capsule = (height: number) =>
+    world.createCollider(RAPIER.ColliderDesc.capsule(height / 2 - PLAYER_RADIUS, PLAYER_RADIUS).setTranslation(0, -1000, 0));
+  const shapes = { stand: capsule(HEIGHT.stand), crouch: capsule(HEIGHT.crouch) };
+  const controller = world.createCharacterController(0.01);
+  controller.enableAutostep(0.35, 0.2, false);
+  controller.enableSnapToGround(0.2);
+  world.step(); // builds the query structure
+  const isPlayer = new Set([shapes.stand.handle, shapes.crouch.handle]);
+
+  const hasHeadroom = (p: Vec3): boolean =>
+    !map.boxes.some(
+      (b) =>
+        Math.abs(p.x - b.center.x) < b.size.x / 2 + PLAYER_RADIUS &&
+        Math.abs(p.z - b.center.z) < b.size.z / 2 + PLAYER_RADIUS &&
+        b.center.y - b.size.y / 2 < p.y + HEIGHT.stand &&
+        b.center.y + b.size.y / 2 > p.y + HEIGHT.crouch,
+    );
+
+  return {
+    step(body, cmd, dt) {
+      const crouched = cmd.crouch || (body.crouched && !hasHeadroom(body.pos));
+      const collider = crouched ? shapes.crouch : shapes.stand;
+      const half = (crouched ? HEIGHT.crouch : HEIGHT.stand) / 2;
+
+      const speed = crouched ? SPEED.crouch : isSprinting(cmd) ? SPEED.sprint : SPEED.walk;
+      const length = Math.max(1, Math.hypot(cmd.moveX, cmd.moveZ));
+      const side = (cmd.moveX / length) * speed;
+      const ahead = (cmd.moveZ / length) * speed;
+      const sin = Math.sin(cmd.yaw);
+      const cos = Math.cos(cmd.yaw);
+      let velY = body.velY - GRAVITY * dt;
+      const at = { x: body.pos.x, y: body.pos.y, z: body.pos.z };
+      const move = (desired: Vec3) => {
+        collider.setTranslation({ x: at.x, y: at.y + half, z: at.z });
+        controller.computeColliderMovement(collider, desired, undefined, undefined, (other) => !isPlayer.has(other.handle));
+        const m = controller.computedMovement();
+        at.x += m.x;
+        at.y += m.y;
+        at.z += m.z;
+      };
+      // walk and fall in separate passes: one combined pass stalls on large floors
+      move({ x: (cos * side - sin * ahead) * dt, y: 0, z: (-sin * side - cos * ahead) * dt });
+      move({ x: 0, y: velY * dt, z: 0 });
+      if (controller.computedGrounded()) velY = 0;
+      collider.setTranslation({ x: 0, y: -1000, z: 0 });
+      return { pos: at, velY, crouched };
+    },
+  };
+}

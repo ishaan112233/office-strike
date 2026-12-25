@@ -1,0 +1,42 @@
+import type { InputCmd } from '../core/types';
+import { MAX_CMDS_PER_MSG, MAX_MSG_BYTES, NAME_MAX, type ClientMsg } from './messages';
+
+const MAX_PITCH = 1.55;
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const clamp = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));
+
+function parseCmd(v: unknown): InputCmd | null {
+  if (!isRecord(v)) return null;
+  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire } = v;
+  const numbers = [seq, moveX, moveZ, yaw, pitch, viewTimeMs];
+  if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  return {
+    seq: seq as number,
+    moveX: clamp(moveX as number, 1),
+    moveZ: clamp(moveZ as number, 1),
+    yaw: Math.atan2(Math.sin(yaw as number), Math.cos(yaw as number)),
+    pitch: clamp(pitch as number, MAX_PITCH),
+    viewTimeMs: viewTimeMs as number,
+    sprint: sprint === true,
+    crouch: crouch === true,
+    fire: fire === true,
+  };
+}
+
+/** Never throws. Returns null for anything that is not a well formed message. */
+export function parseClientMsg(raw: string): ClientMsg | null {
+  if (raw.length > MAX_MSG_BYTES) return null;
+  let msg: unknown;
+  try {
+    msg = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(msg)) return null;
+  if (msg.t === 'hello' && typeof msg.name === 'string') {
+    return { t: 'hello', name: msg.name.trim().slice(0, NAME_MAX) || 'Player' };
+  }
+  if (msg.t !== 'input' || !Array.isArray(msg.cmds) || msg.cmds.length > MAX_CMDS_PER_MSG) return null;
+  const cmds = msg.cmds.map(parseCmd);
+  return cmds.every((c) => c !== null) ? { t: 'input', cmds } : null;
+}

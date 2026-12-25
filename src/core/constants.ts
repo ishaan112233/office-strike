@@ -1,0 +1,13 @@
+export const TICK_HZ = 60;
+export const SNAPSHOT_EVERY_TICKS = 2;
+export const MAX_PLAYERS = 16;
+export const MAX_HEALTH = 100;
+export const RESPAWN_SEC = 5;
+export const MATCH_SEC = 600;
+export const MAX_REWIND_MS = 100;
+export const GRAVITY = 9.81;
+export const SPEED = { walk: 3, sprint: 6, crouch: 1.5 };
+export const HEIGHT = { stand: 1.8, crouch: 1.2 };
+export const EYE = { stand: 1.6, crouch: 1.05 };
+export const PLAYER_RADIUS = 0.35;
+export const HEAD_RADIUS = 0.18;
