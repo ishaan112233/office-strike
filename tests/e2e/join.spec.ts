@@ -89,6 +89,7 @@ test('a reload is shown until the gun can fire again, and a gun with nothing lef
   page.on('pageerror', (e) => errors.push(e.message));
   await openPlay(page);
   await page.fill('[data-form="create"] [data-player-name]', 'Hana');
+  await page.selectOption('#bots', '');
   await page.click('#create');
   await roomCode(page);
   await expect(page.locator('#healthValue')).toHaveText('100', { timeout: 150_000 });
