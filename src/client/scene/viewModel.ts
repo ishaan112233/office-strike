@@ -4,7 +4,12 @@ import { createArms, type HandPose } from './arms';
 import type { Assets, GunId } from './assets';
 import { runsWithGunDown } from './pose';
 
-const HOLD: Record<GunId, { hip: [number, number, number]; aim: [number, number, number]; kick: number }> = {
+interface Hold { hip: [number, number, number]; aim: [number, number, number]; kick: number }
+/** a throwable, held up in the right hand */
+const ITEM_HOLD: Hold = { hip: [0.18, -0.17, -0.48], aim: [0.18, -0.17, -0.48], kick: 0 };
+/** items are drawn large in the world so they can be seen; this close to the eye they are not */
+const HELD_SCALE = 0.55;
+const HOLD: Record<GunId, Hold> = {
   rifle: { hip: [0.17, -0.2, -0.46], aim: [0, -0.125, -0.56], kick: 0.05 },
   sniper: { hip: [0.16, -0.18, -0.5], aim: [0, -0.11, -0.56], kick: 0.12 },
   pistol: { hip: [0.13, -0.16, -0.44], aim: [0, -0.1, -0.4], kick: 0.07 },
@@ -17,6 +22,13 @@ function holding(model: THREE.Object3D, support: number, twoHandGrip: boolean): 
   const left: HandPose = twoHandGrip
     ? { wrist: at(-0.04, -0.065, 0.075), fingers: at(0.55, 0.05, -1), palm: at(1, 0.35, 0), curl: 0.95 }
     : { wrist: at(-0.055, -0.04, -support + 0.07), fingers: at(0.45, 0, -1), palm: at(0.3, 1, 0), curl: 0.6 };
+  return createArms(model, right, left);
+}
+
+/** the right hand under the item, the left one out of sight */
+function carrying(model: THREE.Object3D): THREE.Group {
+  const right: HandPose = { wrist: at(0.05, -0.1, 0.12), fingers: at(-0.25, 0.25, -1), palm: at(-0.4, 1, 0), curl: 0.55 };
+  const left: HandPose = { wrist: at(-0.45, -0.5, 0.1), fingers: at(0.2, 0, -1), palm: at(1, 0, 0), curl: 0.6 };
   return createArms(model, right, left);
 }
 
@@ -39,7 +51,7 @@ export function createViewModel(assets: Assets, high = true) {
   const rig = new THREE.Group();
   scene.add(rig);
 
-  let id: GunId | null = null;
+  let id: string | null = null;
   let kick = 0;
   let aimed = 0;
   let bob = 0;
@@ -53,20 +65,25 @@ export function createViewModel(assets: Assets, high = true) {
   const grip = createArms(assets.arms, reach(0.17), reach(-0.17));
   scene.add(grip);
 
-  // built once per gun: switching must not create new GPU objects
-  const built = new Map<GunId, THREE.Object3D[]>();
-  const build = (next: GunId): THREE.Object3D[] => {
-    const model = assets.guns[next].model.clone();
-    return [high ? model : matte(model), holding(assets.arms, assets.guns[next].support, next === 'pistol')];
+  const isGun = (name: string): name is GunId => name in assets.guns;
+  // built once per thing: switching must not create new GPU objects
+  const built = new Map<string, THREE.Object3D[]>();
+  const build = (next: string): THREE.Object3D[] => {
+    const source = isGun(next) ? assets.guns[next].model : assets.items[next];
+    if (!source) return []; // nothing left to hold
+    const model = source.clone();
+    if (!isGun(next)) model.scale.multiplyScalar(HELD_SCALE);
+    const shown = high ? model : matte(model);
+    return [shown, isGun(next) ? holding(assets.arms, assets.guns[next].support, next === 'pistol') : carrying(assets.arms)];
   };
 
-  function equip(next: GunId): void {
+  function equip(next: string): void {
     id = next;
     rig.clear();
-    const gun = assets.guns[next];
     if (!built.has(next)) built.set(next, build(next));
-    rig.add(...built.get(next)!);
-    muzzle.position.set(0, gun.barrel, -gun.muzzle);
+    if (built.get(next)!.length) rig.add(...built.get(next)!);
+    const gun = isGun(next) ? assets.guns[next] : null;
+    muzzle.position.set(0, gun?.barrel ?? 0, -(gun?.muzzle ?? 0));
     rig.add(muzzle);
     swap = 1;
   }
@@ -75,7 +92,7 @@ export function createViewModel(assets: Assets, high = true) {
     scene,
     camera,
     fire(): void {
-      if (!id) return;
+      if (id === null) return;
       kick = 1;
       sinceShot = 0;
     },
@@ -84,7 +101,7 @@ export function createViewModel(assets: Assets, high = true) {
       rig.updateMatrixWorld(true);
       return muzzle.getWorldPosition(new THREE.Vector3());
     },
-    update(s: { weapon: GunId; aiming: boolean; speed: number; reloading: boolean; aspect: number; climb: number | null; toss?: unknown }, dt: number): void {
+    update(s: { weapon: string; aiming: boolean; speed: number; reloading: boolean; aspect: number; climb: number | null; toss?: unknown }, dt: number): void {
       if (s.weapon !== id) equip(s.weapon);
       grip.visible = s.climb !== null;
       rig.visible = s.climb === null;
@@ -100,7 +117,7 @@ export function createViewModel(assets: Assets, high = true) {
       bob += dt * (s.speed > 0.3 ? 4 + s.speed : 1.2);
       sinceShot += dt;
       const sway = (s.speed > 0.3 ? 0.004 + s.speed * 0.0016 : 0.0015) * (1 - aimed * 0.85);
-      const { hip, aim, kick: strength } = HOLD[id!];
+      const { hip, aim, kick: strength } = isGun(id!) ? HOLD[id] : ITEM_HOLD;
       const mix = (i: number) => hip[i]! + (aim[i]! - hip[i]!) * aimed;
       rig.position.set(
         mix(0) + Math.cos(bob) * sway,

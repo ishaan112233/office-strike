@@ -46,14 +46,17 @@ export function bodyPoints(feet: Vec3, crouched: boolean): { eye: Vec3; chest: V
   };
 }
 
-/** One step of flight, with a bounce if something is in the way. Shared by the match and the aim line. */
-function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): void {
+/**
+ * One step of flight, with a bounce if something is in the way. Returns the face it bounced off, if any.
+ * Shared by grenades, thrown items and their aim lines.
+ */
+export function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): Vec3 | null {
   g.vel.y -= GRAVITY * dt;
   const to = { x: g.pos.x + g.vel.x * dt, y: g.pos.y + g.vel.y * dt, z: g.pos.z + g.vel.z * dt };
   const hit = firstHit(g.pos, to, near(g.pos, to));
   if (!hit) {
     g.pos = to;
-    return;
+    return null;
   }
   const at = { x: g.pos.x + (to.x - g.pos.x) * hit.t, y: g.pos.y + (to.y - g.pos.y) * hit.t, z: g.pos.z + (to.z - g.pos.z) * hit.t };
   const n = faceNormal(at, hit.box);
@@ -63,9 +66,10 @@ function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): void {
     g.vel[k] = (g.vel[k] - normalPart) * FRICTION - normalPart * RESTITUTION;
     g.pos[k] = at[k] + n[k] * SKIN;
   }
+  return n;
 }
 
-const launch = (def: GrenadeDef, dir: Vec3): Vec3 => ({ x: dir.x * def.throwSpeed, y: dir.y * def.throwSpeed, z: dir.z * def.throwSpeed });
+export const launch = (def: { throwSpeed: number }, dir: Vec3): Vec3 => ({ x: dir.x * def.throwSpeed, y: dir.y * def.throwSpeed, z: dir.z * def.throwSpeed });
 
 /** Where a grenade thrown now would fly until its fuse runs out. The last point is where it goes off. */
 export function predictPath(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt = 1 / TICK_HZ): Vec3[] {

@@ -1,6 +1,6 @@
 import type { GrenadeDef } from '../../core/grenades';
 
-const RANGE = 25;
+const RANGE = 37.5;
 const MAX_SECONDS = 3.5;
 
 export const flash: GrenadeDef = {

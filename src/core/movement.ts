@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { createArena } from './arena';
 import { climbStep, findLedge } from './climb';
 import { FIRING_HOLD_SEC, GRAVITY, HEIGHT, JUMP_SPEED, PLAYER_RADIUS, SPEED, SPRINT_SLOW } from './constants';
 import type { Body, InputCmd, MapDef, Vec3 } from './types';
@@ -33,16 +34,9 @@ export async function createMover(map: MapDef): Promise<Mover> {
   world.step(); // builds the query structure
   const isPlayer = new Set([shapes.stand.handle, shapes.crouch.handle]);
 
-  const floor = map.boxes.reduce((a, b) => (b.size.x * b.size.z > a.size.x * a.size.z ? b : a));
-  const within = (value: number, centre: number, size: number) => {
-    const reach = size / 2 - PLAYER_RADIUS;
-    return Math.min(centre + reach, Math.max(centre - reach, value));
-  };
+  const arena = createArena(map.boxes);
   /** nobody leaves the floor, however far they jump or whatever they climb */
-  const keepIn = (body: Body): Body => ({
-    ...body,
-    pos: { x: within(body.pos.x, floor.center.x, floor.size.x), y: body.pos.y, z: within(body.pos.z, floor.center.z, floor.size.z) },
-  });
+  const keepIn = (body: Body): Body => ({ ...body, pos: arena(body.pos, PLAYER_RADIUS) });
 
   const hasHeadroom = (p: Vec3): boolean =>
     !map.boxes.some(

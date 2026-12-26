@@ -7,6 +7,8 @@ export interface Bag {
   /** magazines per weapon slot, so they fit whatever the looter carries */
   mags: number[];
   grenades: Record<string, number>;
+  /** throwables the player was carrying */
+  items: string[];
   health: number;
   expiresAtMs: number;
 }

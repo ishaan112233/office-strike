@@ -1,6 +1,6 @@
 import type { GrenadeDef } from '../../core/grenades';
 
-const RADIUS = 7;
+const RADIUS = 10.5;
 const DAMAGE = 110;
 
 export const frag: GrenadeDef = {

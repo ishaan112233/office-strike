@@ -19,6 +19,9 @@ Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus
 pose in `src/client/scene` (`assets.ts`, `viewModel.ts`). Add a map: a file in `src/content/maps` and a
 line in its `index.ts`.
 
+Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
+sound, a model or a plain block) and one entry in its `index.ts`. A model goes in `public/assets/models`.
+
 Add an object (car, barrel, ...): put `<id>.glb` in `public/assets/models` (metres, long side on x, base
 at y=0, centred), add one line with its collision shape in `src/content/props.ts`, then place it in a map
 with `b.prop(id, x, z, turn)`. Credit it in `public/assets/LICENSES.md`.

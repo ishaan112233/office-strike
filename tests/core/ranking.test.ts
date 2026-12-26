@@ -1,5 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
 import { grenades } from '../../src/content/grenades';
+import { throwables } from '../../src/content/throwables';
 import { weapons } from '../../src/content/weapons';
 import { createMatch } from '../../src/core/match';
 import { createMover, type Mover } from '../../src/core/movement';
@@ -29,7 +30,7 @@ it('falls back to the farthest spawn when every spawn has an enemy close', () =>
   expect(pickSpawn(spawns, [{ x: 0, y: 0, z: 0 }], () => 0).x).toBe(10);
 });
 it('ends after the chosen number of minutes', () => {
-  const match = createMatch({ map: flatMap, mover, weapons, grenades, durationSec: 300 });
+  const match = createMatch({ map: flatMap, mover, weapons, grenades, throwables, durationSec: 300 });
   match.addPlayer('a', 'A');
   expect(match.snapshot().remainingSec).toBe(300);
   const events = [];

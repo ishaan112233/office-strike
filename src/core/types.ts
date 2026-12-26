@@ -13,6 +13,8 @@ export interface InputCmd {
   aim: boolean; // looking down the sights
   reload: boolean;
   slot: number; // the weapon in hand: its place in the arsenal
+  item: string; // id of the throwable chosen, or ''
+  toss: boolean; // the chosen throwable leaves the hand now
   grenade: string; // id of the grenade thrown now, or ''
   use: boolean; // pick up a bag
   jump: boolean; // jump, or climb the ledge in front
@@ -66,12 +68,17 @@ export interface PlayerSnapshot {
   reloading: boolean;
   grenades: Record<string, number>;
   throwWait: number; // seconds until the next grenade may be thrown
+  items: string[]; // throwables carried
+  itemWait: number; // seconds until the next throwable may be thrown
+  gunsEmpty: boolean; // no rounds left in any gun
   kills: number;
   deaths: number;
   lastSeq: number;
 }
 export interface ThrownSnapshot { id: number; kind: string; pos: Vec3 }
-export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[]; grenades: ThrownSnapshot[]; bags: { id: number; pos: Vec3 }[] }
+/** a throwable in the air, or lying where it fell */
+export interface ItemSnapshot extends ThrownSnapshot { lying: boolean }
+export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[]; grenades: ThrownSnapshot[]; thrown: ItemSnapshot[]; bags: { id: number; pos: Vec3 }[] }
 
 export type MatchEvent =
   | { type: 'kill'; killer: PlayerId; victim: PlayerId }
@@ -83,4 +90,6 @@ export type MatchEvent =
   | { type: 'explode'; kind: string; pos: Vec3 }
   | { type: 'flash'; id: PlayerId; seconds: number }
   | { type: 'loot'; by: PlayerId; health: number }
+  | { type: 'thump'; kind: string; pos: Vec3 }
+  | { type: 'pickup'; by: PlayerId; kind: string }
   | { type: 'matchEnd' };

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { EYE } from '../core/constants';
 import type { Body, MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
-import type { Assets, GunId } from './scene/assets';
+import type { Assets } from './scene/assets';
 import { createEffects } from './scene/effects';
 import { createArc } from './scene/arc';
-import { createBagProps, createGrenadeProps } from './scene/props';
+import { createBagProps, createGrenadeProps, createItemProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
 import { createViewModel } from './scene/viewModel';
 import type { Look } from './scene/look';
@@ -15,14 +15,15 @@ export interface View {
   me: Body;
   yaw: number;
   pitch: number;
-  weapon: GunId;
+  /** a gun id, a throwable id, or '' for empty hands */
+  weapon: string;
   aiming: boolean;
   speed: number;
   reloading: boolean;
   alive: boolean;
   /** 0..1 while climbing */
   climb: number | null;
-  /** where the grenade being aimed would fly */
+  /** where the grenade or item being aimed would fly */
   toss?: Vec3[] | null;
 }
 
@@ -47,6 +48,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const arc = createArc(world.scene);
   const syncGrenades = createGrenadeProps(world.scene, assets.grenades);
   const syncBags = createBagProps(world.scene);
+  const syncItems = createItemProps(world.scene, assets.items);
   const makeSoldier = createSoldierFactory(assets);
   const soldiers = new Map<string, Soldier>();
   let myId = '';
@@ -92,6 +94,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
     props(snap: Snapshot): void {
       syncGrenades(snap.grenades);
       syncBags(snap.bags);
+      syncItems(snap.thrown);
     },
     events(events: MatchEvent[]): void {
       if (document.hidden) return; // nothing is drawn, so effects would only pile up

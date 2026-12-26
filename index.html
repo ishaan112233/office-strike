@@ -68,7 +68,7 @@
   #blind.show { animation: blind 3s ease-in forwards; }
   @keyframes blind { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
   #loot { top: 58%; left: 50%; transform: translateX(-50%); }
-  #grenades { font-size: 13px; color: #cfd8df; white-space: pre; } #grenades.waiting { opacity: .4; }
+  #grenades, #items { font-size: 13px; color: #cfd8df; white-space: pre; } #grenades.waiting, #items.waiting { opacity: .4; }
   #damage { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190,0,0,.65) 100%); }
   #damage.show { animation: fade .7s; }
   #direction { top: 50%; left: 50%; width: 260px; height: 260px; transform: translate(-50%, -50%); opacity: 0; }
@@ -102,7 +102,7 @@
     <canvas id="minimap" width="180" height="180"></canvas>
     <div id="topbar" class="panel"><div id="clock"></div><div id="score"></div></div>
     <div id="health" class="panel"><div id="healthValue"></div><div class="bar"><div id="healthBar"></div></div></div>
-    <div id="ammo" class="panel"><div id="grenades"></div><div id="weapon"></div><span id="ammoValue"></span> <span id="ammoMax"></span></div>
+    <div id="ammo" class="panel"><div id="grenades"></div><div id="items"></div><div id="weapon"></div><span id="ammoValue"></span> <span id="ammoMax"></span></div>
     <div id="kills"></div><div id="banner"></div><div id="notice"></div><div id="loot" class="panel" hidden></div>
     <div id="death" hidden><div id="deathBy"></div><div id="respawn"></div></div>
     <div id="board" hidden><h2 id="boardTitle"></h2><table><thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -163,7 +163,7 @@
       <p class="hint">Click a box to change a key. Keys are saved in this browser.</p>
       <div class="keylist"><table class="keys"><thead><tr><th>Action</th><th>Key</th><th>Or</th></tr></thead><tbody id="keyRows"></tbody></table></div>
       <div id="keyNote" role="status"></div>
-      <p class="hint">Mouse: look · Wheel: switch gun · Esc: pause menu</p>
+      <p class="hint">Mouse: look · Wheel: switch weapon · Esc: pause menu</p>
       <div class="row"><button id="keyReset">Reset keys</button><button data-back>Back</button></div>
     </section>
 
@@ -180,7 +180,7 @@
       <h2>Credits</h2>
       <div>Game design: Vikas<br />Built with Claude</div>
       <div>Vehicle scans: Renafox · Excavator: tori1243 · Rifle: FJH · Hands: DJMaesen<br />Grenades: Tiago Lopes, Nikolay Kudrin (all CC BY 4.0, Sketchfab, modified)</div>
-      <div>Soldier and site objects: grab3d, Poly Haven (CC0) · Animations: Quaternius (CC0)</div>
+      <div>Soldier, site and thrown objects: grab3d, Poly Haven (CC0) · Animations: Quaternius (CC0)</div>
       <div>Three.js (MIT) · Rapier physics (Apache 2.0)<br />Textures and skies: Poly Haven (CC0). <a href="/assets/LICENSES.md" target="_blank" rel="noopener">Full credits</a></div>
       <button data-back>Back</button>
     </section>

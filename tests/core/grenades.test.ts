@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { grenades } from '../../src/content/grenades';
+import { throwables } from '../../src/content/throwables';
 import { weapons } from '../../src/content/weapons';
 import { createMatch } from '../../src/core/match';
 import { createMover, type Mover } from '../../src/core/movement';
@@ -13,7 +14,7 @@ let walledMover: Mover;
 beforeAll(async () => { mover = await createMover(flatMap); walledMover = await createMover(walled); });
 
 function setup(map = flatMap, m = mover) {
-  const match = createMatch({ map, mover: m, weapons, grenades, random: () => 0 });
+  const match = createMatch({ map, mover: m, weapons, grenades, throwables, random: () => 0 });
   match.addPlayer('a', 'A');
   match.addPlayer('b', 'B');
   let seq = 0;

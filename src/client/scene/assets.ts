@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PROPS } from '../../content/props';
+import { throwables } from '../../content/throwables';
+import type { ThrowableDef } from '../../core/throwables';
 import { prepareParts, type Part } from './lod';
 import { retargetClips } from './retarget';
 
@@ -32,6 +34,8 @@ export interface Assets {
   arms: THREE.Object3D;
   guns: Record<GunId, Gun>;
   grenades: Record<string, THREE.Object3D>;
+  /** throwables, by id */
+  items: Record<string, THREE.Object3D>;
   props: Map<string, Part[]>;
 }
 
@@ -55,25 +59,40 @@ function prepareGun(raw: THREE.Object3D, shape: GunShape): Gun {
   return { model, muzzle: size.z * (1 - shape.grip[0]), barrel: size.y * (shape.barrel - shape.grip[1]), support: size.z * (shape.support - shape.grip[0]) };
 }
 
-/** A grenade shown a little larger than life, standing on its own centre. */
-function prepareGrenade(raw: THREE.Object3D, height: number): THREE.Object3D {
+/**
+ * A thing thrown by hand, shown a little larger than life and centred on itself, `size` metres along the
+ * side that `measure` picks. `userData.lift` is how far to raise it so it sits on the ground.
+ */
+function prepareThrown(raw: THREE.Object3D, size: number, measure: (s: THREE.Vector3) => number): THREE.Object3D {
   const box = new THREE.Box3().setFromObject(raw, true);
+  const full = box.getSize(new THREE.Vector3());
   const holder = new THREE.Group();
   raw.position.sub(box.getCenter(new THREE.Vector3()));
+  raw.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
   holder.add(raw);
-  holder.scale.setScalar(height / box.getSize(new THREE.Vector3()).y);
+  holder.scale.setScalar(size / measure(full));
   const outer = new THREE.Group();
   outer.add(holder);
+  outer.userData.lift = (full.y / 2) * holder.scale.y;
   return outer;
+}
+const tall = (s: THREE.Vector3) => s.y;
+const longest = (s: THREE.Vector3) => Math.max(s.x, s.y, s.z);
+
+/** an item with no model is drawn as a plain block */
+function block({ block: shape }: ThrowableDef): THREE.Object3D {
+  const [w, h, d] = shape!.size;
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: shape!.color, roughness: 0.9 }));
 }
 
 export async function loadAssets(onProgress: (fraction: number) => void): Promise<Assets> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gunIds = Object.keys(GUNS) as GunId[];
   const propIds = Object.keys(PROPS);
+  const modelled = throwables.all().filter((t) => t.model);
   const files = [
     'soldier/soldier', 'soldier/animations', 'models/arms', 'models/frag', 'models/flash',
-    ...gunIds.map((id) => `models/${id}`), ...propIds.map((id) => `models/${id}`),
+    ...gunIds.map((id) => `models/${id}`), ...propIds.map((id) => `models/${id}`), ...modelled.map((t) => `models/${t.model}`),
   ];
   let done = 0;
   const loaded = await Promise.all(
@@ -82,12 +101,18 @@ export async function loadAssets(onProgress: (fraction: number) => void): Promis
   const [soldier, animations, arms, frag, flash, ...rest] = loaded;
   const guns = Object.fromEntries(gunIds.map((id, i) => [id, prepareGun(rest[i]!.scene, GUNS[id])])) as Record<GunId, Gun>;
   const props = new Map(await Promise.all(propIds.map(async (id, i) => [id, await prepareParts(rest[gunIds.length + i]!.scene)] as const)));
+  const models = rest.slice(gunIds.length + propIds.length);
+  const items = Object.fromEntries(throwables.all().map((t) => {
+    const raw = t.model ? models[modelled.indexOf(t)]!.scene : block(t);
+    return [t.id, prepareThrown(raw, t.size, longest)];
+  }));
   return {
     soldier: soldier!.scene,
     clips: retargetClips(animations!.scene, animations!.animations, soldier!.scene),
     arms: arms!.scene,
     guns,
-    grenades: { frag: prepareGrenade(frag!.scene, 0.17), flash: prepareGrenade(flash!.scene, 0.2) },
+    grenades: { frag: prepareThrown(frag!.scene, 0.17, tall), flash: prepareThrown(flash!.scene, 0.2, tall) },
+    items,
     props,
   };
 }

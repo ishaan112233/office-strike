@@ -26,6 +26,9 @@ describe('default keys', () => {
     const keys = store().all();
     expect(['rifle', 'sniper', 'pistol'].map((id) => keys[`weapon:${id}`]![0])).toEqual(['Digit1', 'Digit2', 'Digit3']);
   });
+  it('puts the throwables on the next number key', () => {
+    expect(store().all().throwables![0]).toBe('Digit4');
+  });
   it('has a row for every grenade', () => {
     for (const g of grenades.all()) expect(ACTIONS.map((a) => a.id)).toContain(`grenade:${g.id}`);
   });

@@ -25,5 +25,7 @@ export const ACTIONS: ActionDef[] = [
   ...grenades.all().map((g) => ({ id: grenadeAction(g.id), label: `${g.name} (hold, then let go)`, keys: [GRENADE_KEYS[g.id] ?? ''] })),
   // one row per carried weapon, on the number keys
   ...weapons.all().map((w, slot) => ({ id: weaponAction(w.id), label: w.name, keys: [`Digit${slot + 1}`] })),
+  // the slot after the guns; pressed again, it takes the next kind of item. Fire is hold to aim, let go to throw
+  { id: 'throwables', label: 'Throwables (again for next)', keys: [`Digit${weapons.all().length + 1}`] },
   { id: 'scoreboard', label: 'Scoreboard', keys: ['Tab'] },
 ];

@@ -1,4 +1,5 @@
 import { beforeAll, expect, it } from 'vitest';
+import { throwables } from '../../src/content/throwables';
 import { weapons } from '../../src/content/weapons';
 import { grenades } from '../../src/content/grenades';
 import { createMover, type Mover } from '../../src/core/movement';
@@ -11,7 +12,7 @@ beforeAll(async () => { mover = await createMover(flatMap); });
 
 function setup() {
   const sent: [string, HostMsg][] = [];
-  const host = createGameHost({ map: flatMap, mover, weapons, grenades, random: () => 0, send: (to, msg) => sent.push([to, msg]) });
+  const host = createGameHost({ map: flatMap, mover, weapons, grenades, throwables, random: () => 0, send: (to, msg) => sent.push([to, msg]) });
   const hello = (id: string) => host.receive(id, JSON.stringify({ t: 'hello', name: id }));
   return { host, sent, hello };
 }

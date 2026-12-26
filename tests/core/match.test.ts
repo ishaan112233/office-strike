@@ -3,6 +3,7 @@ import { reconcile } from '../../src/client/prediction';
 import { createMatch, type Match } from '../../src/core/match';
 import { createMover, type Mover } from '../../src/core/movement';
 import type { MapDef, MatchEvent } from '../../src/core/types';
+import { throwables } from '../../src/content/throwables';
 import { weapons } from '../../src/content/weapons';
 import { grenades } from '../../src/content/grenades';
 import { cmd, flatMap } from '../helpers';
@@ -13,7 +14,7 @@ let mover: Mover;
 beforeAll(async () => { mover = await createMover(flatMap); });
 
 const setup = (map: MapDef = flatMap, m: Mover = mover) => {
-  const match = createMatch({ map, mover: m, weapons, grenades, random: () => 0 });
+  const match = createMatch({ map, mover: m, weapons, grenades, throwables, random: () => 0 });
   match.addPlayer('a', 'A');
   match.addPlayer('b', 'B');
   let seq = 0;
@@ -147,7 +148,7 @@ describe('match', () => {
     expect(-player(s.match, 'a').pos.z).toBeLessThan(6.4); // 2 s of walking plus a short burst
   });
   it('ends once at 600 s', () => {
-    const match = createMatch({ map: flatMap, mover, weapons, grenades, random: () => 0 });
+    const match = createMatch({ map: flatMap, mover, weapons, grenades, throwables, random: () => 0 });
     const events: MatchEvent[] = [];
     for (let i = 0; i < 602; i++) events.push(...match.tick(1));
     expect(events.filter((e) => e.type === 'matchEnd')).toHaveLength(1);

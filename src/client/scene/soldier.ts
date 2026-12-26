@@ -79,7 +79,7 @@ export function createSoldierFactory(assets: Assets) {
     root.updateMatrixWorld(true);
     hand.attach(holder);
 
-    let gunId: GunId | null = null;
+    let inHand: string | null = null;
     let legs: Legs = 'idle';
     let armsRunning = false;
     let sinceShot = Infinity;
@@ -103,11 +103,11 @@ export function createSoldierFactory(assets: Assets) {
       muzzle: () => holder.getWorldPosition(new THREE.Vector3()),
       fired(): void { sinceShot = 0; },
       update(p: PlayerSnapshot, dt: number): void {
-        if (p.weapon !== gunId) {
-          gunId = p.weapon as GunId;
+        if (p.weapon !== inHand) {
+          inHand = p.weapon;
           holder.clear();
-          const gun = assets.guns[gunId].model.clone();
-          holder.add(gun);
+          const model = (assets.guns[inHand as GunId]?.model ?? assets.items[inHand])?.clone();
+          if (model) holder.add(model); // nothing when the hands are empty
           root.updateMatrixWorld(true);
           // barrel points where the soldier looks, whatever the angle of the wrist
           const facing = root.getWorldQuaternion(new THREE.Quaternion());

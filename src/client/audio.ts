@@ -1,4 +1,5 @@
 /** All sounds are made in code with WebAudio: no files to download or license. */
+import type { ThrowableDef } from '../core/throwables';
 import type { Vec3 } from '../core/types';
 import { settings } from './settings';
 
@@ -49,13 +50,14 @@ export function createAudio() {
     source.start(start, Math.random() * 0.4, length);
   }
 
-  function tone(from: number, to: number, length: number, gain: number, delay = 0): void {
+  function tone(from: number, to: number, length: number, gain: number, delay = 0, wave: OscillatorType = 'sine', pan = 0): void {
     const c = context!;
     const start = c.currentTime + delay;
     const osc = c.createOscillator();
+    osc.type = wave;
     osc.frequency.setValueAtTime(from, start);
     osc.frequency.exponentialRampToValueAtTime(to, start + length);
-    const envelope = output(gain, 0);
+    const envelope = output(gain, pan);
     envelope.gain.setValueAtTime(gain, start);
     envelope.gain.exponentialRampToValueAtTime(0.001, start + length);
     osc.connect(envelope);
@@ -72,7 +74,28 @@ export function createAudio() {
     return { distance, pan, gain: 1 / (1 + distance / 18) };
   }
 
+  /** what a thrown item sounds like where it first lands */
+  const THUMPS: Record<ThrowableDef['sound'], (gain: number, pan: number) => void> = {
+    thud(gain, pan) {
+      burst('lowpass', 500, 0.12, output(0.8 * gain, pan));
+      tone(160, 60, 0.12, 0.5 * gain, 0, 'sine', pan);
+    },
+    // two short falling squawks
+    quack(gain, pan) {
+      tone(720, 380, 0.14, 0.3 * gain, 0, 'sawtooth', pan);
+      tone(640, 330, 0.18, 0.3 * gain, 0.17, 'sawtooth', pan);
+    },
+  };
+
   return {
+    thump(sound: ThrowableDef['sound'], pos: Vec3, me: Listener): void {
+      if (!ready()) return;
+      const { gain, pan } = place(pos, me);
+      THUMPS[sound](gain, pan);
+    },
+    pickup(): void {
+      if (ready()) tone(520, 980, 0.09, 0.2);
+    },
     shot(weapon: string, pos: Vec3, me: Listener): void {
       if (!ready()) return;
       const kind = SHOT[weapon as keyof typeof SHOT] ?? SHOT.rifle;

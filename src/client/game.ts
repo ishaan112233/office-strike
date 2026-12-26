@@ -1,11 +1,13 @@
 import { grenades } from '../content/grenades';
 import { maps } from '../content/maps';
+import { throwables } from '../content/throwables';
 import { weapons } from '../content/weapons';
 import { TICK_HZ } from '../core/constants';
 import { aimDir } from '../core/aim';
 import { createBoxIndex } from '../core/boxIndex';
 import { bodyPoints, predictPath } from '../core/grenades';
 import { createLoop } from '../core/loop';
+import { predictThrow } from '../core/throwables';
 import { inReach } from '../core/loot';
 import { createMover } from '../core/movement';
 import type { Body, InputCmd, MatchEvent, Snapshot } from '../core/types';
@@ -17,10 +19,11 @@ import { createInput } from './input';
 import { interpolate } from './interpolation';
 import { reconcile } from './prediction';
 import { createRenderer } from './render';
-import type { Assets, GunId } from './scene/assets';
+import type { Assets } from './scene/assets';
 import { loadLook } from './scene/look';
 import { themeOf } from './scene/world';
 import { settings } from './settings';
+import { heldName } from './ui/heldName';
 
 // below the 100 ms rewind limit, so there is room left for network and input delay
 const VIEW_DELAY_MS = 60;
@@ -54,7 +57,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   });
   const input = createInput(canvas, weapons.all().findIndex((w) => w.id === primary));
   const audio = createAudio();
-  const hud = createHud(map, (id) => weapons.get(id).name);
+  const hud = createHud(map, heldName);
 
   const myId = welcome.id;
   let seq = 0;
@@ -79,6 +82,8 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     for (const e of events) {
       if (e.type === 'shot') audio.shot(e.weapon, e.pos, ear());
       if (e.type === 'explode') audio.explode(e.pos, ear());
+      if (e.type === 'thump') audio.thump(throwables.get(e.kind).sound, e.pos, ear());
+      if (e.type === 'pickup' && e.by === myId) audio.pickup();
       if (e.type === 'loot' && e.by === myId) audio.reload();
       if (e.type === 'flash' && e.id === myId) {
         audio.ringing(e.seconds);
@@ -109,6 +114,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       if (!me) return;
       if (me.alive && !before?.alive) input.face(me.yaw || Math.atan2(me.pos.x, me.pos.z)); // spawn looking inwards
       if (me.reloading && !before?.reloading) audio.reload();
+      input.carry(me.items, me.gunsEmpty);
       pending = pending.filter((c) => c.seq > me.lastSeq);
       const server = { pos: me.pos, velY: me.velY, crouched: me.crouched, grounded: me.grounded, climb: me.climb, firingLeft: me.firingLeft };
       body = me.alive ? reconcile(server, me.lastSeq, pending, mover, 1 / TICK_HZ) : server;
@@ -167,7 +173,9 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const kind = me.alive && !body.climb ? input.tossing() : '';
       const eye = bodyPoints(body.pos, body.crouched).eye;
       const toss = kind && me.grenades[kind] && !me.throwWait ? predictPath(grenades.get(kind), eye, aimDir(look), near) : null;
-      const view = { toss, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
+      const wound = me.alive && !body.climb ? input.winding() : '';
+      const flick = wound && me.items.includes(wound) && !me.itemWait ? predictThrow(throwables.get(wound), eye, aimDir(look), near) : null;
+      const view = { toss: toss ?? flick, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon, aiming, speed, reloading: me.reloading, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
       renderer.draw(view, players, myId, dt);

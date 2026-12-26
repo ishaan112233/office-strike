@@ -25,9 +25,13 @@ describe('parseClientMsg', () => {
     expect([c.moveX, c.moveZ, c.pitch]).toEqual([1, -1, 1.55]);
     expect(Math.abs(c.yaw)).toBeLessThanOrEqual(Math.PI);
   });
-  it('accepts any carried weapon slot, and nothing else', () => {
-    const slots = [0, 1, 2, 3, -1, 1.5, '2'].map((slot) => parsedCmd({ slot })!.slot);
-    expect(slots).toEqual([0, 1, 2, 0, 0, 0, 0]);
+  it('accepts any weapon slot or the throwables hand, and nothing else', () => {
+    const slots = [0, 1, 2, 3, 4, -1, 1.5, '2'].map((slot) => parsedCmd({ slot })!.slot);
+    expect(slots).toEqual([0, 1, 2, 3, 0, 0, 0, 0]);
+  });
+  it('accepts only known throwables, thrown by a plain yes', () => {
+    expect(['duck', 'anvil', 7].map((item) => parsedCmd({ item })!.item)).toEqual(['duck', '', '']);
+    expect([true, 'true', 1].map((toss) => parsedCmd({ toss })!.toss)).toEqual([true, false, false]);
   });
   it('reads aiming as yes or no, and nothing else', () => {
     expect([true, 'yes', 1, undefined].map((aim) => parsedCmd({ aim })!.aim)).toEqual([true, false, false, false]);
