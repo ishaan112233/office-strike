@@ -16,7 +16,8 @@ export interface Part {
   caster: THREE.BufferGeometry;
 }
 
-function read(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array {
+/** an attribute as plain numbers, however the file packed it */
+export function read(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array {
   const out = new Float32Array(a.count * a.itemSize);
   for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = a.getComponent(i, c);
   return out;

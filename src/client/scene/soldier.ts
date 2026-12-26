@@ -3,6 +3,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { PlayerSnapshot } from '../../core/types';
 import type { ClipName } from './clips';
 import type { Assets, GunId } from './assets';
+import { joinedParts } from './merge';
 import { isRunning, runsWithGunDown } from './pose';
 
 const HEIGHT = 1.76;
@@ -107,8 +108,8 @@ export function createSoldierFactory(assets: Assets) {
         if (p.weapon !== inHand) {
           inHand = p.weapon;
           holder.clear();
-          const model = (assets.guns[inHand as GunId]?.model ?? assets.items[inHand])?.clone();
-          if (model) holder.add(model); // nothing when the hands are empty
+          const source = assets.guns[inHand as GunId]?.model ?? assets.items[inHand];
+          if (source) holder.add(joinedParts(source).clone()); // nothing when the hands are empty
           root.updateMatrixWorld(true);
           // barrel points where the soldier looks, whatever the angle of the wrist
           const facing = root.getWorldQuaternion(new THREE.Quaternion());
