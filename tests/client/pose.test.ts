@@ -9,7 +9,7 @@ describe('sprint pose', () => {
   it('brings the gun up just after a shot', () => {
     expect(runsWithGunDown(9, 0.1)).toBe(false);
   });
-  it('still runs when firing slows the sprint, and jogs when aiming does', () => {
+  it('runs while sprint firing, and jogs while sprint aiming', () => {
     expect(isRunning(SPEED.sprint * SPRINT_SLOW.fire)).toBe(true);
     expect(isRunning(SPEED.sprint * SPRINT_SLOW.aim)).toBe(false);
   });

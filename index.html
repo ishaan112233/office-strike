@@ -105,12 +105,12 @@
     <div id="ammo" class="panel"><div id="grenades"></div><div id="items"></div><div id="weapon"></div><span id="ammoValue"></span> <span id="ammoMax"></span></div>
     <div id="kills"></div><div id="banner"></div><div id="notice"></div><div id="loot" class="panel" hidden></div>
     <div id="death" hidden><div id="deathBy"></div><div id="respawn"></div></div>
-    <div id="board" hidden><h2 id="boardTitle"></h2><table><thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div id="board" hidden><h2 id="boardTitle"></h2><table><thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th><th>K/D</th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
   <div id="results" hidden>
     <h1 id="winner"></h1>
-    <table><thead><tr><th>Rank</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="resultRows"></tbody></table>
-    <p>Most kills wins. Equal kills: fewer deaths ranks higher.</p>
+    <table><thead><tr><th>Rank</th><th>Player</th><th>Kills</th><th>Deaths</th><th>K/D</th></tr></thead><tbody id="resultRows"></tbody></table>
+    <p>Best kill/death ratio wins (no deaths counts as 1). Equal ratio: more kills ranks higher.</p>
     <button id="again" class="primary">Back to main menu</button>
   </div>
   <div id="menu">
@@ -140,7 +140,7 @@
         <div class="column">
           <h3>Create a room</h3>
           <label>Map <select id="map"></select></label>
-          <label>Match length <select id="minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option></select></label>
+          <label>Match length <select id="minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option></select></label>
           <button id="create">Create room</button>
         </div>
       </div>

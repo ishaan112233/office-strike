@@ -4,7 +4,7 @@ import { throwables } from '../../src/content/throwables';
 import { weapons } from '../../src/content/weapons';
 import { createMatch } from '../../src/core/match';
 import { createMover, type Mover } from '../../src/core/movement';
-import { rank } from '../../src/core/ranking';
+import { kdRatio, rank } from '../../src/core/ranking';
 import { pickSpawn } from '../../src/core/spawn';
 import { flatMap } from '../helpers';
 
@@ -12,9 +12,16 @@ let mover: Mover;
 beforeAll(async () => { mover = await createMover(flatMap); });
 const p = (name: string, kills: number, deaths: number) => ({ name, kills, deaths });
 
-it('ranks by kills, then by fewer deaths', () => {
-  const order = rank([p('a', 8, 9), p('b', 8, 1), p('c', 10, 12), p('d', 1, 0)]).map((x) => x.name);
-  expect(order).toEqual(['c', 'b', 'a', 'd']);
+const names = (players: ReturnType<typeof p>[]) => rank(players).map((x) => x.name);
+
+it('ranks by kills per death, not by most kills', () => {
+  expect(names([p('busy', 10, 10), p('new', 0, 0), p('careful', 4, 1)])).toEqual(['careful', 'busy', 'new']);
+});
+it('counts no deaths as one death', () => {
+  expect([kdRatio(p('a', 5, 0)), kdRatio(p('b', 3, 2)), kdRatio(p('c', 0, 0))]).toEqual([5, 1.5, 0]);
+});
+it('lets more kills win an equal ratio, then fewer deaths', () => {
+  expect(names([p('a', 2, 1), p('b', 4, 2), p('c', 1, 1), p('d', 1, 0)])).toEqual(['b', 'a', 'd', 'c']);
 });
 it('gives equal records the same place', () => {
   expect(rank([p('a', 2, 1), p('b', 2, 1), p('c', 0, 3)]).map((x) => x.place)).toEqual([1, 1, 3]);

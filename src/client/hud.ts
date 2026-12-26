@@ -2,7 +2,7 @@ import { grenades } from '../content/grenades';
 import { throwables } from '../content/throwables';
 import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
 import type { MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
-import { rank } from '../core/ranking';
+import { kdRatio, rank } from '../core/ranking';
 import { grenadeAction } from './controls/actions';
 import { hint } from './controls/keys';
 import { countItems } from './ui/countItems';
@@ -43,7 +43,7 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
       ...ranked().map((p) => {
         const row = document.createElement('tr');
         if (p.id === myId) row.className = 'me';
-        for (const value of [p.place, p.name, p.kills, p.deaths]) row.insertCell().textContent = String(value);
+        for (const value of [p.place, p.name, p.kills, p.deaths, kdRatio(p).toFixed(2)]) row.insertCell().textContent = String(value);
         return row;
       }),
     );
@@ -72,7 +72,8 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
       byId('clock').textContent = clock(left);
       const best = ranked();
       const mine = snap.players.find((p) => p.id === myId);
-      byId('score').textContent = `Kills ${mine?.kills ?? 0}   Leader ${best[0]?.name ?? ''} ${best[0]?.kills ?? 0}`;
+      const kd = (p?: PlayerSnapshot) => (p ? kdRatio(p).toFixed(2) : '0.00');
+      byId('score').textContent = `Kills ${mine?.kills ?? 0}   K/D ${kd(mine)}   Leader ${best[0]?.name ?? ''} ${kd(best[0])}`;
       byId('death').hidden = me.alive || left === 0;
       if (me.alive) diedAt = 0;
       else {

@@ -1,8 +1,8 @@
 import { FIRING_HOLD_SEC, SPEED, SPRINT_SLOW } from '../../core/constants';
 
 /**
- * Midway between the two slowed sprints: slowed by firing still looks like running, slowed by aiming
- * looks like jogging. A measured speed is never exact, so it must not sit on either of them.
+ * Midway between a sprint while firing and one while aiming: the first still looks like running, the
+ * second like jogging. A measured speed is never exact, so it must not sit on either of them.
  */
 const RUN_SPEED = (SPEED.sprint * (SPRINT_SLOW.fire + SPRINT_SLOW.aim)) / 2;
 

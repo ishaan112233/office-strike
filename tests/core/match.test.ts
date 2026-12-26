@@ -79,13 +79,13 @@ describe('match', () => {
     s.ticks(30, { fire: true, pitch: 1 });
     expect(player(s.match, 'a').ammo).toBe(25);
   });
-  it('fires while sprinting, at the slower pace', () => {
+  it('fires while sprinting, at full pace', () => {
     const s = setup();
     s.ticks(30, { fire: true, sprint: true, moveZ: 1, pitch: 1 });
     expect(player(s.match, 'a').ammo).toBe(25);
-    expect(player(s.match, 'a').pos.z).toBeCloseTo(-2.7, 1); // 5.4 m/s for half a second
+    expect(player(s.match, 'a').pos.z).toBeCloseTo(-4.5, 1); // 9 m/s for half a second
   });
-  it('tells the client enough to predict a slowed sprint exactly', () => {
+  it('tells the client enough to predict a sprint after firing exactly', () => {
     const s = setup();
     s.ticks(10, { fire: true, sprint: true, moveZ: 1, pitch: 1 });
     const seen = player(s.match, 'a');

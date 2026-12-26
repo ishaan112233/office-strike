@@ -1,4 +1,5 @@
 /** Full screen table at the end of a match, with a 3D trophy before the top three names. */
+import { kdRatio } from '../../core/ranking';
 import type { PlayerSnapshot } from '../../core/types';
 import { trophyImages } from './trophy';
 
@@ -26,7 +27,7 @@ export function createResults() {
           name.textContent = p.name; // player names only ever go in as text
           const image = trophies[p.place - 1];
           if (image) name.prepend(Object.assign(document.createElement('img'), { src: image, alt: `${medal} trophy` }));
-          for (const value of [p.kills, p.deaths]) row.insertCell().textContent = String(value);
+          for (const value of [p.kills, p.deaths, kdRatio(p).toFixed(2)]) row.insertCell().textContent = String(value);
           return row;
         }),
       );

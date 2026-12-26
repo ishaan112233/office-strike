@@ -152,6 +152,7 @@ test('the Play screen shows Join on the left and Create room on the right, stack
   expect(join.x + join.width).toBeLessThan(create.x);
   await expect(page.locator('#join')).toHaveClass('primary');
   await expect(page.locator('#create')).not.toHaveClass('primary');
+  await expect(page.locator('#minutes option')).toHaveText(['5 minutes', '10 minutes', '15 minutes', '20 minutes']);
   await page.setViewportSize({ width: 520, height: 720 });
   [join, create] = [await box('#join'), await box('#create')];
   expect(join.y + join.height).toBeLessThan(create.y);
