@@ -4,7 +4,8 @@ import type { Body, MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '.
 import type { Assets } from './scene/assets';
 import { createEffects } from './scene/effects';
 import { createArc } from './scene/arc';
-import { createBagProps, createGrenadeProps, createItemProps } from './scene/props';
+import { createLootBags } from './scene/lootBags';
+import { createGrenadeProps, createItemProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
 import { createViewModel } from './scene/viewModel';
 import type { Look } from './scene/look';
@@ -48,7 +49,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const effects = createEffects(world.scene);
   const arc = createArc(world.scene);
   const syncGrenades = createGrenadeProps(world.scene, assets.grenades);
-  const syncBags = createBagProps(world.scene);
+  const syncBags = createLootBags(world.scene);
   const syncItems = createItemProps(world.scene, assets.items);
   const makeSoldier = createSoldierFactory(assets);
   const soldiers = new Map<string, Soldier>();
@@ -103,7 +104,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
     camera,
     props(snap: Snapshot): void {
       syncGrenades(snap.grenades);
-      syncBags(snap.bags);
+      syncBags(snap.bags, performance.now() / 1000);
       syncItems(snap.thrown);
       flying = [...snap.grenades, ...snap.thrown.filter((i) => !i.lying)].map((i) => i.pos);
       lying = [...snap.bags.map((b) => `bag${b.id}`), ...snap.thrown.filter((i) => i.lying).map((i) => `item${i.id}`)].join();
