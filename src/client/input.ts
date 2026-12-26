@@ -140,7 +140,7 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
         pitch,
         moveX: axis('right', 'left'),
         moveZ: axis('forward', 'back'),
-        sprint: held('sprint'),
+        sprint: !held('walk'), // running is the normal pace
         crouch: held('crouch'),
         fire,
         aim: sighting(),

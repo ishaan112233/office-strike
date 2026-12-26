@@ -2,7 +2,14 @@
 import { grenades } from '../../content/grenades';
 import { weapons } from '../../content/weapons';
 
-export interface ActionDef { id: string; label: string; /** default keys, at most two */ keys: string[] }
+export interface ActionDef {
+  id: string;
+  label: string;
+  /** default keys, at most two */
+  keys: string[];
+  /** the id this was saved under before, so a key the player chose carries over */
+  formerly?: string;
+}
 
 const GRENADE_KEYS: Record<string, string> = { frag: 'KeyG', flash: 'KeyF' };
 
@@ -14,7 +21,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'back', label: 'Move back', keys: ['KeyS'] },
   { id: 'left', label: 'Move left', keys: ['KeyA'] },
   { id: 'right', label: 'Move right', keys: ['KeyD'] },
-  { id: 'sprint', label: 'Sprint (forward only)', keys: ['ShiftLeft', 'ShiftRight'] },
+  { id: 'walk', label: 'Walk (hold; you run without it)', keys: ['ShiftLeft', 'ShiftRight'], formerly: 'sprint' },
   { id: 'crouch', label: 'Crouch', keys: ['KeyC'] },
   { id: 'jump', label: 'Jump, or climb what you face', keys: ['Space'] },
   { id: 'fire', label: 'Fire', keys: ['Mouse0'] },
