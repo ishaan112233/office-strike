@@ -2,8 +2,8 @@ import type { Grip } from './types';
 
 /** The stun grenade stood in the right hand, fingers round the can. */
 export const flash: Grip = {
-  hip: [0.14, -0.13, -0.42],
-  aim: [0.14, -0.13, -0.42],
+  hip: [0.17, -0.12, -0.42],
+  aim: [0.17, -0.12, -0.42],
   kick: 0,
   object: { at: [0, 0, 0], turn: [0, 1.57, 0], size: 0.65 },
   right: {

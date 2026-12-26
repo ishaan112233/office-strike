@@ -2,8 +2,8 @@ import type { Grip } from './types';
 
 /** The round grenade in the right palm, lever under the hand. */
 export const frag: Grip = {
-  hip: [0.14, -0.13, -0.42],
-  aim: [0.14, -0.13, -0.42],
+  hip: [0.17, -0.12, -0.42],
+  aim: [0.17, -0.12, -0.42],
   kick: 0,
   object: { at: [0, 0.012, 0], turn: [0, 3.14, 0], size: 0.55 },
   right: {

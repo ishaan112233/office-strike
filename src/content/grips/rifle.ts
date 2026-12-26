@@ -2,7 +2,7 @@ import type { Grip } from './types';
 
 /** The right hand round the pistol grip with a finger on the trigger, the left under the handguard. */
 export const rifle: Grip = {
-  hip: [0.17, -0.2, -0.46],
+  hip: [0.2, -0.17, -0.46],
   aim: [0, -0.125, -0.56],
   kick: 0.05,
   right: {
