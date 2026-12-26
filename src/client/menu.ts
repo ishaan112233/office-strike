@@ -13,6 +13,7 @@ import { themeOf } from './scene/world';
 import { hostRoom, joinRoom } from './session';
 import { saveSettings, settings } from './settings';
 import { createFullscreen } from './ui/fullscreen';
+import { createSlider } from './ui/slider';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = byId<HTMLCanvasElement>('view');
@@ -39,6 +40,9 @@ const player = createPlayerFields(byId<HTMLTemplateElement>('playerFields'), doc
 const fullscreen = createFullscreen(document.querySelectorAll<HTMLElement>('[data-fullscreen]'));
 
 createControlsPanel(byId('keyRows'), byId('keyNote'), byId('keyReset'));
+
+const minutesPicker = byId<HTMLInputElement>('minutes');
+createSlider(minutesPicker, byId('minutesChosen'), (minutes) => `${minutes} minutes`);
 
 const mapPicker = byId<HTMLSelectElement>('map');
 mapPicker.append(...PLAY_MAPS.map((m) => new Option(m.name ?? m.id, m.id)));
@@ -113,7 +117,7 @@ async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting:
 
 byId('create').addEventListener('click', () =>
   enter(statusOf('create'), async () => {
-    const minutes = Number(byId<HTMLSelectElement>('minutes').value);
+    const minutes = Number(minutesPicker.value);
     const { code, link } = await hostRoom({ mapId: mapPicker.value, minutes, bots: botPicker.value });
     byId('room').textContent = `Room ${code}`;
     byId('invite').textContent = `${location.origin}/r/${code}`;
