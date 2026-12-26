@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createArms, type HandPose } from './arms';
 import type { Assets, GunId } from './assets';
+import { runsWithGunDown } from './pose';
 
 const HOLD: Record<GunId, { hip: [number, number, number]; aim: [number, number, number]; kick: number }> = {
   rifle: { hip: [0.17, -0.2, -0.46], aim: [0, -0.125, -0.56], kick: 0.05 },
@@ -45,6 +46,7 @@ export function createViewModel(assets: Assets, high = true) {
   let reload = 0;
   let swap = 0;
   let lowered = 0;
+  let sinceShot = Infinity;
   const muzzle = new THREE.Object3D();
   // two hands on the ledge, shown in place of the gun while climbing
   const reach = (x: number): HandPose => ({ wrist: at(x, -0.1, -0.4), fingers: at(0, 0.5, -1), palm: at(0, -1, -0.3), curl: 0.5 });
@@ -73,7 +75,9 @@ export function createViewModel(assets: Assets, high = true) {
     scene,
     camera,
     fire(): void {
-      if (id) kick = 1;
+      if (!id) return;
+      kick = 1;
+      sinceShot = 0;
     },
     /** muzzle position relative to the eye */
     muzzleOffset(): THREE.Vector3 {
@@ -94,6 +98,7 @@ export function createViewModel(assets: Assets, high = true) {
       lowered = ease(lowered, s.toss ? 1 : 0, 14); // out of the way of the aim line
       swap = ease(swap, 0, 9);
       bob += dt * (s.speed > 0.3 ? 4 + s.speed : 1.2);
+      sinceShot += dt;
       const sway = (s.speed > 0.3 ? 0.004 + s.speed * 0.0016 : 0.0015) * (1 - aimed * 0.85);
       const { hip, aim, kick: strength } = HOLD[id!];
       const mix = (i: number) => hip[i]! + (aim[i]! - hip[i]!) * aimed;
@@ -102,7 +107,7 @@ export function createViewModel(assets: Assets, high = true) {
         mix(1) + Math.abs(Math.sin(bob)) * sway - reload * 0.09 - swap * 0.25 - lowered * 0.17 + kick * strength * 0.15,
         mix(2) + kick * strength,
       );
-      const sprinting = s.speed > 4.5 && !s.aiming ? 1 : 0;
+      const sprinting = runsWithGunDown(s.speed, sinceShot) && !s.aiming ? 1 : 0;
       rig.rotation.set(kick * strength * 1.6 - reload * 0.5, sprinting * 0.6 + (1 - aimed) * 0.11, reload * 0.6);
       camera.aspect = s.aspect;
       camera.updateProjectionMatrix();

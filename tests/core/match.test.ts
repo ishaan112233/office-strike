@@ -77,10 +77,11 @@ describe('match', () => {
     s.ticks(30, { fire: true, pitch: 1 });
     expect(player(s.match, 'a').ammo).toBe(25);
   });
-  it('does not fire while sprinting', () => {
+  it('fires while sprinting, without slowing down', () => {
     const s = setup();
-    s.ticks(30, { fire: true, sprint: true, moveZ: 1 });
-    expect(player(s.match, 'a').ammo).toBe(30);
+    s.ticks(30, { fire: true, sprint: true, moveZ: 1, pitch: 1 });
+    expect(player(s.match, 'a').ammo).toBe(25);
+    expect(player(s.match, 'a').pos.z).toBeCloseTo(-4.5, 0); // 9 m/s for half a second
   });
   it('stops at an empty magazine, then reloads', () => {
     const s = setup();

@@ -12,7 +12,7 @@ export const ACTIONS: ActionDef[] = [
   { id: 'back', label: 'Move back', keys: ['KeyS'] },
   { id: 'left', label: 'Move left', keys: ['KeyA'] },
   { id: 'right', label: 'Move right', keys: ['KeyD'] },
-  { id: 'sprint', label: 'Sprint (forward only, no shooting)', keys: ['ShiftLeft', 'ShiftRight'] },
+  { id: 'sprint', label: 'Sprint (forward only)', keys: ['ShiftLeft', 'ShiftRight'] },
   { id: 'crouch', label: 'Crouch', keys: ['KeyC'] },
   { id: 'jump', label: 'Jump, or climb what you face', keys: ['Space'] },
   { id: 'fire', label: 'Fire', keys: ['Mouse0'] },

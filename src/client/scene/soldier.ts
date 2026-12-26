@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { PlayerSnapshot } from '../../core/types';
 import type { Assets, GunId } from './assets';
+import { runsWithGunDown } from './pose';
 
 const HEIGHT = 1.76;
 const UPPER = /spine|neck|head|shoulder|arm|hand/i;
@@ -81,6 +82,7 @@ export function createSoldierFactory(assets: Assets) {
     let gunId: GunId | null = null;
     let legs: Legs = 'idle';
     let armsRunning = false;
+    let sinceShot = Infinity;
     let dead = false;
     const last = new THREE.Vector3();
     let speed = 0;
@@ -99,6 +101,7 @@ export function createSoldierFactory(assets: Assets) {
         model.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); });
       },
       muzzle: () => holder.getWorldPosition(new THREE.Vector3()),
+      fired(): void { sinceShot = 0; },
       update(p: PlayerSnapshot, dt: number): void {
         if (p.weapon !== gunId) {
           gunId = p.weapon as GunId;
@@ -137,7 +140,8 @@ export function createSoldierFactory(assets: Assets) {
           actions[legs].fadeOut(0.15);
           legs = next;
         }
-        if ((next === 'sprint') !== armsRunning) armsRunning = next === 'sprint';
+        sinceShot += dt;
+        armsRunning = next === 'sprint' && runsWithGunDown(speed, sinceShot); // the legs keep sprinting while the arms shoot
         const up = Math.max(0, Math.min(1, p.pitch / 1.2));
         const down = Math.max(0, Math.min(1, -p.pitch / 1.2));
         // climbing: gun away, arms reaching up for the ledge, body leaning into it

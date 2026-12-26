@@ -5,7 +5,7 @@ import { createBoxIndex } from './boxIndex';
 import { bodyPoints, clearLine, createGrenades, type Grenades } from './grenades';
 import { faceNormal, segmentBox, segmentPlayer } from './hit';
 import { createLoot, type Bag } from './loot';
-import { isSprinting, type Mover } from './movement';
+import type { Mover } from './movement';
 import { pickSpawn } from './spawn';
 import { aimDir } from './aim';
 import type { Body, InputCmd, MapDef, MatchEvent, PlayerId, Snapshot, Vec3, WeaponDef } from './types';
@@ -180,7 +180,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
       }
       return;
     }
-    const shot = p.body.climb ? undefined : cmds.find((c) => c.fire && !isSprinting(c)); // hands are busy climbing
+    const shot = p.body.climb ? undefined : cmds.find((c) => c.fire); // hands are busy climbing
     // each gun keeps its own delay, so switching neither blocks the other gun nor skips the wait
     p.cooldowns = p.cooldowns.map((left, slot) => Math.max(shot && slot === p.slot ? -1e-9 : 0, left - dt));
     updateWeapon(p, cmds, dt);

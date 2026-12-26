@@ -101,8 +101,9 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
             gun.fire();
             flashAtMuzzle = true;
           } else {
-            const from = soldiers.get(e.by)?.muzzle() ?? vector(e.pos);
-            effects.flash(from, 0.6);
+            const shooter = soldiers.get(e.by);
+            shooter?.fired();
+            effects.flash(shooter?.muzzle() ?? vector(e.pos), 0.6);
           }
         } else if (e.type === 'explode') {
           effects.explode(e.pos, e.kind);
