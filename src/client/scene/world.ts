@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Box, MapDef } from '../../core/types';
+import type { Box, MapDef, Vec3 } from '../../core/types';
 import { buildDecor } from './decor';
 import { createFill } from './fill';
 import type { Look } from './look';
@@ -8,6 +8,8 @@ import type { Part } from './lod';
 import { mergeStatic } from './merge';
 import { buildObjects } from './objects';
 import { groundShade } from './shade';
+import { aimSun, createShadowKeeper, SHADOW_LAYER, shadowCell } from './shadowKeeper';
+import { createSight } from './sight';
 import { facade, facadeShine, hazard } from './textures';
 import { themes } from './themes';
 import type { Theme } from './themes/types';
@@ -140,7 +142,7 @@ export function createWorld(map: MapDef, look: Look, models: Map<string, Part[]>
   const scenery = theme.scenery(half, look);
   mergeStatic(scenery.object);
   const weather = high ? weathers[theme.weather]?.() : undefined;
-  const objects = buildObjects(map, models);
+  const objects = buildObjects(map, models, high);
   scene.add(objects.object, buildMap(map, look, high), scenery.object, buildDecor(map.decor ?? [], look));
   if (weather) scene.add(weather.object);
   // with no sky to reflect, metal looks black, so weak computers get dull paint instead
@@ -164,17 +166,43 @@ export function createWorld(map: MapDef, look: Look, models: Map<string, Part[]>
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
+  sun.shadow.autoUpdate = false; // drawn again only when it would look different
+  sun.shadow.camera.layers.enable(SHADOW_LAYER);
   scene.add(sun, sun.target);
   const fill = createFill(theme.fill, look.sunDirection);
   if (fill) scene.add(fill);
 
+  const sight = createSight();
+  const keep = createShadowKeeper();
+  const ball = new THREE.Sphere(new THREE.Vector3(), 2);
+  /** keeps the shadows round the viewer, and draws them again when they would have changed */
+  function shade(at: THREE.Vector3, movers: Vec3[], still: string): void {
+    const centre = shadowCell(at);
+    const patch = aimSun(sun, look.sunDirection, centre);
+    if (!high) return;
+    const moving = movers.some((p) => {
+      ball.center.set(p.x, p.y + 1, p.z);
+      return patch.intersectsSphere(ball);
+    });
+    const { moved, redraw } = keep(centre, moving, still);
+    if (moved) objects.cast(patch);
+    sun.shadow.needsUpdate ||= redraw;
+  }
+
   return {
     scene,
-    /** keeps shadows sharp around the viewer, and the air and water moving */
-    follow(camera: THREE.PerspectiveCamera, dt: number, at = camera.position): void {
-      objects.cull(camera);
-      sun.target.position.set(at.x, 0, at.z);
-      sun.position.copy(look.sunDirection).multiplyScalar(90).add(sun.target.position);
+    sight,
+    /** call once the camera is placed, before asking what is in sight */
+    look(camera: THREE.PerspectiveCamera): void {
+      sight.look(camera);
+      objects.cull(camera, sight.view);
+    },
+    /**
+     * Keeps shadows sharp around the viewer, and the air and water moving. `movers` are the feet of
+     * things in sight that cast shadows and move, and `still` names what lies about.
+     */
+    follow(camera: THREE.PerspectiveCamera, dt: number, movers: Vec3[], still: string, at = camera.position): void {
+      shade(at, movers, still);
       if (weather) {
         // no rain under a roof or a floor above the viewer
         weather.object.visible = !map.boxes.some((b) => b.center.y - b.size.y / 2 > at.y && Math.abs(b.center.x - at.x) < b.size.x / 2 && Math.abs(b.center.z - at.z) < b.size.z / 2);

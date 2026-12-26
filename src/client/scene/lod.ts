@@ -12,6 +12,8 @@ export interface Part {
   matrix: THREE.Matrix4;
   /** one geometry per level */
   levels: THREE.BufferGeometry[];
+  /** what casts the shadow */
+  caster: THREE.BufferGeometry;
 }
 
 function read(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array {
@@ -33,10 +35,23 @@ function lighter(full: THREE.BufferGeometry, keep: number, far: boolean): THREE.
     : uv
       ? MeshoptSimplifier.simplifyWithAttributes(indices, points, 3, read(uv), 2, [1, 1], null, target, 0.05, ['Permissive'])
       : MeshoptSimplifier.simplify(indices, points, 3, target, 0.05);
+  return withTriangles(full, fewer);
+}
+
+/** the same points and attributes, joined by other triangles */
+function withTriangles(full: THREE.BufferGeometry, index: Uint32Array): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
   for (const [name, attribute] of Object.entries(full.attributes)) out.setAttribute(name, attribute);
-  out.setIndex(new THREE.BufferAttribute(fewer, 1));
+  out.setIndex(new THREE.BufferAttribute(index, 1));
   return out;
+}
+
+/** A shadow is only an outline, so it needs far fewer triangles. This stays within 1% of the model's size. */
+function outline(full: THREE.BufferGeometry): THREE.BufferGeometry {
+  const triangles = (full.index?.count ?? 0) / 3;
+  if (triangles <= FEWEST) return full;
+  const [fewer] = MeshoptSimplifier.simplify(new Uint32Array(full.index!.array), read(full.getAttribute('position')), 3, FEWEST * 3, 0.01, ['Permissive']);
+  return withTriangles(full, fewer);
 }
 
 export async function prepareParts(model: THREE.Object3D): Promise<Part[]> {
@@ -46,7 +61,7 @@ export async function prepareParts(model: THREE.Object3D): Promise<Part[]> {
   model.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const levels = LEVELS.map(({ keep }, i) => lighter(o.geometry, keep, i === LEVELS.length - 1));
-    parts.push({ material: o.material, matrix: o.matrixWorld.clone(), levels });
+    parts.push({ material: o.material, matrix: o.matrixWorld.clone(), levels, caster: outline(o.geometry) });
   });
   return parts;
 }

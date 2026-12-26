@@ -53,6 +53,9 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const soldiers = new Map<string, Soldier>();
   let myId = '';
   let flashAtMuzzle = false;
+  /** where the things that move are, for their shadows; and a name for what lies still */
+  let flying: Vec3[] = [];
+  let lying = '';
 
   const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
   /** my gun's muzzle, placed in the world */
@@ -67,8 +70,10 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
     return camera.aspect;
   }
 
-  function syncSoldiers(players: PlayerSnapshot[], dt: number): void {
+  /** returns where the soldiers in sight stand; the others are not drawn at all */
+  function syncSoldiers(players: PlayerSnapshot[], dt: number): Vec3[] {
     const seen = new Set<string>();
+    const shown: Vec3[] = [];
     for (const [index, p] of players.entries()) {
       if (p.id === myId) continue;
       seen.add(p.id);
@@ -80,6 +85,9 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         world.scene.add(soldier.root);
       }
       soldier.update(p, dt);
+      // wide enough to take in the soldier's shadow and the gun
+      soldier.root.visible = world.sight.sees(p.pos.x, p.pos.y + 1, p.pos.z, 4.5);
+      if (soldier.root.visible) shown.push(p.pos);
     }
     for (const [id, soldier] of soldiers) {
       if (seen.has(id)) continue;
@@ -87,6 +95,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       soldier.dispose();
       soldiers.delete(id);
     }
+    return shown;
   }
 
   return {
@@ -95,6 +104,8 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       syncGrenades(snap.grenades);
       syncBags(snap.bags);
       syncItems(snap.thrown);
+      flying = [...snap.grenades, ...snap.thrown.filter((i) => !i.lying)].map((i) => i.pos);
+      lying = [...snap.bags.map((b) => `bag${b.id}`), ...snap.thrown.filter((i) => i.lying).map((i) => `item${i.id}`)].join();
     },
     events(events: MatchEvent[]): void {
       if (document.hidden) return; // nothing is drawn, so effects would only pile up
@@ -130,8 +141,8 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 14);
       camera.updateProjectionMatrix();
 
-      world.follow(camera, dt);
-      syncSoldiers(players, dt);
+      world.look(camera);
+      world.follow(camera, dt, [...syncSoldiers(players, dt), ...flying], lying);
       const scoped = view.aiming && view.weapon === 'sniper';
       gun.update({ ...view, aspect }, dt);
       if (flashAtMuzzle) {
@@ -156,8 +167,9 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       camera.position.set(Math.sin(angle) * 62, 17, Math.cos(angle) * 62);
       camera.lookAt(0, 3, 0);
       camera.updateProjectionMatrix();
-      world.follow(camera, dt, camera.position.clone().multiplyScalar(0.4)); // shadows stay over the middle
-      syncSoldiers(players, dt);
+      world.look(camera);
+      // shadows stay over the middle
+      world.follow(camera, dt, syncSoldiers(players, dt), lying, camera.position.clone().multiplyScalar(0.4));
       renderer.clear();
       renderer.render(world.scene, camera);
     },

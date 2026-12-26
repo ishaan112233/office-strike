@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Decor } from '../../core/types';
+import { splitByArea } from './cells';
 import { leafCluster, leafMaterial } from './foliage';
 import type { Look } from './look';
 import { SITE_KINDS } from './siteDecor';
@@ -43,6 +44,10 @@ const KINDS: Record<string, Kind> = {
   jib: { geometry: jib, colors: [0xe0a21b] },
 };
 
+/** a kind with more triangles than this on one map is split by area, so what is behind is not drawn */
+const HEAVY = 20_000;
+const PATCH_M = 64;
+
 export function buildDecor(items: Decor[], look: Look): THREE.Group {
   const group = new THREE.Group();
   const byKind = new Map<string, Decor[]>();
@@ -52,20 +57,27 @@ export function buildDecor(items: Decor[], look: Look): THREE.Group {
   for (const [name, list] of byKind) {
     const kind = KINDS[name];
     if (!kind) continue;
-    const mesh = new THREE.InstancedMesh(kind.geometry(), kind.leafy ? leaves : kind.material?.(look) ?? new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), list.length);
-    list.forEach((d, i) => {
-      at.position.set(d.pos.x, d.pos.y, d.pos.z);
-      at.rotation.set(0, d.turn, 0);
-      at.scale.setScalar(d.size);
-      at.updateMatrix();
-      mesh.setMatrixAt(i, at.matrix);
-      mesh.setColorAt(i, new THREE.Color(kind.colors[i % kind.colors.length]!));
-    });
-    mesh.castShadow = !!kind.shadow;
+    const geometry = kind.geometry();
+    const material = kind.leafy ? leaves : kind.material?.(look) ?? new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true });
     // shadows must follow the leaf outlines, not the square cards
-    if (kind.leafy) mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leaves.map, alphaTest: 0.5 });
-    mesh.receiveShadow = true;
-    group.add(mesh);
+    const depth = kind.leafy ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leaves.map, alphaTest: 0.5 }) : undefined;
+    const tinted = list.map((d, i) => ({ ...d, color: kind.colors[i % kind.colors.length]! }));
+    const triangles = ((geometry.index?.count ?? geometry.getAttribute('position').count) / 3) * list.length;
+    for (const patch of triangles > HEAVY ? splitByArea(tinted, PATCH_M) : [tinted]) {
+      const mesh = new THREE.InstancedMesh(geometry, material, patch.length);
+      patch.forEach((d, i) => {
+        at.position.set(d.pos.x, d.pos.y, d.pos.z);
+        at.rotation.set(0, d.turn, 0);
+        at.scale.setScalar(d.size);
+        at.updateMatrix();
+        mesh.setMatrixAt(i, at.matrix);
+        mesh.setColorAt(i, new THREE.Color(d.color));
+      });
+      mesh.castShadow = !!kind.shadow;
+      if (depth) mesh.customDepthMaterial = depth;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
   }
   return group;
 }
