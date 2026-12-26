@@ -254,7 +254,18 @@ test('Join and Create room are two forms of their own, at either side of the scr
   await expect(page.locator('#join')).toHaveClass('primary');
   await expect(page.locator('#create')).toHaveClass('primary');
   await expect(page.locator('#minutes')).toHaveValue('15');
-  await expect(page.locator('#minutes option')).toHaveText(['5 minutes', '10 minutes', '15 minutes', '20 minutes']);
+  // the match length is a slider over 5, 10, 15 and 20, worked by the arrow keys or the pointer
+  const minutes = page.locator('#minutes');
+  const chosen = page.locator('#minutesChosen');
+  await expect(chosen).toHaveText('15 minutes');
+  for (const [key, value] of [['ArrowRight', '20'], ['ArrowRight', '20'], ['ArrowLeft', '15'], ['Home', '5'], ['ArrowRight', '10']] as const) {
+    await minutes.press(key);
+    await expect(minutes).toHaveValue(value);
+    await expect(chosen).toHaveText(`${value} minutes`);
+  }
+  const track = (await minutes.boundingBox())!;
+  await page.mouse.click(track.x + track.width * 0.65, track.y + track.height / 2);
+  await expect(chosen).toHaveText('15 minutes'); // snaps to the nearest step
   // the name is one choice, shown on both forms
   await join.locator('[data-player-name]').fill('Hana');
   await expect(create.locator('[data-player-name]')).toHaveValue('Hana');
@@ -270,10 +281,22 @@ test('Join and Create room are two forms of their own, at either side of the scr
   await expect(page.locator('#join')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('#create')).toBeInViewport({ ratio: 1 });
   await expect(page.locator('[data-panel="play"] [data-back]')).toBeInViewport({ ratio: 1 });
-  // narrow: one above the other, Join first, and nothing is cut off
+  // Back and fullscreen sit at the bottom middle, under both forms
+  const dock = page.locator('.dock');
+  for (const height of [720, 560]) {
+    await page.setViewportSize({ width: 1280, height });
+    const [under, low] = [await box(dock), Math.max((await box(join)).y + (await box(join)).height, (await box(create)).y + (await box(create)).height)];
+    expect(Math.abs(under.x + under.width / 2 - 640)).toBeLessThan(2);
+    expect(under.y).toBeGreaterThanOrEqual(low);
+    expect(height - (under.y + under.height)).toBeLessThan(2);
+  }
+  // narrow: one above the other, Join first, the buttons after both, and all can be scrolled to
   await page.setViewportSize({ width: 520, height: 720 });
   [left, right] = [await box(join), await box(create)];
   expect(left.y + left.height).toBeLessThan(right.y);
+  expect((await box(dock)).y).toBeGreaterThanOrEqual(right.y + right.height);
+  await dock.scrollIntoViewIfNeeded();
+  for (const button of await dock.locator('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
   await page.locator('[data-panel="play"] [data-back]').click();
   await expect(page.locator('[data-panel="main"]')).toBeVisible();
 });
