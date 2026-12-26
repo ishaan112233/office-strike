@@ -3,7 +3,7 @@ import type { GrenadeDef } from '../../core/grenades';
 import { flash } from './flash';
 import { frag } from './frag';
 
-/** Add a grenade by registering it here, and give it a key in the client input. */
+/** Add a grenade by registering it here and in GRENADE_IDS; give it a default key in `client/controls/actions.ts`. */
 export const grenades = createRegistry<GrenadeDef>();
 [frag, flash].forEach((g) => grenades.register(g));
 

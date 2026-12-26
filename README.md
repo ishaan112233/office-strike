@@ -12,6 +12,9 @@ npm run e2e                       # needs: npx playwright install chromium
 Layout: `src/core` game rules (no DOM or network), `src/content` weapons and maps,
 `src/net` WebRTC, `src/host` host game, `src/client` screen and controls, `signal` room codes.
 
+Add a control: one line in `src/client/controls/actions.ts` (it appears on the Controls page and players
+can rebind it), then what it does in `src/client/input.ts`. Saved keys live in the browser (`fps.keys`).
+
 Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus its model and hold
 pose in `src/client/scene` (`assets.ts`, `viewModel.ts`). Add a map: a file in `src/content/maps` and a
 line in its `index.ts`.
