@@ -5,6 +5,8 @@ export const MAX_HEALTH = 100;
 /** health in a dead player's bag, given to whoever loots it */
 export const LOOT_HEALTH = 40;
 export const RESPAWN_SEC = 5;
+/** between two grenade throws by one player, of any kind */
+export const THROW_WAIT_SEC = 2;
 export const MATCH_SEC = 600;
 export const MAX_REWIND_MS = 100;
 export const GRAVITY = 9.81;

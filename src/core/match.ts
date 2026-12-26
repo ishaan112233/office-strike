@@ -1,5 +1,5 @@
 import { stepBullet, type Projectile } from './ballistics';
-import { LOOT_HEALTH, MATCH_SEC, MAX_HEALTH, MAX_REWIND_MS, RESPAWN_SEC } from './constants';
+import { LOOT_HEALTH, MATCH_SEC, MAX_HEALTH, MAX_REWIND_MS, RESPAWN_SEC, THROW_WAIT_SEC } from './constants';
 import { createHistory } from './history';
 import { createBoxIndex } from './boxIndex';
 import { bodyPoints, clearLine, createGrenades, type Grenades } from './grenades';
@@ -32,6 +32,7 @@ interface Player {
   cooldowns: number[];
   reloadLeft: number;
   grenades: Record<string, number>;
+  throwWait: number;
   respawnLeft: number;
   kills: number;
   deaths: number;
@@ -75,6 +76,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
     p.cooldowns = p.loadout.map(() => 0);
     p.reloadLeft = 0;
     p.grenades = Object.fromEntries(grenades.all().map((g) => [g.id, g.perLife]));
+    p.throwWait = 0;
     p.history.clear();
     p.history.push({ timeMs, pos: p.body.pos, crouched: false });
   }
@@ -83,8 +85,9 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
 
 
   function throwGrenade(p: Player, cmd: InputCmd, events: MatchEvent[]): void {
-    if (!p.grenades[cmd.grenade]) return;
+    if (!p.grenades[cmd.grenade] || p.throwWait > 0) return;
     p.grenades[cmd.grenade]!--;
+    p.throwWait = THROW_WAIT_SEC;
     const pos = bodyPoints(p.body.pos, p.body.crouched).eye;
     thrown.throw(p.id, grenades.get(cmd.grenade), pos, aimDir(cmd));
     events.push({ type: 'throw', by: p.id, kind: cmd.grenade, pos });
@@ -181,6 +184,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
     // each gun keeps its own delay, so switching neither blocks the other gun nor skips the wait
     p.cooldowns = p.cooldowns.map((left, slot) => Math.max(shot && slot === p.slot ? -1e-9 : 0, left - dt));
     updateWeapon(p, cmds, dt);
+    p.throwWait = p.throwWait - dt > 1e-9 ? p.throwWait - dt : 0;
     for (const c of cmds) {
       p.yaw = c.yaw;
       p.pitch = c.pitch;
@@ -259,7 +263,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
       if (players.has(id)) return;
       const p: Player = {
         id, name, body: { pos: { x: 0, y: 0, z: 0 }, velY: 0, crouched: false }, yaw: 0, pitch: 0, health: 0,
-        alive: false, loadout: [weapons.get(primary), weapons.get(SIDEARM)], slot: 0, mags: [], reserves: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, grenades: {}, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
+        alive: false, loadout: [weapons.get(primary), weapons.get(SIDEARM)], slot: 0, mags: [], reserves: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, grenades: {}, throwWait: 0, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
         queuedSeq: 0, credit: 0, queue: [], history: createHistory(),
       };
       spawn(p);
@@ -302,7 +306,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
         players: [...players.values()].map((p) => ({
           id: p.id, name: p.name, teamId: p.id, pos: p.body.pos, velY: p.body.velY, yaw: p.yaw, pitch: p.pitch,
           crouched: p.body.crouched, grounded: p.body.grounded ?? true, climb: p.body.climb ?? null, health: p.health, alive: p.alive, ammo: p.mags[p.slot]!, reserve: p.reserves[p.slot]!, weapon: held(p).id,
-          reloading: p.reloadLeft > 0, grenades: { ...p.grenades }, kills: p.kills,
+          reloading: p.reloadLeft > 0, grenades: { ...p.grenades }, throwWait: p.throwWait, kills: p.kills,
           deaths: p.deaths, lastSeq: p.lastSeq,
         })),
       };

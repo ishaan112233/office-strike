@@ -62,6 +62,7 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
       byId('grenades').textContent = grenades.all()
         .map((g) => `${hint(grenadeAction(g.id))} ${g.name.replace(' grenade', '').toLowerCase()} ${me.grenades[g.id] ?? 0}`)
         .join('   ');
+      byId('grenades').classList.toggle('waiting', me.throwWait > 0);
       const left = Math.ceil(snap.remainingSec);
       byId('clock').textContent = clock(left);
       const best = ranked();

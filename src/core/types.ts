@@ -63,6 +63,7 @@ export interface PlayerSnapshot {
   weapon: string;
   reloading: boolean;
   grenades: Record<string, number>;
+  throwWait: number; // seconds until the next grenade may be thrown
   kills: number;
   deaths: number;
   lastSeq: number;

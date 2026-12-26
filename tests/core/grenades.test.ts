@@ -46,9 +46,24 @@ describe('grenades', () => {
   it('gives three of each, and no more throws after the third', () => {
     const s = setup();
     expect(s.player('a').grenades).toEqual({ frag: 3, flash: 3 });
-    s.ticks(200, { grenade: 'frag', pitch: lob });
+    s.ticks(400, { grenade: 'frag', pitch: lob });
     expect(s.events.filter((e) => e.type === 'throw')).toHaveLength(3);
     expect(s.player('a').grenades).toEqual({ frag: 0, flash: 3 });
+  });
+  it('needs 2 seconds between throws, whichever grenade comes next', () => {
+    const s = setup();
+    const thrown = () => s.events.filter((e) => e.type === 'throw').length;
+    s.ticks(1, { grenade: 'frag', pitch: lob });
+    s.ticks(1, { grenade: 'flash', pitch: lob });
+    s.ticks(112);
+    s.ticks(1, { grenade: 'flash', pitch: lob });
+    expect(thrown()).toBe(1);
+    expect(s.player('a').grenades).toEqual({ frag: 2, flash: 3 }); // a refused throw costs nothing
+    expect(s.player('a').throwWait).toBeGreaterThan(0);
+    s.ticks(8);
+    expect(s.player('a').throwWait).toBe(0);
+    s.ticks(1, { grenade: 'flash', pitch: lob });
+    expect(thrown()).toBe(2);
   });
   it('damage grenade hurts players near it', () => {
     const s = setup();

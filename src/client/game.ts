@@ -165,7 +165,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const aiming = look.aiming && me.alive && !me.reloading && !body.climb;
       const kind = me.alive && !body.climb ? input.tossing() : '';
       const eye = bodyPoints(body.pos, body.crouched).eye;
-      const toss = kind && me.grenades[kind] ? predictPath(grenades.get(kind), eye, aimDir(look), near) : null;
+      const toss = kind && me.grenades[kind] && !me.throwWait ? predictPath(grenades.get(kind), eye, aimDir(look), near) : null;
       const view = { toss, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon as GunId, aiming, speed, reloading: me.reloading, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
