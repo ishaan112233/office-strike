@@ -27,6 +27,17 @@ export async function createMover(map: MapDef): Promise<Mover> {
   world.step(); // builds the query structure
   const isPlayer = new Set([shapes.stand.handle, shapes.crouch.handle]);
 
+  const floor = map.boxes.reduce((a, b) => (b.size.x * b.size.z > a.size.x * a.size.z ? b : a));
+  const within = (value: number, centre: number, size: number) => {
+    const reach = size / 2 - PLAYER_RADIUS;
+    return Math.min(centre + reach, Math.max(centre - reach, value));
+  };
+  /** nobody leaves the floor, however far they jump or whatever they climb */
+  const keepIn = (body: Body): Body => ({
+    ...body,
+    pos: { x: within(body.pos.x, floor.center.x, floor.size.x), y: body.pos.y, z: within(body.pos.z, floor.center.z, floor.size.z) },
+  });
+
   const hasHeadroom = (p: Vec3): boolean =>
     !map.boxes.some(
       (b) =>
@@ -36,63 +47,63 @@ export async function createMover(map: MapDef): Promise<Mover> {
         b.center.y + b.size.y / 2 > p.y + HEIGHT.crouch,
     );
 
-  return {
-    step(body, cmd, dt) {
-      if (body.climb) return { velY: 0, crouched: false, grounded: false, ...climbStep(body.climb, dt) };
-      let grounded = body.grounded ?? true;
-      let jumping = false;
-      if (cmd.jump && grounded && !body.crouched) {
-        const ledge = findLedge(body.pos, cmd.yaw, map.boxes);
-        if (ledge) return { velY: 0, crouched: false, grounded: false, ...climbStep({ from: body.pos, to: ledge, t: 0 }, dt) };
-        jumping = true;
-        grounded = false;
-      }
-      const crouched = cmd.crouch || (body.crouched && !hasHeadroom(body.pos));
-      const collider = crouched ? shapes.crouch : shapes.stand;
-      const half = (crouched ? HEIGHT.crouch : HEIGHT.stand) / 2;
+  function move(body: Body, cmd: InputCmd, dt: number): Body {
+    if (body.climb) return { velY: 0, crouched: false, grounded: false, ...climbStep(body.climb, dt) };
+    let grounded = body.grounded ?? true;
+    let jumping = false;
+    if (cmd.jump && grounded && !body.crouched) {
+      const ledge = findLedge(body.pos, cmd.yaw, map.boxes);
+      if (ledge) return { velY: 0, crouched: false, grounded: false, ...climbStep({ from: body.pos, to: ledge, t: 0 }, dt) };
+      jumping = true;
+      grounded = false;
+    }
+    const crouched = cmd.crouch || (body.crouched && !hasHeadroom(body.pos));
+    const collider = crouched ? shapes.crouch : shapes.stand;
+    const half = (crouched ? HEIGHT.crouch : HEIGHT.stand) / 2;
 
-      const speed = crouched ? SPEED.crouch : isSprinting(cmd) ? SPEED.sprint : SPEED.walk;
-      const length = Math.max(1, Math.hypot(cmd.moveX, cmd.moveZ));
-      const side = (cmd.moveX / length) * speed;
-      const ahead = (cmd.moveZ / length) * speed;
-      const sin = Math.sin(cmd.yaw);
-      const cos = Math.cos(cmd.yaw);
-      let velY = (jumping ? JUMP_SPEED : body.velY) - GRAVITY * dt;
-      // snapping to the ground would cut a jump short
-      if (grounded && velY <= 0) controller.enableSnapToGround(0.2);
-      else controller.disableSnapToGround();
-      const at = { x: body.pos.x, y: body.pos.y, z: body.pos.z };
-      const sweep = (desired: Vec3) => {
-        collider.setTranslation({ x: at.x, y: at.y + half, z: at.z });
-        controller.computeColliderMovement(collider, desired, undefined, undefined, (other) => !isPlayer.has(other.handle));
-        return controller.computedMovement();
-      };
-      const apply = (m: Vec3) => {
-        at.x += m.x;
-        at.y += m.y;
-        at.z += m.z;
-      };
-      // walk and fall in separate passes: one combined pass stalls on large floors
-      const walk = { x: (cos * side - sin * ahead) * dt, y: 0, z: (-sin * side - cos * ahead) * dt };
-      let step: Vec3 = sweep(walk);
-      const wanted = Math.hypot(walk.x, walk.z);
-      if (grounded && Math.hypot(step.x, step.z) < wanted * 0.9) {
-        // blocked: stepping up a stair only works when the sweep also presses down
-        const climb: Vec3 = sweep({ x: walk.x, y: -0.003, z: walk.z });
-        if (Math.hypot(climb.x, climb.z) > Math.hypot(step.x, step.z)) step = climb;
-      }
-      apply(step);
-      // while climbing a step, do not pull the player straight back down
-      if (grounded && step.y > 0.005) velY = 0;
-      else {
-        const fall = sweep({ x: 0, y: velY * dt, z: 0 });
-        apply(fall);
-        grounded = velY <= 0 && controller.computedGrounded();
-        if (grounded) velY = 0;
-        else if (velY > 0 && fall.y < velY * dt * 0.5) velY = 0; // bumped our head
-      }
-      collider.setTranslation({ x: 0, y: -1000, z: 0 });
-      return { pos: at, velY, crouched, grounded, climb: null };
-    },
-  };
+    const speed = crouched ? SPEED.crouch : isSprinting(cmd) ? SPEED.sprint : SPEED.walk;
+    const length = Math.max(1, Math.hypot(cmd.moveX, cmd.moveZ));
+    const side = (cmd.moveX / length) * speed;
+    const ahead = (cmd.moveZ / length) * speed;
+    const sin = Math.sin(cmd.yaw);
+    const cos = Math.cos(cmd.yaw);
+    let velY = (jumping ? JUMP_SPEED : body.velY) - GRAVITY * dt;
+    // snapping to the ground would cut a jump short
+    if (grounded && velY <= 0) controller.enableSnapToGround(0.2);
+    else controller.disableSnapToGround();
+    const at = { x: body.pos.x, y: body.pos.y, z: body.pos.z };
+    const sweep = (desired: Vec3) => {
+      collider.setTranslation({ x: at.x, y: at.y + half, z: at.z });
+      controller.computeColliderMovement(collider, desired, undefined, undefined, (other) => !isPlayer.has(other.handle));
+      return controller.computedMovement();
+    };
+    const apply = (m: Vec3) => {
+      at.x += m.x;
+      at.y += m.y;
+      at.z += m.z;
+    };
+    // walk and fall in separate passes: one combined pass stalls on large floors
+    const walk = { x: (cos * side - sin * ahead) * dt, y: 0, z: (-sin * side - cos * ahead) * dt };
+    let step: Vec3 = sweep(walk);
+    const wanted = Math.hypot(walk.x, walk.z);
+    if (grounded && Math.hypot(step.x, step.z) < wanted * 0.9) {
+      // blocked: stepping up a stair only works when the sweep also presses down
+      const climb: Vec3 = sweep({ x: walk.x, y: -0.003, z: walk.z });
+      if (Math.hypot(climb.x, climb.z) > Math.hypot(step.x, step.z)) step = climb;
+    }
+    apply(step);
+    // while climbing a step, do not pull the player straight back down
+    if (grounded && step.y > 0.005) velY = 0;
+    else {
+      const fall = sweep({ x: 0, y: velY * dt, z: 0 });
+      apply(fall);
+      grounded = velY <= 0 && controller.computedGrounded();
+      if (grounded) velY = 0;
+      else if (velY > 0 && fall.y < velY * dt * 0.5) velY = 0; // bumped our head
+    }
+    collider.setTranslation({ x: 0, y: -1000, z: 0 });
+    return { pos: at, velY, crouched, grounded, climb: null };
+  }
+
+  return { step: (body, cmd, dt) => keepIn(move(body, cmd, dt)) };
 }

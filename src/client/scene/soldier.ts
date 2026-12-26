@@ -126,7 +126,7 @@ export function createSoldierFactory(assets: Assets) {
           last.set(p.pos.x, p.pos.y, p.pos.z);
         }
         const moved = Math.hypot(p.pos.x - last.x, p.pos.z - last.z) / Math.max(dt, 1e-3);
-        speed += (Math.min(moved, 8) - speed) * Math.min(1, dt * 8);
+        speed += (Math.min(moved, 12) - speed) * Math.min(1, dt * 8);
         last.set(p.pos.x, p.pos.y, p.pos.z);
         root.position.set(p.pos.x, p.pos.y, p.pos.z);
         root.rotation.y = p.yaw;
@@ -147,7 +147,8 @@ export function createSoldierFactory(assets: Assets) {
         actions.aim.setEffectiveWeight(armsRunning || p.climb ? 0 : Math.max(0.001, 1 - up - down));
         actions.aimUp.setEffectiveWeight(p.climb ? 1 : armsRunning ? 0 : up);
         actions.aimDown.setEffectiveWeight(armsRunning ? 0 : down);
-        actions[legs].timeScale = next === 'jog' ? Math.max(0.6, speed / 3.6) : 1;
+        // legs keep pace with the ground, so feet do not slide
+        actions[legs].timeScale = next === 'jog' ? Math.max(0.6, speed / 3.6) : next === 'sprint' ? speed / 6 : 1;
         mixer.update(dt);
       },
     };

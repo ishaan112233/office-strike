@@ -83,3 +83,20 @@ it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: no object sticks through 
   const half = map.boxes[0]!.size.x / 2;
   for (const p of map.props ?? []) expect(Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z))).toBeLessThanOrEqual(half - 4);
 });
+
+it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: sprinting still climbs every full flight of stairs from the ground', async (_id, map) => {
+  const mover = await createMover(map);
+  // the last (tallest) step of each flight that starts on the ground; flights climb towards +x
+  const tops = map.boxes.filter((b) => b.kind === 'stairs' && b.size.y > 2.5 && b.center.y - b.size.y / 2 < 0.1);
+  expect(tops.length).toBeGreaterThan(3);
+  const stuck = tops.filter((top) => {
+    let body: Body = { pos: { x: top.center.x - 6, y: 0, z: top.center.z }, velY: 0, crouched: false };
+    let highest = 0;
+    for (let i = 0; i < 200; i++) {
+      body = mover.step(body, cmd({ moveZ: 1, sprint: true, yaw: -Math.PI / 2 }), 1 / 60);
+      highest = Math.max(highest, body.pos.y);
+    }
+    return highest < top.size.y - 0.4;
+  });
+  expect(stuck.length / tops.length).toBeLessThan(0.15); // a few starts are blocked by freight or a wall
+});
