@@ -54,6 +54,16 @@ play. Sounds are short mono recordings in `public/assets/sounds/reload`, named f
 without one gets `plain.ts` in the game, but `tests/client/reload.test.ts` fails until it has its own, or
 if it names a part that the gun's GLB does not have.
 
+Sounds: `src/content/sounds` says which recording plays for what, and `src/client/sound` plays it (distance,
+duller and later when far, stereo side, never the same take twice, at most 32 at once). Files are in
+`public/assets/sounds`; credit every new one in `public/assets/LICENSES.md` (CC0 only so far).
+
+- New gun: `gun(id, nearTakes, farTakes, gain)` in `guns.ts`. Without it the gun sounds like the rifle.
+- New ground: one line in `steps.ts`, then `surface: '<name>'` in the map file. Default is concrete.
+- Better take: replace the file under the same name, or change the number of takes.
+
+`tests/client/sound.test.ts` fails on a missing, unused or uncredited file, and when all sounds pass 1.5 MB.
+
 Add an object (car, barrel, ...): put `<id>.glb` in `public/assets/models` (metres, long side on x, base
 at y=0, centred), add one line with its collision shape in `src/content/props.ts`, then place it in a map
 with `b.prop(id, x, z, turn)`. Credit it in `public/assets/LICENSES.md`.

@@ -156,4 +156,4 @@ for (const z of [-40, 60]) {
 }
 spawns.push({ x: 0, y: 0, z: 12 }, { x: 0, y: 0, z: -12 }, { x: 5, y: 0, z: HALF - 20 }, { x: -5, y: 0, z: 20 - HALF });
 
-export const cargoDeck: MapDef = { id: 'cargo-deck', name: 'Cargo deck', theme: 'cargo', boxes, spawns, props };
+export const cargoDeck: MapDef = { id: 'cargo-deck', name: 'Cargo deck', theme: 'cargo', surface: 'metal', boxes, spawns, props };

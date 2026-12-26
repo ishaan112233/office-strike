@@ -23,6 +23,7 @@ import { interpolate } from './interpolation';
 import { reconcile } from './prediction';
 import { createRenderer } from './render';
 import { createReveals } from './reveals';
+import { createGait } from './sound/gait';
 import type { Assets } from './scene/assets';
 import { loadLook } from './scene/look';
 import { createReloadClock } from './scene/reload/clock';
@@ -36,7 +37,6 @@ import { createNameTag } from './ui/nameTag';
 const VIEW_DELAY_MS = 60;
 const HOST_SILENT_MS = 5000;
 const SNAPSHOTS_KEPT = 30;
-const STRIDE_M = 2.2;
 const REDUNDANT_CMDS = Math.min(3, MAX_CMDS_PER_MSG);
 
 export interface GameOptions { link: Link; name: string; primary: string; assets: Assets; canvas: HTMLCanvasElement }
@@ -63,7 +63,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     throw error;
   });
   const input = createInput(canvas, weapons.all().findIndex((w) => w.id === primary));
-  const audio = createAudio();
+  const audio = createAudio(map.surface);
   const hud = createHud(map, assets);
   const reveals = createReveals();
   const aimedAt = createAimTarget(near);
@@ -78,9 +78,9 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   let heardAt = performance.now();
   let over = false;
   let stopped = false;
-  let walked = 0;
+  const myGait = createGait();
   let speed = 0;
-  const strides = new Map<string, { x: number; z: number; walked: number }>();
+  const strides = new Map<string, { x: number; z: number; gait: ReturnType<typeof createGait> }>();
   const reload = createReloadClock();
   let reloadHeard = -1; // how far into my reload the sounds have been played
   const isGun = (id: string) => weapons.all().some((w) => w.id === id);
@@ -94,8 +94,10 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     hud.events(events);
     reveals.events(events, performance.now());
     for (const e of events) {
-      if (e.type === 'shot') audio.shot(e.weapon, e.pos, ear());
-      if (e.type === 'explode') audio.explode(e.pos, ear());
+      if (e.type === 'shot') audio.shot(e.weapon, e.pos, ear(), e.by);
+      if (e.type === 'throw') audio.toss(e.kind, e.pos, ear());
+      if (e.type === 'bounce') audio.bounce(e.pos, ear());
+      if (e.type === 'explode') audio.explode(e.kind, e.pos, ear());
       if (e.type === 'thump') audio.thump(throwables.get(e.kind).sound, e.pos, ear());
       if (e.type === 'pickup' && e.by === myId) audio.pickup();
       if (e.type === 'loot' && e.by === myId) audio.loot();
@@ -153,11 +155,8 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       body = mover.step(body, cmd, dt);
       const moved = Math.hypot(body.pos.x - from.x, body.pos.z - from.z);
       speed = moved / dt;
-      walked += moved;
-      if (walked > STRIDE_M && !body.crouched && body.grounded) {
-        audio.step(body.pos, ear());
-        walked = 0;
-      }
+      const pace = !body.crouched && body.grounded ? myGait(moved, dt) : null; // crouched or airborne feet are silent
+      if (pace) audio.step(body.pos, ear(), pace, true);
     } else speed = 0;
     link.send({ t: 'input', cmds: pending.slice(-REDUNDANT_CMDS) });
   });
@@ -183,10 +182,10 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const players = interpolate(snaps, viewTime());
       for (const p of players) {
         if (p.id === myId || !p.alive || p.crouched) continue;
-        const s = strides.get(p.id) ?? { x: p.pos.x, z: p.pos.z, walked: 0 };
-        s.walked += Math.min(1, Math.hypot(p.pos.x - s.x, p.pos.z - s.z));
-        if (s.walked > STRIDE_M) audio.step(p.pos, ear());
-        strides.set(p.id, { x: p.pos.x, z: p.pos.z, walked: s.walked % STRIDE_M });
+        const s = strides.get(p.id) ?? { x: p.pos.x, z: p.pos.z, gait: createGait() };
+        const pace = s.gait(Math.min(1, Math.hypot(p.pos.x - s.x, p.pos.z - s.z)), dt);
+        if (pace) audio.step(p.pos, ear(), pace, false);
+        strides.set(p.id, { x: p.pos.x, z: p.pos.z, gait: s.gait });
       }
       const aiming = look.aiming && me.alive && !me.reloading && !body.climb;
       const kind = me.alive && !body.climb ? input.tossing() : '';

@@ -16,4 +16,4 @@ const spawns: Vec3[] = Array.from({ length: 16 }, (_, i) => {
   return { x: Math.round(Math.sin(angle) * 45), y: 0, z: Math.round(Math.cos(angle) * 45) };
 });
 
-export const testRange: MapDef = { id: 'test-range', boxes: [floor, ...walls, ...cover], spawns };
+export const testRange: MapDef = { id: 'test-range', surface: 'concrete', boxes: [floor, ...walls, ...cover], spawns };

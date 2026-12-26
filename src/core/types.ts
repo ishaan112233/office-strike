@@ -29,7 +29,9 @@ export interface Decor { kind: string; pos: Vec3; size: number; turn: number }
 export interface Prop { model: string; pos: Vec3; turn: number }
 export interface MapDef { id: string; boxes: Box[];
   /** real objects to draw; their collision boxes are already in `boxes` */
-  props?: Prop[]; spawns: Vec3[]; name?: string; theme?: string; decor?: Decor[] }
+  props?: Prop[]; spawns: Vec3[]; name?: string; theme?: string; decor?: Decor[];
+  /** what the ground is made of, for the sound of footsteps */
+  surface?: string }
 export interface Climb { from: Vec3; to: Vec3; t: number } // t runs 0..1
 /** pos = feet. A body with no `grounded` is standing on something. */
 export interface Body { pos: Vec3; velY: number; crouched: boolean; grounded?: boolean; climb?: Climb | null; /** seconds the player still counts as firing */ firingLeft?: number }
@@ -88,6 +90,8 @@ export type MatchEvent =
   | { type: 'impact'; by: PlayerId; from: Vec3; pos: Vec3; normal: Vec3; surface: 'world' | 'player' | 'none' }
   | { type: 'throw'; by: PlayerId; kind: string; pos: Vec3 }
   | { type: 'explode'; kind: string; pos: Vec3 }
+  /** a grenade knocking against something */
+  | { type: 'bounce'; kind: string; pos: Vec3 }
   | { type: 'flash'; id: PlayerId; seconds: number; strength: number }
   | { type: 'loot'; by: PlayerId; health: number }
   | { type: 'thump'; kind: string; pos: Vec3 }
