@@ -22,6 +22,10 @@ describe('default keys', () => {
     expect(new Set(used).size).toBe(used.length);
     expect(used.filter((code) => !isBindable(code))).toEqual([]);
   });
+  it('gives every carried weapon its own number key', () => {
+    const keys = store().all();
+    expect(['rifle', 'sniper', 'pistol'].map((id) => keys[`weapon:${id}`]![0])).toEqual(['Digit1', 'Digit2', 'Digit3']);
+  });
   it('has a row for every grenade', () => {
     for (const g of grenades.all()) expect(ACTIONS.map((a) => a.id)).toContain(`grenade:${g.id}`);
   });

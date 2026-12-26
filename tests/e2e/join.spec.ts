@@ -29,8 +29,11 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   };
   const host = await open();
   await host.fill('#name', 'Hana');
+  await host.click('[data-weapon="sniper"]');
   await host.click('#create');
   const code = await roomCode(host);
+  // the weapon picked on the Play screen is in hand at the start
+  await expect(host.locator('#weapon')).toHaveText('Sniper Rifle', { timeout: 150_000 });
 
   const guest = await open();
   await guest.fill('#name', 'Gus');
@@ -66,8 +69,11 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   await expect(guest.locator('#cross')).toBeHidden({ timeout: 150_000 });
   await guest.keyboard.up('KeyQ');
   await expect(guest.locator('#cross')).toBeVisible({ timeout: 150_000 });
-  await guest.keyboard.press('Digit2');
-  await expect(guest.locator('#weapon')).toHaveText('Pistol', { timeout: 150_000 });
+  // all three weapons are carried, one number key each
+  for (const [key, name] of [['Digit2', 'Sniper Rifle'], ['Digit3', 'Pistol'], ['Digit1', 'Assault Rifle']] as const) {
+    await guest.keyboard.press(key);
+    await expect(guest.locator('#weapon')).toHaveText(name, { timeout: 150_000 });
+  }
 
   await host.screenshot({ path: 'test-results/host.png' });
   await guest.screenshot({ path: 'test-results/guest.png' });

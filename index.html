@@ -34,8 +34,8 @@
   #menu:has([data-panel="controls"]:not([hidden])) :is(.brand, .tag) { display: none; }
   .keylist { flex-shrink: 0; max-height: max(200px, calc(100vh - 190px)); overflow: auto; }
   table.keys { width: 100%; border-collapse: collapse; font-size: 13px; } table.keys th { text-align: left; color: #9fb0bd; position: sticky; top: 0; background: #111920; }
-  table.keys td { padding: 2px 6px 2px 0; } table.keys td:first-child { color: #ffb321; font-weight: 700; }
-  table.keys button { width: 108px; padding: 3px 8px; text-align: center; font-size: 12px; white-space: nowrap; }
+  table.keys td { padding: 1px 6px 1px 0; } table.keys td:first-child { color: #ffb321; font-weight: 700; }
+  table.keys button { width: 108px; padding: 2px 8px; text-align: center; font-size: 12px; white-space: nowrap; }
   table.keys button.waiting { border-color: #ffb321; background: rgba(255,179,33,.3); }
   .hint { margin: 0; color: #9fb0bd; font-size: 13px; } #keyNote { min-height: 20px; color: #ffd98a; font-size: 13px; }
   #status, #loading { min-height: 20px; color: #ffd98a; }
@@ -129,6 +129,7 @@
     <section data-panel="play" hidden>
       <h2>Play</h2>
       <input id="name" maxlength="16" placeholder="Your name" />
+      <p class="hint">You carry every gun. Pick the one you start with.</p>
       <div class="row"><button data-weapon="rifle" class="picked">Assault rifle</button><button data-weapon="sniper">Sniper</button></div>
       <div class="columns">
         <div class="column">

@@ -1,11 +1,13 @@
 import { GRENADE_IDS } from '../content/grenades';
-import { PRIMARY_IDS } from '../content/weapons';
+import { PRIMARY_IDS, weapons } from '../content/weapons';
 import type { InputCmd } from '../core/types';
 import { MAX_CMDS_PER_MSG, MAX_MSG_BYTES, NAME_MAX, type ClientMsg } from './messages';
 
 const MAX_PITCH = 1.55;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const clamp = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));
+
+const isWeaponSlot = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < weapons.all().length;
 
 function parseCmd(v: unknown): InputCmd | null {
   if (!isRecord(v)) return null;
@@ -25,7 +27,7 @@ function parseCmd(v: unknown): InputCmd | null {
     reload: reload === true,
     use: use === true,
     jump: jump === true,
-    slot: slot === 1 ? 1 : 0,
+    slot: isWeaponSlot(slot) ? slot : 0,
     grenade: GRENADE_IDS.includes(grenade as string) ? (grenade as string) : '',
   };
 }

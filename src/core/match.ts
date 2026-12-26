@@ -26,6 +26,8 @@ interface Player {
   alive: boolean;
   loadout: WeaponDef[];
   slot: number;
+  /** slot of the weapon chosen on the Play screen, in hand at every spawn */
+  start: number;
   mags: number[];
   reserves: number[];
   triggerHeld: boolean;
@@ -44,10 +46,9 @@ interface Player {
 }
 interface Bullet extends Projectile { owner: PlayerId; weapon: WeaponDef; from: Vec3; rewindMs: number; age: number }
 
-/** Weapons a player can carry, by id. `primaries` are the choices offered at spawn. */
-export interface Arsenal { get(id: string): WeaponDef }
+/** Every weapon in the game. A player carries all of them; a slot is a weapon's place in `all()`. */
+export interface Arsenal { get(id: string): WeaponDef; all(): WeaponDef[] }
 export const DEFAULT_PRIMARY = 'rifle';
-export const SIDEARM = 'pistol';
 const UP: Vec3 = { x: 0, y: 1, z: 0 };
 
 export interface MatchOptions { map: MapDef; mover: Mover; weapons: Arsenal; grenades: Grenades; durationSec?: number; random?: () => number }
@@ -71,7 +72,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
     p.alive = true;
     p.mags = p.loadout.map((w) => w.magSize);
     p.reserves = p.loadout.map((w) => w.reserve);
-    p.slot = 0;
+    p.slot = p.start;
     p.triggerHeld = false;
     p.cooldowns = p.loadout.map(() => 0);
     p.reloadLeft = 0;
@@ -261,9 +262,11 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
   return {
     addPlayer(id: PlayerId, name: string, primary = DEFAULT_PRIMARY): void {
       if (players.has(id)) return;
+      const loadout = weapons.all();
+      const start = loadout.indexOf(weapons.get(primary));
       const p: Player = {
         id, name, body: { pos: { x: 0, y: 0, z: 0 }, velY: 0, crouched: false }, yaw: 0, pitch: 0, health: 0,
-        alive: false, loadout: [weapons.get(primary), weapons.get(SIDEARM)], slot: 0, mags: [], reserves: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, grenades: {}, throwWait: 0, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
+        alive: false, loadout, slot: start, start, mags: [], reserves: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, grenades: {}, throwWait: 0, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
         queuedSeq: 0, credit: 0, queue: [], history: createHistory(),
       };
       spawn(p);

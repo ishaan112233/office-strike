@@ -25,6 +25,10 @@ describe('parseClientMsg', () => {
     expect([c.moveX, c.moveZ, c.pitch]).toEqual([1, -1, 1.55]);
     expect(Math.abs(c.yaw)).toBeLessThanOrEqual(Math.PI);
   });
+  it('accepts any carried weapon slot, and nothing else', () => {
+    const slots = [0, 1, 2, 3, -1, 1.5, '2'].map((slot) => parsedCmd({ slot })!.slot);
+    expect(slots).toEqual([0, 1, 2, 0, 0, 0, 0]);
+  });
   it('trims names and supplies a default', () => {
     expect(parseClientMsg('{"t":"hello","name":"  abcdefghijklmnopqrstu "}')).toEqual({ t: 'hello', name: 'abcdefghijklmnop', primary: 'rifle' });
     expect(parseClientMsg('{"t":"hello","name":"   "}')).toEqual({ t: 'hello', name: 'Player', primary: 'rifle' });

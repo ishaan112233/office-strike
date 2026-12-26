@@ -52,7 +52,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     link.close();
     throw error;
   });
-  const input = createInput(canvas);
+  const input = createInput(canvas, weapons.all().findIndex((w) => w.id === primary));
   const audio = createAudio();
   const hud = createHud(map, (id) => weapons.get(id).name);
 

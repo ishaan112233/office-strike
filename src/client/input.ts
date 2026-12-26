@@ -1,19 +1,21 @@
 import { GRENADE_IDS } from '../content/grenades';
+import { weapons } from '../content/weapons';
 import type { InputCmd } from '../core/types';
 import { createAim } from './aim';
-import { grenadeAction } from './controls/actions';
+import { grenadeAction, weaponAction } from './controls/actions';
 import { actionFor } from './controls/bindings';
 import { keys } from './controls/keys';
 import { settings } from './settings';
+import { createWeaponSelect } from './weaponSelect';
 
 const SENSITIVITY = 0.0022;
 
-export function createInput(canvas: HTMLCanvasElement) {
+export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   const down = new Set<string>(); // the bound keys and mouse buttons held now
   let yaw = 0;
   let pitch = 0;
   const aim = createAim();
-  let slot = 0;
+  const weapon = createWeaponSelect(weapons.all().length, startSlot);
   let reload = false;
   let grenade = '';
   let tossing = ''; // a grenade key held down: the aim line shows, letting go throws
@@ -23,9 +25,6 @@ export function createInput(canvas: HTMLCanvasElement) {
   const locked = () => document.pointerLockElement === canvas;
   const held = (action: string) => keys.all()[action]?.some((code) => down.has(code)) ?? false;
   const release = () => { down.clear(); tossing = ''; aim.reset(); };
-  const select = (next: number) => {
-    slot = next;
-  };
 
   /** what happens the moment a key goes down; held actions are read each tick instead */
   const onPress: Record<string, () => void> = {
@@ -33,8 +32,7 @@ export function createInput(canvas: HTMLCanvasElement) {
     reload: () => { reload = true; },
     loot: () => { use = true; },
     jump: () => { jump = true; },
-    primary: () => select(0),
-    secondary: () => select(1),
+    ...Object.fromEntries(weapons.all().map((w, slot) => [weaponAction(w.id), () => weapon.pick(slot)])),
     ...Object.fromEntries(GRENADE_IDS.map((id) => [grenadeAction(id), () => { tossing = id; }])),
   };
   /** Returns true when the game used the key, so the browser should not. */
@@ -74,7 +72,7 @@ export function createInput(canvas: HTMLCanvasElement) {
     if (locked() && e.button > 2) e.preventDefault(); // side buttons would leave the page
     letGo(`Mouse${e.button}`);
   });
-  addEventListener('wheel', (e) => { if (locked() && e.deltaY) select(e.deltaY > 0 ? 1 : 0); });
+  addEventListener('wheel', (e) => { if (locked()) weapon.scroll(e.deltaY, e.timeStamp); });
   addEventListener('mousemove', (e) => {
     if (!locked()) return;
     const speed = SENSITIVITY * settings.sensitivity * (aim.active() ? 0.45 : 1);
@@ -90,7 +88,7 @@ export function createInput(canvas: HTMLCanvasElement) {
     face(angle: number): void {
       yaw = angle;
       pitch = 0;
-      slot = 0; // a fresh spawn starts with the main gun
+      weapon.reset(); // a fresh spawn starts with the chosen weapon
       tossing = ''; // a key held through death must not throw the new life's grenade
     },
     held,
@@ -110,7 +108,7 @@ export function createInput(canvas: HTMLCanvasElement) {
         crouch: held('crouch'),
         fire,
         reload,
-        slot,
+        slot: weapon.slot(),
         grenade,
         use,
         jump,

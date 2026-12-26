@@ -11,7 +11,7 @@ export interface InputCmd {
   crouch: boolean;
   fire: boolean;
   reload: boolean;
-  slot: number; // 0 = primary, 1 = pistol
+  slot: number; // the weapon in hand: its place in the arsenal
   grenade: string; // id of the grenade thrown now, or ''
   use: boolean; // pick up a bag
   jump: boolean; // jump, or climb the ledge in front

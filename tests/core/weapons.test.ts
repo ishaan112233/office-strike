@@ -15,24 +15,40 @@ function setup(primary = 'rifle') {
   match.addPlayer('b', 'B');
   let seq = 0;
   const events: MatchEvent[] = [];
+  const inHand = weapons.all().findIndex((w) => w.id === primary); // the game client sends this until the player switches
   const ticks = (n: number, input: Parameters<typeof cmd>[0] = {}) => {
     for (let i = 0; i < n; i++) {
-      match.applyInput('a', cmd({ viewTimeMs: match.snapshot().timeMs, ...input, seq: ++seq }));
+      match.applyInput('a', cmd({ viewTimeMs: match.snapshot().timeMs, slot: inHand, ...input, seq: ++seq }));
       events.push(...match.tick(1 / 60));
     }
   };
   const me = () => match.snapshot().players[0]!;
   const b = () => match.snapshot().players[1]!;
-  return { ticks, me, b, events };
+  return { match, ticks, me, b, events };
 }
 const aim = Math.atan2(1 - 1.6, 20);
 
-it('gives the chosen primary and a pistol in slot 1', () => {
+it.each(['rifle', 'sniper'])('carries all three guns, with the chosen %s in hand', (primary) => {
+  const s = setup(primary);
+  expect(s.me().weapon).toBe(primary);
+  const carried = [0, 1, 2].map((slot) => {
+    s.ticks(1, { slot });
+    return [s.me().weapon, s.me().ammo];
+  });
+  expect(carried).toEqual([['rifle', 30], ['sniper', 5], ['pistol', 12]]);
+});
+it('has the chosen weapon in hand again after respawning', () => {
   const s = setup('sniper');
-  s.ticks(1);
-  expect([s.me().weapon, s.me().ammo]).toEqual(['sniper', 5]);
-  s.ticks(1, { slot: 1 });
-  expect([s.me().weapon, s.me().ammo]).toEqual(['pistol', 12]);
+  s.ticks(1, { slot: 2 });
+  expect(s.me().weapon).toBe('pistol');
+  for (let shot = 1; shot <= 4; shot++) { // 'b' turns round and shoots 'a' dead
+    s.match.applyInput('b', cmd({ seq: shot * 2, yaw: Math.PI, pitch: aim, fire: true, viewTimeMs: s.match.snapshot().timeMs }));
+    for (let i = 0; i < 9; i++) s.match.tick(1 / 60);
+    s.match.applyInput('b', cmd({ seq: shot * 2 + 1, yaw: Math.PI, pitch: aim }));
+  }
+  expect(s.match.snapshot().players[0]!.alive).toBe(false);
+  for (let i = 0; i < 310; i++) s.match.tick(1 / 60);
+  expect([s.me().alive, s.me().weapon]).toEqual([true, 'sniper']);
 });
 it('fires a semi-automatic once per trigger pull', () => {
   const s = setup('sniper');
@@ -71,8 +87,8 @@ it('reports the shot, and where the bullet hit a player or the world', () => {
 it('lets the pistol fire straight after a sniper shot, without skipping the sniper delay', () => {
   const s = setup('sniper');
   s.ticks(1, { fire: true, pitch: 1 });
-  s.ticks(1, { slot: 1 });
-  s.ticks(1, { fire: true, pitch: 1, slot: 1 });
+  s.ticks(1, { slot: 2 });
+  s.ticks(1, { fire: true, pitch: 1, slot: 2 });
   expect(s.me().ammo).toBe(11);
   s.ticks(1);
   s.ticks(1, { fire: true, pitch: 1 });
