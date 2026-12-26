@@ -34,6 +34,24 @@ export interface Climb { from: Vec3; to: Vec3; t: number } // t runs 0..1
 /** pos = feet. A body with no `grounded` is standing on something. */
 export interface Body { pos: Vec3; velY: number; crouched: boolean; grounded?: boolean; climb?: Climb | null; /** seconds the player still counts as firing */ firingLeft?: number }
 
+/** How a gun kicks the view. Angles are in degrees, fired from the hip; up and right are positive. */
+export interface RecoilDef {
+  /** the kick of each shot of a spray, as [up, right] */
+  pattern: readonly (readonly [number, number])[];
+  /** once the pattern has run out, it repeats from this shot */
+  repeatFrom: number;
+  /** each kick is up to this share bigger or smaller, at random */
+  vary: number;
+  /** seconds after a shot before the view starts to settle back, and how fast it then does (per second) */
+  holdSec: number;
+  recoverRate: number;
+  /** after this long without a shot, the pattern starts again from its first kick */
+  resetSec: number;
+}
+
+/** What a player looks through when aiming. `fov` is how much the screen shows from top to bottom, in degrees. */
+export interface SightDef { kind: 'iron' | 'dot' | 'scope'; fov: number }
+
 export interface WeaponDef {
   id: string;
   muzzleSpeed: number;
@@ -46,6 +64,10 @@ export interface WeaponDef {
   name: string;
   automatic: boolean;
   reloadSec: number;
+  /** the distance at which the bullet crosses the sight line; nearer it is a little high, farther it drops */
+  zeroM: number;
+  recoil: RecoilDef;
+  sight: SightDef;
 }
 
 export interface PlayerSnapshot {

@@ -54,7 +54,7 @@
   #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000; font-weight: 600; z-index: 1; }
   #hud > * { position: absolute; }
   .panel { background: rgba(10,15,20,.55); border-radius: 4px; padding: 8px 14px; }
-  #cross { --gap: 6px; top: 50%; left: 50%; width: 2px; height: 2px; background: #fff; }
+  #cross { --gap: 6px; top: 50%; left: 50%; width: 2px; height: 2px; margin: -1px 0 0 -1px; background: #fff; }
   #cross i { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
   #cross i:nth-child(1), #cross i:nth-child(2) { width: 2px; height: 8px; left: 0; }
   #cross i:nth-child(3), #cross i:nth-child(4) { height: 2px; width: 8px; top: 0; }
@@ -102,7 +102,10 @@
   #direction { top: 50%; left: 50%; width: 260px; height: 260px; transform: translate(-50%, -50%); opacity: 0; }
   #direction::after { content: ""; position: absolute; left: calc(50% - 16px); top: 0; border: 16px solid transparent; border-bottom: 26px solid #ff3b2a; }
   #direction.show { animation: fade 1.1s ease-in; }
-  #scope { inset: 0; background: radial-gradient(circle at center, transparent 0, transparent 40vmin, #000 40.6vmin); }
+  /* the dot of the red dot sight, on the very middle of the screen; the dark ring keeps it clear against a bright sky */
+  #redDot { top: 50%; left: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ff2a1a; box-shadow: 0 0 0 1px rgba(40,0,0,.6), 0 0 7px 2px rgba(255,42,26,.7); }
+  /* only the rim of the scope: the game itself blurs what is outside it */
+  #scope { inset: 0; background: radial-gradient(circle at center, transparent calc(40vmin - 18px), rgba(0,0,0,.4) calc(40vmin - 6px), #06080b calc(40vmin - 5px), #06080b calc(40vmin + 3px), rgba(0,0,0,.45) calc(40vmin + 4px), transparent calc(40vmin + 26px)); }
   #scope::before, #scope::after { content: ""; position: absolute; background: #000; }
   #scope::before { left: 50%; top: calc(50% - 40vmin); width: 1px; height: 80vmin; }
   #scope::after { top: 50%; left: calc(50% - 40vmin); height: 1px; width: 80vmin; }
@@ -125,7 +128,7 @@
 <body>
   <canvas id="view"></canvas>
   <div id="hud" hidden>
-    <div id="blind"></div><div id="damage"></div><div id="scope" hidden></div><div id="direction"></div>
+    <div id="blind"></div><div id="damage"></div><div id="scope" hidden></div><div id="redDot" hidden></div><div id="direction"></div>
     <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hitmarker">✕</div>
     <div id="gunSign" hidden><i></i><span id="gunSignText" role="status"></span></div>
     <canvas id="minimap" width="180" height="180"></canvas>

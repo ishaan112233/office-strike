@@ -6,6 +6,8 @@ import { inPlay } from '../../content/throwables';
 import type { ThrowableDef } from '../../core/throwables';
 import { prepareParts, type Part } from './lod';
 import { retargetClips } from './retarget';
+import type { SightLine } from './sights/aimPose';
+import { redDotSight } from './sights/redDot';
 
 interface GunShape {
   /** turn about the up axis that points the barrel to -Z */
@@ -18,11 +20,18 @@ interface GunShape {
   support: number;
   /** parts of the file that are not the gun in the hand */
   drop?: RegExp;
+  /**
+   * The line the eye looks along when aiming: metres right of and above the grip, on the model as sized
+   * above. For iron sights it is the line over their tips. `redDot` adds a red dot sight round that line,
+   * `ahead` metres in front of the grip, clamped to the gun's top at height `seat`. A scoped gun needs none.
+   */
+  sight?: SightLine & { redDot?: { ahead: number; seat: number } };
 }
 const GUNS = {
-  rifle: { yaw: 0, length: 0.92, grip: [0.3, 0.42], barrel: 0.8, support: 0.68, drop: /bullet|shell|ammo/i },
+  // the dot sits high enough to leave the old front sight under its window
+  rifle: { yaw: 0, length: 0.92, grip: [0.3, 0.42], barrel: 0.8, support: 0.68, drop: /bullet|shell|ammo/i, sight: { x: -0.008, y: 0.204, redDot: { ahead: 0.1, seat: 0.134 } } },
   sniper: { yaw: Math.PI / 2, length: 1.2, grip: [0.3, 0.3], barrel: 0.62, support: 0.56, drop: /bullet/i },
-  pistol: { yaw: Math.PI / 2, length: 0.23, grip: [0.2, 0.36], barrel: 0.85, support: 0.24, drop: /_b$|magazine|bullet/i },
+  pistol: { yaw: Math.PI / 2, length: 0.23, grip: [0.2, 0.36], barrel: 0.85, support: 0.24, drop: /_b$|magazine|bullet/i, sight: { x: 0, y: 0.0855 } },
 } satisfies Record<string, GunShape>;
 export type GunId = keyof typeof GUNS;
 
@@ -30,7 +39,7 @@ export type GunId = keyof typeof GUNS;
  * `muzzle` and `support` are metres ahead of the grip, `barrel` metres above it. `spares` are the dropped
  * parts of the file, such as a loose magazine, at the same scale: a reload may pick them up.
  */
-export interface Gun { model: THREE.Group; spares: THREE.Group; muzzle: number; barrel: number; support: number }
+export interface Gun { model: THREE.Group; spares: THREE.Group; muzzle: number; barrel: number; support: number; sight?: GunShape['sight'] }
 export interface Assets {
   soldier: THREE.Object3D;
   clips: THREE.AnimationClip[];
@@ -64,7 +73,10 @@ function prepareGun(raw: THREE.Object3D, shape: GunShape): Gun {
   for (const [o, parent] of extra) parent.add(o);
   turned.updateMatrixWorld(true);
   for (const [o] of extra) spares.attach(o);
-  return { model, spares, muzzle: size.z * (1 - shape.grip[0]), barrel: size.y * (shape.barrel - shape.grip[1]), support: size.z * (shape.support - shape.grip[0]) };
+  // added after the gun is measured, so that it never changes the gun's size
+  const sight = shape.sight;
+  if (sight?.redDot) model.add(redDotSight({ x: sight.x, axis: sight.y, ...sight.redDot }));
+  return { model, spares, sight, muzzle: size.z * (1 - shape.grip[0]), barrel: size.y * (shape.barrel - shape.grip[1]), support: size.z * (shape.support - shape.grip[0]) };
 }
 
 /**

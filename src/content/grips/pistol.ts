@@ -3,7 +3,7 @@ import type { Grip } from './types';
 /** One hand: the left only comes in to reload. */
 export const pistol: Grip = {
   hip: [0.18, -0.12, -0.44],
-  aim: [0, -0.1, -0.4],
+  aim: [0, -0.0855, -0.4],
   kick: 0.07,
   right: {
     wrist: [0.0597, 0.0212, 0.1081], fingers: [-0.24, -0.23, -0.94], palm: [-0.98, 0.04, 0.18], curl: 0.9,

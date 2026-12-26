@@ -95,6 +95,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     reveals.events(events, performance.now());
     for (const e of events) {
       if (e.type === 'shot') audio.shot(e.weapon, e.pos, ear());
+      if (e.type === 'shot' && e.by === myId) input.kick(e.weapon);
       if (e.type === 'explode') audio.explode(e.pos, ear());
       if (e.type === 'thump') audio.thump(throwables.get(e.kind).sound, e.pos, ear());
       if (e.type === 'pickup' && e.by === myId) audio.pickup();
@@ -200,11 +201,11 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const view = { toss: toss ?? flick, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon, aiming, speed, reload: reloadDone, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
-      renderer.draw(view, players, myId, dt);
+      const sight = renderer.draw(view, players, myId, dt);
       // no name while dead or once the match is over
       nameTag(me.alive && !over ? aimedAt(eye, aimDir(look), players, myId, performance.now()) : null, renderer.camera);
       const sign = me.alive ? ammoSign({ gun: isGun(me.weapon), reloading: me.reloading, ammo: me.ammo, reserve: me.reserve }) : null;
-      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, scoped: aiming && me.weapon === 'sniper', sign, reloadDone, shooters: reveals.shooters(players, myId, performance.now()) });
+      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, sight, sign, reloadDone, shooters: reveals.shooters(players, myId, performance.now()) });
     }
     requestAnimationFrame(frame);
   };

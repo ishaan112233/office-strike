@@ -2,6 +2,7 @@
  * How a bot points its gun. It turns no faster than a hand could, starts off the mark and settles with
  * time, so how well it shoots comes from its skill and not from knowing where everyone is.
  */
+import { zeroPitch } from '../core/ballistics';
 import { GRAVITY } from '../core/constants';
 import type { Vec3, WeaponDef } from '../core/types';
 import { distance, wrap, yawTowards } from './senses';
@@ -62,7 +63,8 @@ export function createAim(skill: Skill, random: () => number) {
       // a target running across is harder to follow
       const across = Math.abs(vel.x * Math.cos(aimed.yaw) - vel.z * Math.sin(aimed.yaw));
       const worse = 1 + (across / 6) * (1.2 - skill.lead);
-      return { yaw: aimed.yaw + error.yaw * worse, pitch: aimed.pitch + error.pitch * worse };
+      // the gun already points up by its zero, so the view is aimed that much lower
+      return { yaw: aimed.yaw + error.yaw * worse, pitch: aimed.pitch - zeroPitch(weapon) + error.pitch * worse };
     },
     turn(to: Angles, dt: number): void {
       const most = skill.turnRate * dt;

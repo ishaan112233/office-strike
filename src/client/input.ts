@@ -1,6 +1,8 @@
 import { GRENADE_IDS } from '../content/grenades';
 import { weapons } from '../content/weapons';
+import { AIMED_RECOIL } from '../content/weapons/handling';
 import { handKinds } from '../core/hand';
+import { createRecoil } from '../core/recoil';
 import type { InputCmd, PlayerSnapshot } from '../core/types';
 import { createAim } from './aim';
 import { grenadeAction, weaponAction } from './controls/actions';
@@ -11,11 +13,15 @@ import { settings } from './settings';
 import { createWeaponSelect } from './weaponSelect';
 
 const SENSITIVITY = 0.0022;
+const MAX_PITCH = 1.55;
+const level = (pitch: number) => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
 
 export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   const down = new Set<string>(); // the bound keys and mouse buttons held now
   let yaw = 0;
   let pitch = 0;
+  const recoil = createRecoil();
+  let settledAt = performance.now();
   const aim = createAim();
   const hands = weapons.all().length; // the slot after the last gun: a grenade or a throwable
   const item = createItemSelect();
@@ -36,6 +42,13 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   const isGrenade = (id: string) => GRENADE_IDS.includes(id);
   /** sights are for guns */
   const sighting = () => !inHands() && aim.active();
+  /** where the player sees, which is where a shot fired now would go: their aim, pushed by the recoil */
+  const look = () => {
+    const now = performance.now();
+    recoil.step((now - settledAt) / 1000);
+    settledAt = now;
+    return { yaw: yaw + recoil.yaw, pitch: level(pitch + recoil.pitch), aiming: sighting() };
+  };
   /** switching away puts the item back without throwing it */
   const settle = () => { if (!inHands()) winding = false; };
 
@@ -103,15 +116,21 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   addEventListener('mousemove', (e) => {
     if (!locked()) return;
     const speed = SENSITIVITY * settings.sensitivity * (sighting() ? 0.45 : 1);
-    yaw -= e.movementX * speed;
-    pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * speed));
+    const own = recoil.counter({ yaw: -e.movementX * speed, pitch: -e.movementY * speed });
+    yaw += own.yaw;
+    pitch = level(pitch + own.pitch);
   });
 
   const axis = (plus: string, minus: string) => Number(held(plus)) - Number(held(minus));
 
   return {
     locked,
-    look: () => ({ yaw, pitch, aiming: sighting() }),
+    look,
+    /** the host says a shot of mine has gone off */
+    kick(weaponId: string): void {
+      look(); // bring the last kick up to date first
+      recoil.kick(weapons.get(weaponId).recoil, sighting() ? AIMED_RECOIL : 1);
+    },
     /** what the host says the player carries. Running out of rounds in every gun brings out the items. */
     carry(me: Pick<PlayerSnapshot, 'grenades' | 'items' | 'gunsEmpty'>): void {
       const chosen = item.current();
@@ -129,6 +148,7 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
     face(angle: number): void {
       yaw = angle;
       pitch = 0;
+      recoil.reset();
       weapon.reset(); // a fresh spawn starts with the chosen weapon
       tossing = ''; // a key held through death must not throw the new life's grenade
       winding = false;
@@ -141,11 +161,12 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
     command(seq: number, viewTimeMs: number): InputCmd {
       const fire = !inHands() && (held('fire') || clicked); // winding up a throw is not firing
       clicked = false;
+      const view = look();
       const cmd = {
         seq,
         viewTimeMs,
-        yaw,
-        pitch,
+        yaw: view.yaw,
+        pitch: view.pitch,
         moveX: axis('right', 'left'),
         moveZ: axis('forward', 'back'),
         sprint: !held('walk'), // running is the normal pace

@@ -2,6 +2,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { throwables } from '../../src/content/throwables';
 import { weapons } from '../../src/content/weapons';
 import { grenades } from '../../src/content/grenades';
+import { EYE } from '../../src/core/constants';
 import { createMatch } from '../../src/core/match';
 import { createMover, type Mover } from '../../src/core/movement';
 import type { MatchEvent } from '../../src/core/types';
@@ -102,4 +103,16 @@ it('keeps a quick tap when a burst of late inputs overflows the queue', () => {
   for (let seq = 1; seq <= 12; seq++) match.applyInput('a', cmd({ seq, pitch: 1, fire: seq === 2 }));
   for (let i = 0; i < 12; i++) match.tick(1 / 60);
   expect(match.snapshot().players[0]!.ammo).toBe(29);
+});
+it.each(['rifle', 'sniper', 'pistol'])('a level %s shot hits where the sight points at its zero distance', (id) => {
+  const weapon = weapons.get(id);
+  const wall = { center: { x: 0, y: 2, z: -weapon.zeroM - 0.5 }, size: { x: 4, y: 4, z: 1 } };
+  const match = createMatch({ map: { ...flatMap, boxes: [...flatMap.boxes, wall], spawns: [{ x: 0, y: 0, z: 0 }] }, mover, weapons, grenades, throwables });
+  match.addPlayer('a', 'A', id);
+  const slot = weapons.all().indexOf(weapon);
+  match.applyInput('a', cmd({ fire: true, slot }));
+  const events = Array.from({ length: 60 }, () => match.tick(1 / 60)).flat();
+  const impact = events.flatMap((e) => (e.type === 'impact' ? [e] : []))[0]!;
+  expect(impact.pos.z).toBeCloseTo(-weapon.zeroM, 1);
+  expect(Math.abs(impact.pos.y - EYE.stand)).toBeLessThan(0.02);
 });

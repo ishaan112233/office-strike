@@ -4,16 +4,21 @@ import { gripFor } from '../../content/grips';
 import type { Grip, HandGrip } from '../../content/grips/types';
 import { reloadFor } from '../../content/reloads';
 import type { Triple } from '../../content/reloads/types';
+import { AIMED_RECOIL } from '../../content/weapons/handling';
 import { createArms, type HandPose } from './arms';
 import type { Assets, GunId } from './assets';
 import { RUN_TURN_RAD, runsWithGunDown } from './pose';
 import { createReloadRig, type Holding, type ReloadRig } from './reload/rig';
+import { aimPose } from './sights/aimPose';
+import { redDotGlass } from './sights/redDot';
 
 /** a throwable, held up in the right hand */
 const ITEM_HOLD = { hip: [0.18, -0.17, -0.48], aim: [0.18, -0.17, -0.48], kick: 0 } as const;
 /** items are drawn large in the world so they can be seen; this close to the eye they are not */
 const HELD_SCALE = 0.55;
 const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+/** how far up a gun must be before its sight can be looked through */
+const SIGHTED = 0.9;
 
 const vector = ([x, y, z]: Triple) => at(x, y, z);
 /** the left hand when the thing needs only one: below and behind the view */
@@ -94,6 +99,7 @@ export function createViewModel(assets: Assets, high = true) {
     if (isGun(next)) {
       const gun = assets.guns[next];
       const model = shade(gun.model.clone());
+      if (gun.sight?.redDot) model.add(redDotGlass({ x: gun.sight.x, axis: gun.sight.y, ahead: gun.sight.redDot.ahead }));
       const held = holding(assets.arms, gripFor(next), gun.support);
       return { objects: [model, held.arms.group], reload: createReloadRig(reloadFor(next), model, shade(gun.spares.clone()), held) };
     }
@@ -125,6 +131,8 @@ export function createViewModel(assets: Assets, high = true) {
   return {
     scene,
     camera,
+    /** true once the gun is up and its sight is in front of the eye */
+    sighted: (): boolean => aimed > SIGHTED,
     fire(): void {
       if (id === null) return;
       kick = 1;
@@ -152,18 +160,22 @@ export function createViewModel(assets: Assets, high = true) {
       bob += dt * (s.speed > 0.3 ? 4 + s.speed : 1.2);
       sinceShot += dt;
       const sway = (s.speed > 0.3 ? 0.004 + s.speed * 0.0016 : 0.0015) * (1 - aimed * 0.85);
-      const { hip, aim, kick: strength } = isGun(id!) || id! in assets.grenades ? gripFor(id!) : ITEM_HOLD;
+      const pose = isGun(id!) || id! in assets.grenades ? gripFor(id!) : ITEM_HOLD;
+      const { hip, kick: strength } = pose;
+      const aim = aimPose(pose, isGun(id!) ? assets.guns[id!].sight : undefined);
+      // the gun jumps as much less while aiming as the view does
+      const shove = kick * strength * (1 - aimed * (1 - AIMED_RECOIL));
       const mix = (i: number) => hip[i]! + (aim[i]! - hip[i]!) * aimed;
       const [dx, dy, dz] = reloading?.move ?? [0, 0, 0];
       const [rx, ry, rz] = reloading?.turn ?? [0, 0, 0];
       rig.position.set(
         mix(0) + Math.cos(bob) * sway + dx,
-        mix(1) + Math.abs(Math.sin(bob)) * sway - swap * 0.25 - lowered * 0.17 + kick * strength * 0.15 + dy,
-        mix(2) + kick * strength + dz,
+        mix(1) + Math.abs(Math.sin(bob)) * sway - swap * 0.25 - lowered * 0.17 + shove * 0.15 + dy,
+        mix(2) + shove + dz,
       );
       // a run turns the gun aside, but not while the hands are busy reloading it
       const sprinting = runsWithGunDown(s.speed, sinceShot) && !s.aiming && s.reload === null ? 1 : 0;
-      rig.rotation.set(kick * strength * 1.6 + rx, sprinting * RUN_TURN_RAD + (1 - aimed) * 0.11 + ry, rz);
+      rig.rotation.set(shove * 1.6 + rx, sprinting * RUN_TURN_RAD + (1 - aimed) * 0.11 + ry, rz);
       camera.aspect = s.aspect;
       camera.updateProjectionMatrix();
     },

@@ -1,6 +1,6 @@
 import { weapons } from '../content/weapons';
 import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
-import type { MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
+import type { MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } from '../core/types';
 import { kdRatio, rank } from '../core/ranking';
 import { hint } from './controls/keys';
 import type { Assets, GunId } from './scene/assets';
@@ -120,7 +120,7 @@ export function createHud(map: MapDef, assets: Assets) {
       byId('direction').style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
       flash(byId('direction'));
     },
-    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null; shooters: Shooter[] }): void {
+    frame(x: number, z: number, yaw: number, view: { sight: SightDef['kind'] | null; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null; shooters: Shooter[] }): void {
       // why the gun will not fire, right where the player is looking
       const sign = byId('gunSign');
       sign.hidden = view.sign === null;
@@ -129,7 +129,8 @@ export function createHud(map: MapDef, assets: Assets) {
       sign.style.setProperty('--done', String(view.reloadDone ?? 0));
       byId('loot').hidden = !view.loot;
       if (view.loot) byId('loot').textContent = `Press ${hint('loot')} to loot`;
-      byId('scope').hidden = !view.scoped;
+      byId('scope').hidden = view.sight !== 'scope';
+      byId('redDot').hidden = view.sight !== 'dot';
       byId('cross').hidden = view.aiming;
       byId('cross').style.setProperty('--gap', `${6 + view.speed * 2.5}px`);
       minimap(x, z, yaw, view.shooters);

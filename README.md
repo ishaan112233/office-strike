@@ -27,7 +27,16 @@ uses the bullet hit shapes and walls, so it never shows a hidden player. Both ar
 player's own machine from what the host already sends.
 
 Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus its model and hold
-pose in `src/client/scene` (`assets.ts`, `viewModel.ts`). Add a map: a file in `src/content/maps` and a
+pose in `src/client/scene` (`assets.ts`, `viewModel.ts`).
+
+Tune a gun in its own file in `src/content/weapons`. `recoil.pattern` is the kick of each shot in degrees
+as [up, right], `repeatFrom` where a long spray loops, `vary` the random share, and `holdSec`,
+`recoverRate` and `resetSec` how the view settles. `zeroM` is the distance at which the bullet meets the
+sight line. `sight` is `dot`, `scope` or `iron`, with how far it zooms. How much aiming cuts recoil is one
+setting for all guns: `AIMED_RECOIL` in `handling.ts`. Recoil is an offset on the player's own view
+(`src/core/recoil.ts`), so a shot always goes to the middle of the screen; bots feel the same kick and
+pull back against `recoilControl` of it (`src/content/difficulties`). Where a gun's sights are on its
+model, and the red dot sight on it, are its `sight` line in `GUNS` (`src/client/scene/assets.ts`). Add a map: a file in `src/content/maps` and a
 line in its `index.ts`.
 
 The menu shows the map picked in Create room. Its camera ring is worked out from the map's boxes

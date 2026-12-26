@@ -1,4 +1,4 @@
-import { stepBullet, type Projectile } from './ballistics';
+import { stepBullet, zeroPitch, type Projectile } from './ballistics';
 import { ITEM_WAIT_SEC, LOOT_HEALTH, MATCH_SEC, MAX_HEALTH, MAX_ITEMS, MAX_REWIND_MS, RESPAWN_SEC, THROW_WAIT_SEC } from './constants';
 import { createHistory } from './history';
 import { createBoxIndex } from './boxIndex';
@@ -149,7 +149,8 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
   }
 
   function fire(p: Player, weapon: WeaponDef, cmd: InputCmd, events: MatchEvent[]): void {
-    const dir = aimDir(cmd);
+    // the gun points a hair above the sight line, so the bullet meets it at the gun's zero distance
+    const dir = aimDir({ yaw: cmd.yaw, pitch: cmd.pitch + zeroPitch(weapon) });
     const speed = weapon.muzzleSpeed;
     const pos = bodyPoints(p.body.pos, p.body.crouched).eye;
     bullets.push({

@@ -3,8 +3,10 @@
  * same input a person's keyboard and mouse would send, so the match treats it like any other player.
  */
 import type { Near } from '../core/boxIndex';
+import { AIMED_RECOIL } from '../content/weapons/handling';
 import { EYE, HEAD_RADIUS, HEIGHT } from '../core/constants';
 import { predictPath, type Grenades } from '../core/grenades';
+import { createRecoil } from '../core/recoil';
 import { predictThrow, type Throwables } from '../core/throwables';
 import type { InputCmd, MatchEvent, PlayerId, PlayerSnapshot, Snapshot, Vec3, WeaponDef } from '../core/types';
 import { anglesTo, createAim, type Angles } from './aim';
@@ -35,12 +37,16 @@ const LINED_UP = 0.06;
 const SPRINT_FROM_M = 4;
 const JUMP_GAP_SEC = 0.5;
 const HEARD_ERROR_M = 4;
+/** an enemy farther than this is worth looking through the sights for, which steadies the gun */
+const SIGHTS_FROM_M = 12;
 
 export function createBot({ id, skill, primary, kit, random }: { id: PlayerId; skill: Skill; primary: string; kit: Kit; random: () => number }) {
   const { weapons } = kit;
   const home = Math.max(0, weapons.findIndex((w) => w.id === primary));
   const memory = createMemory();
   const aim = createAim(skill, random);
+  const recoil = createRecoil(random);
+  let sighted = false;
   const walker = createWalker(kit.planner);
   const behaviours = BEHAVIOURS.map((make) => make());
   const empty = new Set<number>();
@@ -67,6 +73,8 @@ export function createBot({ id, skill, primary, kit, random }: { id: PlayerId; s
     fresh = true;
     empty.clear();
     walker.stop();
+    recoil.reset();
+    sighted = false;
     memory.contacts.clear();
     memory.noise = memory.threat = memory.danger = null;
     memory.blindUntil = 0;
@@ -168,8 +176,10 @@ export function createBot({ id, skill, primary, kit, random }: { id: PlayerId; s
       else if (stride.x || stride.z) want = { yaw: Math.atan2(-stride.x, -stride.z), pitch: 0 };
       if (stride.climbYaw !== null) want = { yaw: stride.climbYaw, pitch: 0 };
       aim.turn(want, dt);
+      recoil.step(dt);
 
-      let yaw = aim.yaw;
+      // where the bot really looks: its own aim, pushed by the recoil it has not pulled back against
+      let yaw = wrap(aim.yaw + recoil.yaw);
       let jump = false;
       if (now >= jumpAt && me.grounded) {
         if (stride.climbYaw !== null && Math.abs(wrap(stride.climbYaw - yaw)) < LINED_UP) {
@@ -197,13 +207,14 @@ export function createBot({ id, skill, primary, kit, random }: { id: PlayerId; s
         else toss = true;
         lob = null;
       }
+      sighted = !!contact?.visible && !!gun && (!gun.automatic || distance(eye, contact.pos) > SIGHTS_FROM_M);
       return {
         seq: ++seq,
-        moveX, moveZ, yaw, pitch: aim.pitch,
+        moveX, moveZ, yaw, pitch: aim.pitch + recoil.pitch,
         sprint: !target && stride.far > SPRINT_FROM_M && moveZ > 0.85,
         crouch: !!plan.crouch,
         fire,
-        aim: !!contact?.visible && !!gun && !gun.automatic,
+        aim: sighted,
         reload: !!plan.reload && !!gun && me.ammo < gun.magSize,
         slot: hands ? weapons.length : slot,
         item, toss, grenade,
@@ -214,6 +225,10 @@ export function createBot({ id, skill, primary, kit, random }: { id: PlayerId; s
     },
 
     hear(event: MatchEvent, me: PlayerSnapshot, snap: Snapshot, now: number): void {
+      if (event.type === 'shot' && event.by === id) {
+        const fired = weapons.find((w) => w.id === event.weapon);
+        if (fired) recoil.kick(fired.recoil, (sighted ? AIMED_RECOIL : 1) * (1 - skill.recoilControl));
+      }
       if ((event.type === 'shot' && event.by !== id) || event.type === 'explode') {
         const away = distance(me.pos, event.pos);
         // the latest nearby noise wins over an older, farther one

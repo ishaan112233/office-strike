@@ -26,7 +26,11 @@ export interface HandGrip {
 }
 
 export interface Grip {
-  /** where the grip is in view, from the hip and aiming, and how far a shot throws it back */
+  /**
+   * where the grip is in view, from the hip and aiming, and how far a shot throws it back. A gun with a
+   * sight line (`GUNS` in client/scene/assets.ts) takes only the last number of `aim`, its distance: the
+   * other two come from the sight line, so that the sights sit on the middle of the screen
+   */
   hip: Triple;
   aim: Triple;
   kick: number;

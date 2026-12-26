@@ -15,6 +15,8 @@ export interface Skill {
   settleSec: number;
   /** share of bullet drop and target movement the bot allows for, 0..1 */
   lead: number;
+  /** share of a gun's recoil the bot pulls back against, 0..1, as a player learns to */
+  recoilControl: number;
   /** how often it goes for the head */
   headShare: number;
   /** shots in one burst, and the pause after it */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { weapons } from '../content/weapons';
 import { EYE } from '../core/constants';
-import type { Body, MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
+import type { Body, MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } from '../core/types';
 import type { Assets } from './scene/assets';
 import { createEffects } from './scene/effects';
 import { createGl, fitToCanvas } from './scene/gl';
@@ -8,11 +9,15 @@ import { createArc } from './scene/arc';
 import { createLootBags } from './scene/lootBags';
 import { createGrenadeProps, createItemProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
+import { createScopeBlur } from './scene/sights/scopeBlur';
 import { createViewModel } from './scene/viewModel';
 import type { Look } from './scene/look';
 import { createWorld } from './scene/world';
 
 export const BASE_FOV = 78;
+/** the scope's circle, as a share of the screen's shorter side; #scope in index.html draws its rim there */
+export const SCOPE_RADIUS = 0.4;
+const sightOf = (id: string): SightDef | undefined => weapons.all().find((w) => w.id === id)?.sight;
 export interface View {
   me: Body;
   yaw: number;
@@ -41,6 +46,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
     gun.scene.environment = look.sky;
     gun.scene.environmentIntensity = 0.5;
   }
+  const scopeBlur = createScopeBlur(renderer);
   const effects = createEffects(world.scene);
   const arc = createArc(world.scene);
   const syncGrenades = createGrenadeProps(world.scene, assets.grenades);
@@ -116,7 +122,8 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         }
       }
     },
-    draw(view: View, players: PlayerSnapshot[], id: string, dt: number): void {
+    /** returns what the player is looking through now, so the screen can draw its reticle */
+    draw(view: View, players: PlayerSnapshot[], id: string, dt: number): SightDef['kind'] | null {
       myId = id;
       const aspect = fitToCanvas(renderer, camera);
       const eye = view.alive ? (view.me.crouched ? EYE.crouch : EYE.stand) : 0.5;
@@ -125,13 +132,16 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       const height = Math.abs(camera.position.y - y) > 2 ? y : camera.position.y + (y - camera.position.y) * Math.min(1, dt * 18);
       camera.position.set(view.me.pos.x, height, view.me.pos.z);
       camera.rotation.set(view.pitch, view.yaw, view.alive ? 0 : 0.35);
-      const fov = view.aiming ? (view.weapon === 'sniper' ? 18 : 58) : BASE_FOV;
+      const sight = view.aiming ? sightOf(view.weapon) : undefined;
+      const fov = sight?.fov ?? BASE_FOV;
+      // through a sight the eye is exactly where the shot starts, with no easing behind a jump or a step
+      if (sight) camera.position.y = y;
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 14);
       camera.updateProjectionMatrix();
 
       world.look(camera);
       world.follow(camera, dt, [...syncSoldiers(players, dt), ...flying], lying);
-      const scoped = view.aiming && view.weapon === 'sniper';
+      const scoped = sight?.kind === 'scope';
       gun.update({ ...view, aspect }, dt);
       if (flashAtMuzzle) {
         camera.updateMatrixWorld();
@@ -142,12 +152,16 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       arc.show(view.toss ?? null, view.yaw);
       renderer.clear();
       renderer.render(world.scene, camera);
-      if (view.alive && !scoped) {
+      if (scoped) scopeBlur.draw(SCOPE_RADIUS);
+      else if (view.alive) {
         renderer.clearDepth();
         renderer.render(gun.scene, gun.camera);
       }
+      if (!view.alive || !sight) return null;
+      return scoped || gun.sighted() ? sight.kind : null;
     },
     dispose(): void {
+      scopeBlur.dispose();
       renderer.dispose();
     },
   };
