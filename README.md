@@ -1,4 +1,4 @@
-# fps-shooting (Deckfall)
+# Office Strike
 
 LAN browser FPS. The host's browser runs the match; a Cloudflare Worker serves the page and room codes.
 

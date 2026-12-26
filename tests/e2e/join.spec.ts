@@ -106,6 +106,8 @@ test('a wrong code gives a clear message', async ({ page }) => {
 
 test('a changed key is shown, saved, and still there after a reload', async ({ page }) => {
   await page.goto('/');
+  await expect(page).toHaveTitle('Office Strike');
+  await expect(page.locator('.brand')).toHaveText('OFFICE STRIKE');
   await page.click('[data-open="controls"]');
   const box = (action: string, slot = 0) => page.locator(`[data-action="${action}"][data-slot="${slot}"]`);
   await expect(box('jump')).toHaveText('Space');
