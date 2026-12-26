@@ -44,14 +44,15 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
     const now = (await player(host, 'Gus'))!.pos;
     return Math.hypot(now.x - before.x, now.z - before.z);
   };
+  // keys only move the player once the game has the mouse
+  await guest.click('#resume');
+  await expect(guest.locator('#menu')).toBeHidden();
   // held until the player has moved: software rendering makes the pace uneven
   await guest.keyboard.down('KeyW');
   await expect.poll(walked, { timeout: 150_000 }).toBeGreaterThan(2);
   await guest.keyboard.up('KeyW');
 
   // aiming at the other player and firing uses up ammo and is reported to both
-  await guest.click('#resume');
-  await expect(guest.locator('#menu')).toBeHidden();
   await guest.mouse.down();
   await guest.waitForTimeout(600);
   await guest.mouse.up();
@@ -101,4 +102,32 @@ test('a wrong code gives a clear message', async ({ page }) => {
   await page.fill('#code', 'ZZZZZZ');
   await page.click('#join');
   await expect(page.locator('#status')).toHaveText('No room with that code.');
+});
+
+test('a changed key is shown, saved, and still there after a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.click('[data-open="controls"]');
+  const box = (action: string, slot = 0) => page.locator(`[data-action="${action}"][data-slot="${slot}"]`);
+  await expect(box('jump')).toHaveText('Space');
+  // a key already in use changes places
+  await box('crouch').click();
+  await page.keyboard.press('KeyQ');
+  await expect(box('crouch')).toHaveText('Q');
+  await expect(box('aim')).toHaveText('C');
+  await expect(page.locator('#keyNote')).toContainText('moved here');
+  // mouse buttons: click the waiting box with the button wanted
+  await box('jump').click();
+  await box('jump').click({ button: 'right' });
+  await expect(box('jump')).toHaveText('Right click');
+  await box('reload', 1).click();
+  await box('reload', 1).click();
+  await expect(box('reload', 1)).toHaveText('Left click');
+  await expect(box('fire')).toHaveText('R');
+  await page.reload();
+  await page.click('[data-open="controls"]');
+  await expect(box('crouch')).toHaveText('Q');
+  await expect(box('jump')).toHaveText('Right click');
+  await page.click('#keyReset');
+  await expect(box('crouch')).toHaveText('C');
+  await expect(box('fire')).toHaveText('Left click');
 });

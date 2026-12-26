@@ -112,7 +112,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       pending = pending.filter((c) => c.seq > me.lastSeq);
       const server = { pos: me.pos, velY: me.velY, crouched: me.crouched, grounded: me.grounded, climb: me.climb };
       body = me.alive ? reconcile(server, me.lastSeq, pending, mover, 1 / TICK_HZ) : server;
-      hud.update(msg.snap, me, input.held('Tab'));
+      hud.update(msg.snap, me, input.held('scoreboard'));
     }
   });
   link.onClose(() => {

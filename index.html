@@ -22,7 +22,13 @@
   button:disabled { opacity: .5; }
   .row { display: flex; gap: 8px; } .row > * { flex: 1; min-width: 0; }
   label { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-  table.keys td { padding: 3px 18px 3px 0; } table.keys td:first-child { color: #ffb321; font-weight: 700; }
+  [data-panel="controls"] { width: min(520px, 92vw); }
+  .keylist { max-height: 48vh; overflow: auto; }
+  table.keys { width: 100%; border-collapse: collapse; font-size: 13px; } table.keys th { text-align: left; color: #9fb0bd; position: sticky; top: 0; background: #111920; }
+  table.keys td { padding: 2px 6px 2px 0; } table.keys td:first-child { color: #ffb321; font-weight: 700; }
+  table.keys button { width: 108px; padding: 3px 8px; text-align: center; font-size: 12px; white-space: nowrap; }
+  table.keys button.waiting { border-color: #ffb321; background: rgba(255,179,33,.3); }
+  .hint { margin: 0; color: #9fb0bd; font-size: 13px; } #keyNote { min-height: 20px; color: #ffd98a; font-size: 13px; }
   #status, #loading { min-height: 20px; color: #ffd98a; }
   #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000; font-weight: 600; z-index: 1; }
   #hud > * { position: absolute; }
@@ -88,7 +94,7 @@
     <div id="topbar" class="panel"><div id="clock"></div><div id="score"></div></div>
     <div id="health" class="panel"><div id="healthValue"></div><div class="bar"><div id="healthBar"></div></div></div>
     <div id="ammo" class="panel"><div id="grenades"></div><div id="weapon"></div><span id="ammoValue"></span> <span id="ammoMax"></span></div>
-    <div id="kills"></div><div id="banner"></div><div id="notice"></div><div id="loot" class="panel" hidden>Press E to loot</div>
+    <div id="kills"></div><div id="banner"></div><div id="notice"></div><div id="loot" class="panel" hidden></div>
     <div id="death" hidden><div id="deathBy"></div><div id="respawn"></div></div>
     <div id="board" hidden><h2 id="boardTitle"></h2><table><thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
@@ -135,14 +141,11 @@
 
     <section data-panel="controls" hidden>
       <h2>Controls</h2>
-      <table class="keys">
-        <tr><td>W A S D</td><td>Move</td></tr><tr><td>Shift + W</td><td>Sprint (no shooting)</td></tr>
-        <tr><td>Space</td><td>Jump, or climb the crate or ledge you face</td></tr><tr><td>C</td><td>Crouch</td></tr><tr><td>Mouse</td><td>Look</td></tr>
-        <tr><td>Left click</td><td>Fire</td></tr><tr><td>Q or right click</td><td>Hold to aim</td></tr>
-        <tr><td>E</td><td>Loot a bag</td></tr><tr><td>G / F</td><td>Hold to aim a damage / flash grenade, release to throw</td></tr><tr><td>R</td><td>Reload</td></tr><tr><td>1 / 2 / wheel</td><td>Main gun / pistol</td></tr>
-        <tr><td>Tab</td><td>Scoreboard</td></tr><tr><td>Esc</td><td>Pause menu</td></tr>
-      </table>
-      <button data-back>Back</button>
+      <p class="hint">Click a box to change a key. Keys are saved in this browser.</p>
+      <div class="keylist"><table class="keys"><thead><tr><th>Action</th><th>Key</th><th>Or</th></tr></thead><tbody id="keyRows"></tbody></table></div>
+      <div id="keyNote" role="status"></div>
+      <p class="hint">Mouse: look · Wheel: switch gun · Esc: pause menu</p>
+      <div class="row"><button id="keyReset">Reset keys</button><button data-back>Back</button></div>
     </section>
 
     <section data-panel="settings" hidden>

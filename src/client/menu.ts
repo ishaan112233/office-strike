@@ -2,6 +2,7 @@ import { DEFAULT_MAP, maps, PLAY_MAPS } from '../content/maps';
 import { PRIMARY_IDS } from '../content/weapons';
 import { JoinError } from '../net/clientPeer';
 import type { Link } from '../net/clientPeer';
+import { createControlsPanel } from './controls/panel';
 import { startGame, type Game } from './game';
 import { createRenderer } from './render';
 import { loadAssets } from './scene/assets';
@@ -37,6 +38,8 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-weapon]')) {
     for (const other of document.querySelectorAll<HTMLElement>('[data-weapon]')) other.classList.toggle('picked', other === button);
   });
 }
+
+createControlsPanel(byId('keyRows'), byId('keyNote'), byId('keyReset'));
 
 const mapPicker = byId<HTMLSelectElement>('map');
 mapPicker.append(...PLAY_MAPS.map((m) => new Option(m.name ?? m.id, m.id)));

@@ -1,15 +1,17 @@
+import { GRENADE_IDS } from '../content/grenades';
 import type { InputCmd } from '../core/types';
 import { createAim } from './aim';
+import { grenadeAction } from './controls/actions';
+import { actionFor } from './controls/bindings';
+import { keys } from './controls/keys';
 import { settings } from './settings';
 
 const SENSITIVITY = 0.0022;
-const GRENADE_KEYS: Record<string, string> = { KeyG: 'frag', KeyF: 'flash' };
 
 export function createInput(canvas: HTMLCanvasElement) {
-  const keys = new Set<string>();
+  const down = new Set<string>(); // the bound keys and mouse buttons held now
   let yaw = 0;
   let pitch = 0;
-  let firing = false;
   const aim = createAim();
   let slot = 0;
   let reload = false;
@@ -19,47 +21,58 @@ export function createInput(canvas: HTMLCanvasElement) {
   let jump = false;
   let clicked = false;
   const locked = () => document.pointerLockElement === canvas;
-  const release = () => { keys.clear(); firing = false; tossing = ''; aim.reset(); };
+  const held = (action: string) => keys.all()[action]?.some((code) => down.has(code)) ?? false;
+  const release = () => { down.clear(); tossing = ''; aim.reset(); };
   const select = (next: number) => {
     slot = next;
   };
 
-  canvas.addEventListener('click', () => void canvas.requestPointerLock());
-  addEventListener('keydown', (e) => {
-    keys.add(e.code);
-    if (e.code === 'KeyQ' && locked()) aim.hold(e.code, true);
-    if (e.code === 'Digit1') select(0);
-    if (e.code === 'Digit2') select(1);
-    if (e.code === 'KeyR') reload = true;
-    if (e.code === 'KeyE') use = true;
-    if (e.code === 'Space' && locked()) {
-      e.preventDefault(); // or a focused menu button would be pressed
-      if (!e.repeat) jump = true;
-    }
-    if (GRENADE_KEYS[e.code] && !e.repeat && locked()) tossing = GRENADE_KEYS[e.code]!;
-    if (e.code === 'Tab' && locked()) e.preventDefault();
-  });
-  addEventListener('keyup', (e) => {
-    keys.delete(e.code);
-    aim.hold(e.code, false);
-    // macOS sends no key-up for keys let go while Command is down, so let go of everything
-    if (e.key === 'Meta') release();
-    if (tossing && GRENADE_KEYS[e.code] === tossing) {
+  /** what happens the moment a key goes down; held actions are read each tick instead */
+  const onPress: Record<string, () => void> = {
+    fire: () => { clicked = true; }, // a click shorter than one tick must still fire
+    reload: () => { reload = true; },
+    loot: () => { use = true; },
+    jump: () => { jump = true; },
+    primary: () => select(0),
+    secondary: () => select(1),
+    ...Object.fromEntries(GRENADE_IDS.map((id) => [grenadeAction(id), () => { tossing = id; }])),
+  };
+  /** Returns true when the game used the key, so the browser should not. */
+  function press(code: string, repeat: boolean): boolean {
+    const action = locked() ? actionFor(keys.all(), code) : undefined;
+    if (!action) return false;
+    down.add(code);
+    if (action === 'aim') aim.hold(code, true);
+    if (!repeat) onPress[action]?.();
+    return true;
+  }
+  function letGo(code: string): void {
+    down.delete(code);
+    aim.hold(code, false);
+    if (tossing && actionFor(keys.all(), code) === grenadeAction(tossing) && !held(grenadeAction(tossing))) {
       grenade = tossing;
       tossing = '';
     }
+  }
+
+  canvas.addEventListener('click', () => void canvas.requestPointerLock());
+  addEventListener('keydown', (e) => {
+    if (press(e.code, e.repeat)) e.preventDefault(); // or Tab and Space would press menu buttons
+  });
+  addEventListener('keyup', (e) => {
+    letGo(e.code);
+    // macOS sends no key-up for keys let go while Command is down, so let go of everything
+    if (e.key === 'Meta') release();
   });
   addEventListener('blur', release);
   document.addEventListener('pointerlockchange', () => { if (!locked()) release(); });
   addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('mousedown', (e) => {
-    if (!locked()) return;
-    if (e.button === 0) firing = clicked = true;
-    if (e.button === 2) aim.hold('Mouse2', true);
+    if (press(`Mouse${e.button}`, false)) e.preventDefault(); // no middle button scrolling
   });
   addEventListener('mouseup', (e) => {
-    if (e.button === 0) firing = false;
-    if (e.button === 2) aim.hold('Mouse2', false);
+    if (locked() && e.button > 2) e.preventDefault(); // side buttons would leave the page
+    letGo(`Mouse${e.button}`);
   });
   addEventListener('wheel', (e) => { if (locked() && e.deltaY) select(e.deltaY > 0 ? 1 : 0); });
   addEventListener('mousemove', (e) => {
@@ -69,7 +82,7 @@ export function createInput(canvas: HTMLCanvasElement) {
     pitch = Math.max(-1.55, Math.min(1.55, pitch - e.movementY * speed));
   });
 
-  const axis = (plus: string, minus: string) => Number(keys.has(plus)) - Number(keys.has(minus));
+  const axis = (plus: string, minus: string) => Number(held(plus)) - Number(held(minus));
 
   return {
     locked,
@@ -80,22 +93,21 @@ export function createInput(canvas: HTMLCanvasElement) {
       slot = 0; // a fresh spawn starts with the main gun
       tossing = ''; // a key held through death must not throw the new life's grenade
     },
-    held: (code: string) => keys.has(code),
+    held,
     /** the grenade being aimed, or '' */
     tossing: () => tossing,
     command(seq: number, viewTimeMs: number): InputCmd {
-      // a click shorter than one tick must still fire
-      const fire = firing || clicked;
+      const fire = held('fire') || clicked;
       clicked = false;
       const cmd = {
         seq,
         viewTimeMs,
         yaw,
         pitch,
-        moveX: axis('KeyD', 'KeyA'),
-        moveZ: axis('KeyW', 'KeyS'),
-        sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-        crouch: keys.has('KeyC'),
+        moveX: axis('right', 'left'),
+        moveZ: axis('forward', 'back'),
+        sprint: held('sprint'),
+        crouch: held('crouch'),
         fire,
         reload,
         slot,

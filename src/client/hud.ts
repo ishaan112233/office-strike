@@ -1,6 +1,9 @@
+import { grenades } from '../content/grenades';
 import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
 import type { MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
 import { rank } from '../core/ranking';
+import { grenadeAction } from './controls/actions';
+import { hint } from './controls/keys';
 import { lootText } from './ui/lootText';
 import { createMinimap } from './ui/minimap';
 import { createResults } from './ui/results';
@@ -56,7 +59,9 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
       byId('ammoValue').textContent = me.reloading ? '--' : String(me.ammo);
       byId('ammoMax').textContent = `/ ${me.reserve}`;
       byId('weapon').textContent = me.reloading ? 'Reloading' : weaponName(me.weapon);
-      byId('grenades').textContent = `G damage ${me.grenades.frag ?? 0}   F flash ${me.grenades.flash ?? 0}`;
+      byId('grenades').textContent = grenades.all()
+        .map((g) => `${hint(grenadeAction(g.id))} ${g.name.replace(' grenade', '').toLowerCase()} ${me.grenades[g.id] ?? 0}`)
+        .join('   ');
       const left = Math.ceil(snap.remainingSec);
       byId('clock').textContent = clock(left);
       const best = ranked();
@@ -102,6 +107,7 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
     },
     frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean }): void {
       byId('loot').hidden = !view.loot;
+      if (view.loot) byId('loot').textContent = `Press ${hint('loot')} to loot`;
       byId('scope').hidden = !view.scoped;
       byId('cross').hidden = view.aiming;
       byId('cross').style.setProperty('--gap', `${6 + view.speed * 2.5}px`);
