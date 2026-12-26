@@ -43,8 +43,8 @@ function restore(actions: ActionDef[], saved: unknown): Bindings {
       return code;
     });
   const bindings: Bindings = {};
-  for (const { id } of actions) {
-    const codes = record[id];
+  for (const { id, formerly } of actions) {
+    const codes = record[id] ?? (formerly ? record[formerly] : undefined);
     if (isSaved(codes)) bindings[id] = claim(codes);
   }
   for (const { id, keys } of actions) bindings[id] ??= claim(keys);

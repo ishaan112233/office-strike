@@ -14,6 +14,7 @@ import { createMover } from '../core/movement';
 import type { Body, InputCmd, MatchEvent, Snapshot } from '../core/types';
 import { JoinError, type Link } from '../net/clientPeer';
 import { MAX_CMDS_PER_MSG } from '../protocol/messages';
+import { createAimTarget } from './aimTarget';
 import { createAudio } from './audio';
 import { createFrameGate } from './frameGate';
 import { createHud } from './hud';
@@ -21,6 +22,7 @@ import { createInput } from './input';
 import { interpolate } from './interpolation';
 import { reconcile } from './prediction';
 import { createRenderer } from './render';
+import { createReveals } from './reveals';
 import type { Assets } from './scene/assets';
 import { loadLook } from './scene/look';
 import { createReloadClock } from './scene/reload/clock';
@@ -28,6 +30,7 @@ import { cuesBetween } from './scene/reload/timeline';
 import { themeOf } from './scene/world';
 import { RESTING_FPS, settings } from './settings';
 import { ammoSign } from './ui/ammoSign';
+import { createNameTag } from './ui/nameTag';
 
 // below the 100 ms rewind limit, so there is room left for network and input delay
 const VIEW_DELAY_MS = 60;
@@ -62,6 +65,9 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   const input = createInput(canvas, weapons.all().findIndex((w) => w.id === primary));
   const audio = createAudio();
   const hud = createHud(map, assets);
+  const reveals = createReveals();
+  const aimedAt = createAimTarget(near);
+  const nameTag = createNameTag(document.getElementById('hud')!);
 
   const myId = welcome.id;
   let seq = 0;
@@ -86,6 +92,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   function onEvents(events: MatchEvent[]): void {
     renderer.events(events);
     hud.events(events);
+    reveals.events(events, performance.now());
     for (const e of events) {
       if (e.type === 'shot') audio.shot(e.weapon, e.pos, ear());
       if (e.type === 'explode') audio.explode(e.pos, ear());
@@ -194,8 +201,10 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
       renderer.draw(view, players, myId, dt);
+      // no name while dead or once the match is over
+      nameTag(me.alive && !over ? aimedAt(eye, aimDir(look), players, myId, performance.now()) : null, renderer.camera);
       const sign = me.alive ? ammoSign({ gun: isGun(me.weapon), reloading: me.reloading, ammo: me.ammo, reserve: me.reserve }) : null;
-      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, scoped: aiming && me.weapon === 'sniper', sign, reloadDone });
+      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, scoped: aiming && me.weapon === 'sniper', sign, reloadDone, shooters: reveals.shooters(players, myId, performance.now()) });
     }
     requestAnimationFrame(frame);
   };

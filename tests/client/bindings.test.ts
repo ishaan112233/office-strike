@@ -13,7 +13,7 @@ describe('default keys', () => {
   it('keeps the keys the game shipped with', () => {
     const keys = store();
     expect(actionFor(keys.all(), 'KeyW')).toBe('forward');
-    expect(keys.all().sprint).toEqual(['ShiftLeft', 'ShiftRight']);
+    expect(keys.all().walk).toEqual(['ShiftLeft', 'ShiftRight']);
     expect(keys.all().aim).toEqual(['KeyQ', 'Mouse2']);
     expect(keys.all().fire).toEqual(['Mouse0', '']);
   });
@@ -73,6 +73,14 @@ describe('saving', () => {
     expect(again.all().loot).toEqual(['KeyT', '']);
     again.reset();
     expect(store(storage).all().loot).toEqual(['KeyE', '']);
+  });
+  it('makes the key a player chose for sprint their walk key', () => {
+    const keys = store(memory('{"sprint":["KeyV",""]}'));
+    expect(keys.all().walk).toEqual(['KeyV', '']);
+    expect(keys.all().sprint).toBeUndefined();
+  });
+  it('keeps a walk key chosen since over an old sprint key', () => {
+    expect(store(memory('{"walk":["KeyB",""],"sprint":["KeyV",""]}')).all().walk).toEqual(['KeyB', '']);
   });
   it('ignores a damaged save', () => {
     expect(store(memory('{oops')).all().forward).toEqual(['KeyW', '']);

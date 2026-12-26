@@ -120,7 +120,7 @@ export function createHud(map: MapDef, assets: Assets) {
       byId('direction').style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
       flash(byId('direction'));
     },
-    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null }): void {
+    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null; shooters: Vec3[] }): void {
       // why the gun will not fire, right where the player is looking
       const sign = byId('gunSign');
       sign.hidden = view.sign === null;
@@ -132,7 +132,7 @@ export function createHud(map: MapDef, assets: Assets) {
       byId('scope').hidden = !view.scoped;
       byId('cross').hidden = view.aiming;
       byId('cross').style.setProperty('--gap', `${6 + view.speed * 2.5}px`);
-      minimap(x, z, yaw);
+      minimap(x, z, yaw, view.shooters);
     },
     /** white screen that clears slowly after a flash grenade */
     blind(seconds: number, strength: number): void {

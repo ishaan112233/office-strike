@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { reloadFor } from '../../content/reloads';
 import { createArms, type HandPose } from './arms';
 import type { Assets, GunId } from './assets';
-import { runsWithGunDown } from './pose';
+import { RUN_TURN_RAD, runsWithGunDown } from './pose';
 import { createReloadRig, type Holding, type ReloadRig } from './reload/rig';
 
 interface Hold { hip: [number, number, number]; aim: [number, number, number]; kick: number }
@@ -137,9 +137,9 @@ export function createViewModel(assets: Assets, high = true) {
         mix(1) + Math.abs(Math.sin(bob)) * sway - swap * 0.25 - lowered * 0.17 + kick * strength * 0.15 + dy,
         mix(2) + kick * strength + dz,
       );
-      // a sprint turns the gun aside, but not while the hands are busy reloading it
+      // a run turns the gun aside, but not while the hands are busy reloading it
       const sprinting = runsWithGunDown(s.speed, sinceShot) && !s.aiming && s.reload === null ? 1 : 0;
-      rig.rotation.set(kick * strength * 1.6 + rx, sprinting * 0.6 + (1 - aimed) * 0.11 + ry, rz);
+      rig.rotation.set(kick * strength * 1.6 + rx, sprinting * RUN_TURN_RAD + (1 - aimed) * 0.11 + ry, rz);
       camera.aspect = s.aspect;
       camera.updateProjectionMatrix();
     },
