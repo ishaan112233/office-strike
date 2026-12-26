@@ -87,6 +87,16 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
 test('a reload is shown until the gun can fire again, and a gun with nothing left says so', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // note each recording the game plays (the made-up noise buffer lasts a full second, the recordings are short)
+  await page.addInitScript(() => {
+    const heard: number[] = [];
+    Object.assign(window, { __heard: heard });
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+      if (this.buffer && this.buffer.duration < 0.6) heard.push(this.buffer.duration);
+      start.apply(this, args);
+    };
+  });
   await openPlay(page);
   await page.fill('[data-form="create"] [data-player-name]', 'Hana');
   await page.selectOption('#bots', '');
@@ -110,11 +120,16 @@ test('a reload is shown until the gun can fire again, and a gun with nothing lef
   await expect(sign).toBeHidden();
   await page.keyboard.press('Digit1');
   await expect(page.locator('#weapon')).toHaveText('Assault Rifle', { timeout: 150_000 });
+  await page.evaluate(() => (window as unknown as { __heard: number[] }).__heard.splice(0));
   await page.keyboard.press('KeyR');
   await expect(sign).toHaveText('Reloading', { timeout: 150_000 });
   await page.screenshot({ path: 'test-results/reloading.png' });
   await expect(sign).toBeHidden({ timeout: 150_000 });
   await expect(page.locator('#ammoValue')).toHaveText('30');
+  // magazine out, magazine in, handle back, handle forward: four different recordings
+  const heard = await page.evaluate(() => (window as unknown as { __heard: number[] }).__heard);
+  expect(new Set(heard.map((d) => d.toFixed(2))).size).toBeGreaterThanOrEqual(3);
+  expect(heard).toHaveLength(4);
 
   // the trigger held down until every round is spent
   await page.mouse.down();

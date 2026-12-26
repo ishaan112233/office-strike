@@ -40,8 +40,6 @@ export interface PartTrack {
   keys: MoveKey[];
 }
 
-export type FoleySound = 'magOut' | 'magIn' | 'rackBack' | 'rackForward' | 'boltOpen' | 'boltClose' | 'round';
-
 export interface ReloadClip {
   /** the whole gun with both arms, moved from how it is held */
   gun: MoveKey[];
@@ -49,5 +47,6 @@ export interface ReloadClip {
   left: HandKey[];
   /** left out: the right hand never leaves the grip */
   right?: HandKey[];
-  sounds: readonly { at: number; play: FoleySound }[];
+  /** recordings, by file name in public/assets/sounds/reload, each started at its moment */
+  sounds: readonly { at: number; play: string }[];
 }

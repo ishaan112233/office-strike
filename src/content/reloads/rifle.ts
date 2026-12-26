@@ -44,5 +44,8 @@ export const rifle: ReloadClip = {
     { at: 0.98 }, { at: 1 },
   ],
   right: [{ at: 0 }, onGrip(0.14), onGrip(0.9), { at: 1 }],
-  sounds: [{ at: 0.27, play: 'magOut' }, { at: 0.68, play: 'magIn' }, { at: 0.83, play: 'rackBack' }, { at: 0.89, play: 'rackForward' }],
+  sounds: [
+    { at: 0.25, play: 'rifle-mag-out' }, { at: 0.65, play: 'rifle-mag-in' },
+    { at: 0.815, play: 'rifle-handle-back' }, { at: 0.87, play: 'rifle-handle-forward' },
+  ],
 };

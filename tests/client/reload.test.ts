@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createReloadClock } from '../../src/client/scene/reload/clock';
 import { cuesBetween, sampleHand, sampleMove, type HandValues } from '../../src/client/scene/reload/timeline';
 import { ammoSign } from '../../src/client/ui/ammoSign';
-import { DEFAULT_RELOAD, reloadFor } from '../../src/content/reloads';
+import { DEFAULT_RELOAD, reloadFor, reloadSounds } from '../../src/content/reloads';
 import type { MoveKey } from '../../src/content/reloads/types';
 import { weapons } from '../../src/content/weapons';
 
@@ -97,6 +97,38 @@ describe.each(weapons.all().map((w) => w.id))('%s reload', (id) => {
     const clip = reloadFor(id);
     const held = [...clip.left, ...(clip.right ?? [])].flatMap((k) => (k.on ? [k.on] : []));
     for (const name of held) expect(clip.parts.map((p) => p.name)).toContain(name);
+  });
+});
+
+/** a recording's loudness over time, read straight from the .wav file */
+const recording = (name: string) => {
+  const file = readFileSync(`public/assets/sounds/reload/${name}.wav`);
+  const rate = file.readUInt32LE(24);
+  const from = file.indexOf('data') + 8;
+  const samples = Array.from({ length: (file.length - from) >> 1 }, (_, i) => Math.abs(file.readInt16LE(from + i * 2)) / 32768);
+  return { channels: file.readUInt16LE(22), seconds: samples.length / rate, peak: Math.max(...samples), heardAt: samples.findIndex((v) => v > 0.1) / rate };
+};
+
+describe('reload sounds', () => {
+  const guns = weapons.all().map((w) => w.id);
+
+  it('are recordings, one file each, short and heard as soon as they are played', () => {
+    for (const name of reloadSounds()) {
+      expect(existsSync(`public/assets/sounds/reload/${name}.wav`), name).toBe(true);
+      const sound = recording(name);
+      expect(sound.channels, name).toBe(1);
+      expect(sound.seconds, name).toBeLessThan(0.6);
+      expect(sound.peak, name).toBeGreaterThan(0.5);
+      expect(sound.heardAt, name).toBeGreaterThanOrEqual(0);
+      expect(sound.heardAt, name).toBeLessThan(0.15); // or the click comes after the part has moved
+    }
+  });
+
+  it('are not shared between guns, and are credited', () => {
+    const all = guns.flatMap((id) => [...new Set(reloadFor(id).sounds.map((s) => s.play))]);
+    expect(all.length).toBe(new Set(all).size);
+    const credits = readFileSync('public/assets/LICENSES.md', 'utf8');
+    for (const name of reloadSounds()) expect(credits, name).toContain(name);
   });
 });
 

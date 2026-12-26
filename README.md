@@ -35,7 +35,8 @@ own throwing range or to make bots run from it.
 
 Give a gun its own reload: a file in `src/content/reloads` and one entry in its `index.ts`. It is plain
 data (`types.ts`): where the gun, its parts and both hands are at moments from 0 to 1, and which sounds
-play. It is stretched over the weapon's `reloadSec`, so it always ends when the gun can fire again. A gun
+play. Sounds are short mono recordings in `public/assets/sounds/reload`, named for the move they go with
+(add the licence to `public/assets/LICENSES.md`). The clip is stretched over the weapon's `reloadSec`, so it always ends when the gun can fire again. A gun
 without one gets `plain.ts` in the game, but `tests/client/reload.test.ts` fails until it has its own, or
 if it names a part that the gun's GLB does not have.
 

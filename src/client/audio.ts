@@ -1,5 +1,5 @@
-/** All sounds are made in code with WebAudio: no files to download or license. */
-import type { FoleySound } from '../content/reloads/types';
+/** Sounds are made in code with WebAudio, except reloads, which are recordings (see public/assets/LICENSES.md). */
+import { reloadSounds } from '../content/reloads';
 import type { ThrowableDef } from '../core/throwables';
 import type { Vec3 } from '../core/types';
 import { settings } from './settings';
@@ -11,6 +11,9 @@ export function createAudio() {
   let context: AudioContext | null = null;
   let master: GainNode;
   let noise: AudioBuffer;
+  // fetched at once, so they are ready by the first reload; decoded when there is a context to decode with
+  const files = reloadSounds().map((name) => ({ name, bytes: fetch(`/assets/sounds/reload/${name}.wav`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) }));
+  const samples = new Map<string, AudioBuffer>();
 
   function ready(): AudioContext | null {
     if (!context) {
@@ -20,6 +23,9 @@ export function createAudio() {
       noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      // a recording that fails to arrive leaves that one sound silent; the game plays on
+      const decoder = context;
+      for (const { name, bytes } of files) void bytes.then(async (b) => b && samples.set(name, await decoder.decodeAudioData(b))).catch(() => {});
     }
     if (context.state === 'suspended') void context.resume();
     master.gain.value = settings.volume;
@@ -91,17 +97,6 @@ export function createAudio() {
   /** a short, sharp knock of metal */
   const click = (frequency: number, gain: number, delay = 0, length = 0.045) => burst('bandpass', frequency, length, output(gain, 0), delay);
 
-  /** the parts of a reload, heard by the player doing it */
-  const FOLEY: Record<FoleySound, () => void> = {
-    magOut() { click(1500, 0.45); click(700, 0.3, 0.05, 0.08); },
-    magIn() { click(900, 0.6, 0, 0.07); click(3200, 0.3, 0.03); tone(190, 90, 0.08, 0.2); },
-    rackBack() { click(2400, 0.4, 0, 0.08); click(1300, 0.3, 0.04); },
-    rackForward() { click(1700, 0.55); tone(240, 100, 0.07, 0.2); },
-    boltOpen() { click(2100, 0.4); click(1200, 0.4, 0.11, 0.1); },
-    boltClose() { click(1300, 0.4, 0, 0.09); click(2300, 0.5, 0.12); tone(220, 110, 0.07, 0.15, 0.12); },
-    round() { click(3600, 0.3, 0, 0.03); tone(2500, 1900, 0.05, 0.06); },
-  };
-
   return {
     thump(sound: ThrowableDef['sound'], pos: Vec3, me: Listener): void {
       if (!ready()) return;
@@ -140,8 +135,14 @@ export function createAudio() {
     ringing(seconds: number): void {
       if (ready()) tone(3400, 3300, seconds, 0.12);
     },
-    foley(sound: FoleySound): void {
-      if (ready()) FOLEY[sound]();
+    /** a recorded part of a reload, heard by the player doing it */
+    foley(name: string): void {
+      const buffer = samples.get(name);
+      if (!buffer || !ready()) return;
+      const source = context!.createBufferSource();
+      source.buffer = buffer;
+      source.connect(output(0.8, 0));
+      source.start();
     },
     /** going through a fallen player's bag */
     loot(): void {

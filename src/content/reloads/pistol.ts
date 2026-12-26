@@ -44,5 +44,8 @@ export const pistol: ReloadClip = {
     onSlide(0.77), onSlide(0.84), onSlide(0.87),
     { at: 0.97 }, { at: 1 },
   ],
-  sounds: [{ at: 0.18, play: 'magOut' }, { at: 0.64, play: 'magIn' }, { at: 0.82, play: 'rackBack' }, { at: 0.89, play: 'rackForward' }],
+  sounds: [
+    { at: 0.16, play: 'pistol-mag-out' }, { at: 0.6, play: 'pistol-mag-in' },
+    { at: 0.775, play: 'pistol-slide-back' }, { at: 0.87, play: 'pistol-slide-forward' },
+  ],
 };

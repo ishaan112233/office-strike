@@ -52,8 +52,8 @@ export const sniper: ReloadClip = {
     { at: 0.98 }, { at: 1 },
   ],
   sounds: [
-    { at: 0.14, play: 'boltOpen' },
-    { at: 0.44, play: 'round' }, { at: 0.59, play: 'round' }, { at: 0.72, play: 'round' },
-    { at: 0.85, play: 'boltClose' },
+    { at: 0.12, play: 'sniper-bolt-up' }, { at: 0.2, play: 'sniper-bolt-back' },
+    { at: 0.39, play: 'sniper-round-1' }, { at: 0.555, play: 'sniper-round-2' }, { at: 0.7, play: 'sniper-round-3' },
+    { at: 0.79, play: 'sniper-bolt-forward' }, { at: 0.87, play: 'sniper-bolt-down' },
   ],
 };

@@ -9,3 +9,6 @@ const CLIPS: Record<string, ReloadClip> = { rifle, sniper, pistol };
 
 export const DEFAULT_RELOAD = plain;
 export const reloadFor = (weapon: string): ReloadClip => CLIPS[weapon] ?? DEFAULT_RELOAD;
+
+/** every recording a reload can play, to be fetched before the first one */
+export const reloadSounds = (): string[] => [...new Set([...Object.values(CLIPS), DEFAULT_RELOAD].flatMap((c) => c.sounds.map((s) => s.play)))];

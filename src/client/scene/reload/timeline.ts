@@ -1,5 +1,5 @@
 /** Where everything is at one moment of a reload. Plain sums, so it can be tested without a screen. */
-import type { FoleySound, HandKey, Moment, MoveKey, ReloadClip, Triple } from '../../../content/reloads/types';
+import type { HandKey, Moment, MoveKey, ReloadClip, Triple } from '../../../content/reloads/types';
 
 export interface MovePose { move: Triple; turn: Triple; hidden: boolean }
 export interface HandValues { wrist: Triple; fingers: Triple; palm: Triple; curl: number }
@@ -42,5 +42,5 @@ export function sampleHand(keys: readonly HandKey[], t: number, rest: HandValues
 }
 
 /** the sounds whose moment lies after `before` and no later than `now` */
-export const cuesBetween = (sounds: ReloadClip['sounds'], before: number, now: number): FoleySound[] =>
+export const cuesBetween = (sounds: ReloadClip['sounds'], before: number, now: number): string[] =>
   sounds.filter((s) => s.at > before && s.at <= now).map((s) => s.play);
