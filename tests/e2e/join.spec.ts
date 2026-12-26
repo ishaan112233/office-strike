@@ -84,6 +84,46 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   expect(errors).toEqual([]);
 });
 
+test('a reload is shown until the gun can fire again, and a gun with nothing left says so', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openPlay(page);
+  await page.fill('[data-form="create"] [data-player-name]', 'Hana');
+  await page.click('#create');
+  await roomCode(page);
+  await expect(page.locator('#healthValue')).toHaveText('100', { timeout: 150_000 });
+  await page.click('#resume');
+  await expect(page.locator('#menu')).toBeHidden();
+  const sign = page.locator('#gunSignText');
+  await expect(sign).toBeHidden();
+
+  // one round gone, then reload by key
+  await page.mouse.down();
+  await expect(page.locator('#ammoValue')).not.toHaveText('30', { timeout: 150_000 });
+  await page.mouse.up();
+  await page.keyboard.press('KeyR');
+  await expect(sign).toHaveText('Reloading', { timeout: 150_000 });
+  // taking up another gun ends it at once
+  await page.keyboard.press('Digit3');
+  await expect(page.locator('#weapon')).toHaveText('Pistol', { timeout: 150_000 });
+  await expect(sign).toBeHidden();
+  await page.keyboard.press('Digit1');
+  await expect(page.locator('#weapon')).toHaveText('Assault Rifle', { timeout: 150_000 });
+  await page.keyboard.press('KeyR');
+  await expect(sign).toHaveText('Reloading', { timeout: 150_000 });
+  await page.screenshot({ path: 'test-results/reloading.png' });
+  await expect(sign).toBeHidden({ timeout: 150_000 });
+  await expect(page.locator('#ammoValue')).toHaveText('30');
+
+  // the trigger held down until every round is spent
+  await page.mouse.down();
+  await expect(sign).toHaveText('No ammo', { timeout: 300_000 });
+  await expect(page.locator('#ammoValue')).toHaveText('0');
+  await page.screenshot({ path: 'test-results/no-ammo.png' });
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
 test('a guest can still join after the host loses the room service for a moment', async ({ browser }) => {
   const host = await (await browser.newContext()).newPage();
   let drop = () => {};

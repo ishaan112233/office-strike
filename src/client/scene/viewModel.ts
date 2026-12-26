@@ -1,8 +1,10 @@
 /** The arms and gun seen in first person. Drawn in its own scene, so it never pokes through walls. */
 import * as THREE from 'three';
+import { reloadFor } from '../../content/reloads';
 import { createArms, type HandPose } from './arms';
 import type { Assets, GunId } from './assets';
 import { runsWithGunDown } from './pose';
+import { createReloadRig, type Holding, type ReloadRig } from './reload/rig';
 
 interface Hold { hip: [number, number, number]; aim: [number, number, number]; kick: number }
 /** a throwable, held up in the right hand */
@@ -17,19 +19,19 @@ const HOLD: Record<GunId, Hold> = {
 const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** hands wrapped round the grip and under the front of the gun */
-function holding(model: THREE.Object3D, support: number, twoHandGrip: boolean): THREE.Group {
+function holding(model: THREE.Object3D, support: number, twoHandGrip: boolean): Holding {
   const right: HandPose = { wrist: at(0.035, -0.035, 0.085), fingers: at(-0.15, -0.2, -1), palm: at(-1, 0, 0), curl: 0.75 };
   const left: HandPose = twoHandGrip
     ? { wrist: at(-0.04, -0.065, 0.075), fingers: at(0.55, 0.05, -1), palm: at(1, 0.35, 0), curl: 0.95 }
     : { wrist: at(-0.055, -0.04, -support + 0.07), fingers: at(0.45, 0, -1), palm: at(0.3, 1, 0), curl: 0.6 };
-  return createArms(model, right, left);
+  return { arms: createArms(model, right, left), right, left };
 }
 
 /** the right hand under the item, the left one out of sight */
 function carrying(model: THREE.Object3D): THREE.Group {
   const right: HandPose = { wrist: at(0.05, -0.1, 0.12), fingers: at(-0.25, 0.25, -1), palm: at(-0.4, 1, 0), curl: 0.55 };
   const left: HandPose = { wrist: at(-0.45, -0.5, 0.1), fingers: at(0.2, 0, -1), palm: at(1, 0, 0), curl: 0.6 };
-  return createArms(model, right, left);
+  return createArms(model, right, left).group;
 }
 
 /** Without sky reflections, shiny metal is near black. */
@@ -55,33 +57,41 @@ export function createViewModel(assets: Assets, high = true) {
   let kick = 0;
   let aimed = 0;
   let bob = 0;
-  let reload = 0;
   let swap = 0;
   let lowered = 0;
   let sinceShot = Infinity;
   const muzzle = new THREE.Object3D();
   // two hands on the ledge, shown in place of the gun while climbing
   const reach = (x: number): HandPose => ({ wrist: at(x, -0.1, -0.4), fingers: at(0, 0.5, -1), palm: at(0, -1, -0.3), curl: 0.5 });
-  const grip = createArms(assets.arms, reach(0.17), reach(-0.17));
+  const grip = createArms(assets.arms, reach(0.17), reach(-0.17)).group;
   scene.add(grip);
 
   const isGun = (name: string): name is GunId => name in assets.guns;
   // built once per thing: switching must not create new GPU objects
-  const built = new Map<string, THREE.Object3D[]>();
-  const build = (next: string): THREE.Object3D[] => {
-    const source = isGun(next) ? assets.guns[next].model : assets.items[next];
-    if (!source) return []; // nothing left to hold
+  interface Held { objects: THREE.Object3D[]; reload: ReloadRig | null }
+  const built = new Map<string, Held>();
+  const shade = <T extends THREE.Object3D>(model: T): T => (high ? model : matte(model));
+  const build = (next: string): Held => {
+    if (isGun(next)) {
+      const gun = assets.guns[next];
+      const model = shade(gun.model.clone());
+      const held = holding(assets.arms, gun.support, next === 'pistol');
+      return { objects: [model, held.arms.group], reload: createReloadRig(reloadFor(next), model, shade(gun.spares.clone()), held) };
+    }
+    const source = assets.items[next];
+    if (!source) return { objects: [], reload: null }; // nothing left to hold
     const model = source.clone();
-    if (!isGun(next)) model.scale.multiplyScalar(HELD_SCALE);
-    const shown = high ? model : matte(model);
-    return [shown, isGun(next) ? holding(assets.arms, assets.guns[next].support, next === 'pistol') : carrying(assets.arms)];
+    model.scale.multiplyScalar(HELD_SCALE);
+    return { objects: [shade(model), carrying(assets.arms)], reload: null };
   };
 
   function equip(next: string): void {
+    built.get(id ?? '')?.reload?.apply(null); // put away as it was, not in mid-reload
     id = next;
     rig.clear();
     if (!built.has(next)) built.set(next, build(next));
-    if (built.get(next)!.length) rig.add(...built.get(next)!);
+    const { objects } = built.get(next)!;
+    if (objects.length) rig.add(...objects);
     const gun = isGun(next) ? assets.guns[next] : null;
     muzzle.position.set(0, gun?.barrel ?? 0, -(gun?.muzzle ?? 0));
     rig.add(muzzle);
@@ -101,7 +111,8 @@ export function createViewModel(assets: Assets, high = true) {
       rig.updateMatrixWorld(true);
       return muzzle.getWorldPosition(new THREE.Vector3());
     },
-    update(s: { weapon: string; aiming: boolean; speed: number; reloading: boolean; aspect: number; climb: number | null; toss?: unknown }, dt: number): void {
+    /** `reload` runs 0..1 over a reload, and is null otherwise */
+    update(s: { weapon: string; aiming: boolean; speed: number; reload: number | null; aspect: number; climb: number | null; toss?: unknown }, dt: number): void {
       if (s.weapon !== id) equip(s.weapon);
       grip.visible = s.climb !== null;
       rig.visible = s.climb === null;
@@ -110,7 +121,7 @@ export function createViewModel(assets: Assets, high = true) {
       if (s.climb !== null) swap = 1; // bring the gun back up afterwards
       const ease = (value: number, target: number, rate: number) => value + (target - value) * Math.min(1, dt * rate);
       aimed = ease(aimed, s.aiming ? 1 : 0, 14);
-      reload = ease(reload, s.reloading ? 1 : 0, 8);
+      const reloading = built.get(id!)!.reload?.apply(s.reload) ?? null;
       kick = ease(kick, 0, 12);
       lowered = ease(lowered, s.toss ? 1 : 0, 14); // out of the way of the aim line
       swap = ease(swap, 0, 9);
@@ -119,13 +130,16 @@ export function createViewModel(assets: Assets, high = true) {
       const sway = (s.speed > 0.3 ? 0.004 + s.speed * 0.0016 : 0.0015) * (1 - aimed * 0.85);
       const { hip, aim, kick: strength } = isGun(id!) ? HOLD[id] : ITEM_HOLD;
       const mix = (i: number) => hip[i]! + (aim[i]! - hip[i]!) * aimed;
+      const [dx, dy, dz] = reloading?.move ?? [0, 0, 0];
+      const [rx, ry, rz] = reloading?.turn ?? [0, 0, 0];
       rig.position.set(
-        mix(0) + Math.cos(bob) * sway,
-        mix(1) + Math.abs(Math.sin(bob)) * sway - reload * 0.09 - swap * 0.25 - lowered * 0.17 + kick * strength * 0.15,
-        mix(2) + kick * strength,
+        mix(0) + Math.cos(bob) * sway + dx,
+        mix(1) + Math.abs(Math.sin(bob)) * sway - swap * 0.25 - lowered * 0.17 + kick * strength * 0.15 + dy,
+        mix(2) + kick * strength + dz,
       );
-      const sprinting = runsWithGunDown(s.speed, sinceShot) && !s.aiming ? 1 : 0;
-      rig.rotation.set(kick * strength * 1.6 - reload * 0.5, sprinting * 0.6 + (1 - aimed) * 0.11, reload * 0.6);
+      // a sprint turns the gun aside, but not while the hands are busy reloading it
+      const sprinting = runsWithGunDown(s.speed, sinceShot) && !s.aiming && s.reload === null ? 1 : 0;
+      rig.rotation.set(kick * strength * 1.6 + rx, sprinting * 0.6 + (1 - aimed) * 0.11 + ry, rz);
       camera.aspect = s.aspect;
       camera.updateProjectionMatrix();
     },

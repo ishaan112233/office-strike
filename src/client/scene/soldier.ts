@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { weapons } from '../../content/weapons';
 import type { PlayerSnapshot } from '../../core/types';
 import type { ClipName } from './clips';
 import type { Assets, GunId } from './assets';
@@ -32,6 +33,7 @@ function prepareClips(all: THREE.AnimationClip[]) {
     aimUp: half(get('Pistol_Aim_Up'), true, 'aimUp'),
     aimDown: half(get('Pistol_Aim_Down'), true, 'aimDown'),
     runArms: half(get('Sprint_Loop'), true, 'runArms'),
+    reload: half(get('Pistol_Reload'), true, 'reload'),
     jump: half(get('Jump_Loop'), false, 'jump'),
     climb: half(get('Jump_Start'), false, 'climb'),
     death: get('Death01'),
@@ -68,6 +70,7 @@ export function createSoldierFactory(assets: Assets) {
     const mixer = new THREE.AnimationMixer(model);
     const actions = Object.fromEntries(Object.entries(clips).map(([k, c]) => [k, mixer.clipAction(c)])) as Record<keyof typeof clips, THREE.AnimationAction>;
     actions.death.setLoop(THREE.LoopOnce, 1).clampWhenFinished = true;
+    actions.reload.setLoop(THREE.LoopOnce, 1).clampWhenFinished = true;
 
     // Pose the soldier once, then put the gun in the right hand where it sits in that pose.
     actions.idle.play();
@@ -80,10 +83,16 @@ export function createSoldierFactory(assets: Assets) {
     root.add(holder);
     root.updateMatrixWorld(true);
     hand.attach(holder);
+    // the barrel points where the soldier looks, whatever the angle of the wrist. Worked out here, in the
+    // aiming pose: a gun taken up in mid-reload or mid-run must not take its angle from that
+    holder.quaternion.copy(hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(root.getWorldQuaternion(new THREE.Quaternion())));
+    holder.scale.setScalar(1 / hand.getWorldScale(new THREE.Vector3()).x);
 
     let inHand: string | null = null;
     let legs: Legs = 'idle';
     let armsRunning = false;
+    let reloading = ''; // the gun being reloaded
+    let busy = 0; // how far the arms have gone over to reloading
     let sinceShot = Infinity;
     let dead = false;
     const last = new THREE.Vector3();
@@ -95,6 +104,8 @@ export function createSoldierFactory(assets: Assets) {
       for (const k of ['idle', 'aim', 'aimUp', 'aimDown', 'runArms'] as const) actions[k].reset().setEffectiveWeight(k === 'idle' || k === 'aim' ? 1 : 0).play();
       legs = 'idle';
       armsRunning = false;
+      reloading = '';
+      busy = 0;
     };
 
     return {
@@ -110,11 +121,6 @@ export function createSoldierFactory(assets: Assets) {
           holder.clear();
           const source = assets.guns[inHand as GunId]?.model ?? assets.items[inHand];
           if (source) holder.add(joinedParts(source).clone()); // nothing when the hands are empty
-          root.updateMatrixWorld(true);
-          // barrel points where the soldier looks, whatever the angle of the wrist
-          const facing = root.getWorldQuaternion(new THREE.Quaternion());
-          holder.quaternion.copy(hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(facing));
-          holder.scale.setScalar(1 / hand.getWorldScale(new THREE.Vector3()).x);
         }
         if (!p.alive) {
           if (!dead) {
@@ -143,16 +149,23 @@ export function createSoldierFactory(assets: Assets) {
           legs = next;
         }
         sinceShot += dt;
+        const gun = p.reloading && !p.climb ? p.weapon : '';
+        // played once, stretched to the time this gun takes
+        if (gun && gun !== reloading) actions.reload.reset().setDuration(weapons.get(gun).reloadSec).play();
+        reloading = gun;
+        busy += ((gun ? 1 : 0) - busy) * Math.min(1, dt * 14);
+        const free = 1 - busy;
         armsRunning = next === 'sprint' && runsWithGunDown(speed, sinceShot); // the legs keep sprinting while the arms shoot
         const up = Math.max(0, Math.min(1, p.pitch / 1.2));
         const down = Math.max(0, Math.min(1, -p.pitch / 1.2));
         // climbing: gun away, arms reaching up for the ledge, body leaning into it
         holder.visible = !p.climb;
         model.rotation.x = p.climb ? -0.35 * Math.sin(Math.PI * p.climb.t) : 0;
-        actions.runArms.setEffectiveWeight(armsRunning ? 1 : 0);
-        actions.aim.setEffectiveWeight(armsRunning || p.climb ? 0 : Math.max(0.001, 1 - up - down));
-        actions.aimUp.setEffectiveWeight(p.climb ? 1 : armsRunning ? 0 : up);
-        actions.aimDown.setEffectiveWeight(armsRunning ? 0 : down);
+        actions.reload.setEffectiveWeight(busy);
+        actions.runArms.setEffectiveWeight(armsRunning ? free : 0);
+        actions.aim.setEffectiveWeight(armsRunning || p.climb ? 0 : Math.max(0.001, 1 - up - down) * free);
+        actions.aimUp.setEffectiveWeight(p.climb ? 1 : armsRunning ? 0 : up * free);
+        actions.aimDown.setEffectiveWeight(armsRunning ? 0 : down * free);
         // legs keep pace with the ground, so feet do not slide
         actions[legs].timeScale = next === 'jog' ? Math.max(0.6, speed / 3.6) : next === 'sprint' ? speed / 6 : 1;
         mixer.update(dt);

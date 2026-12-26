@@ -5,6 +5,7 @@ import type { MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core
 import { kdRatio, rank } from '../core/ranking';
 import { grenadeAction } from './controls/actions';
 import { hint } from './controls/keys';
+import type { AmmoSign } from './ui/ammoSign';
 import { countItems } from './ui/countItems';
 import { lootText } from './ui/lootText';
 import { createMinimap } from './ui/minimap';
@@ -113,7 +114,13 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
       byId('direction').style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
       flash(byId('direction'));
     },
-    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean }): void {
+    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null }): void {
+      // why the gun will not fire, right where the player is looking
+      const sign = byId('gunSign');
+      sign.hidden = view.sign === null;
+      sign.classList.toggle('empty', view.sign === 'empty');
+      if (view.sign) byId('gunSignText').textContent = view.sign === 'empty' ? 'No ammo' : 'Reloading';
+      sign.style.setProperty('--done', String(view.reloadDone ?? 0));
       byId('loot').hidden = !view.loot;
       if (view.loot) byId('loot').textContent = `Press ${hint('loot')} to loot`;
       byId('scope').hidden = !view.scoped;

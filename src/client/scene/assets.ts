@@ -26,8 +26,11 @@ const GUNS = {
 } satisfies Record<string, GunShape>;
 export type GunId = keyof typeof GUNS;
 
-/** `muzzle` and `support` are metres ahead of the grip, `barrel` metres above it. */
-export interface Gun { model: THREE.Group; muzzle: number; barrel: number; support: number }
+/**
+ * `muzzle` and `support` are metres ahead of the grip, `barrel` metres above it. `spares` are the dropped
+ * parts of the file, such as a loose magazine, at the same scale: a reload may pick them up.
+ */
+export interface Gun { model: THREE.Group; spares: THREE.Group; muzzle: number; barrel: number; support: number }
 export interface Assets {
   soldier: THREE.Object3D;
   clips: THREE.AnimationClip[];
@@ -41,9 +44,9 @@ export interface Assets {
 
 /** Turns a gun model so its barrel points to -Z, with the grip at the origin. */
 function prepareGun(raw: THREE.Object3D, shape: GunShape): Gun {
-  const extra: THREE.Object3D[] = [];
-  raw.traverse((o) => { if (shape.drop?.test(o.name)) extra.push(o); });
-  for (const o of extra) o.removeFromParent();
+  const extra: [THREE.Object3D, THREE.Object3D][] = [];
+  raw.traverse((o) => { if (shape.drop?.test(o.name)) extra.push([o, o.parent!]); });
+  for (const [o] of extra) o.removeFromParent(); // they must not count towards the gun's size
   const turned = new THREE.Group();
   turned.add(raw);
   turned.rotation.y = shape.yaw;
@@ -56,7 +59,12 @@ function prepareGun(raw: THREE.Object3D, shape: GunShape): Gun {
   turned.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
   const model = new THREE.Group();
   model.add(turned);
-  return { model, muzzle: size.z * (1 - shape.grip[0]), barrel: size.y * (shape.barrel - shape.grip[1]), support: size.z * (shape.support - shape.grip[0]) };
+  // put each dropped part back where the file had it, then take it out again, keeping that place
+  const spares = new THREE.Group();
+  for (const [o, parent] of extra) parent.add(o);
+  turned.updateMatrixWorld(true);
+  for (const [o] of extra) spares.attach(o);
+  return { model, spares, muzzle: size.z * (1 - shape.grip[0]), barrel: size.y * (shape.barrel - shape.grip[1]), support: size.z * (shape.support - shape.grip[0]) };
 }
 
 /**

@@ -33,6 +33,12 @@ in its `index.ts`. It appears on the Create room form. Teach bots something new:
 `index.ts`. A new grenade is thrown by bots as it is; list it in `src/bots/grenadeSense.ts` to give it its
 own throwing range or to make bots run from it.
 
+Give a gun its own reload: a file in `src/content/reloads` and one entry in its `index.ts`. It is plain
+data (`types.ts`): where the gun, its parts and both hands are at moments from 0 to 1, and which sounds
+play. It is stretched over the weapon's `reloadSec`, so it always ends when the gun can fire again. A gun
+without one gets `plain.ts` in the game, but `tests/client/reload.test.ts` fails until it has its own, or
+if it names a part that the gun's GLB does not have.
+
 Add an object (car, barrel, ...): put `<id>.glb` in `public/assets/models` (metres, long side on x, base
 at y=0, centred), add one line with its collision shape in `src/content/props.ts`, then place it in a map
 with `b.prop(id, x, z, turn)`. Credit it in `public/assets/LICENSES.md`.

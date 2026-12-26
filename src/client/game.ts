@@ -8,6 +8,7 @@ import { createBoxIndex } from '../core/boxIndex';
 import { bodyPoints, predictPath } from '../core/grenades';
 import { createLoop } from '../core/loop';
 import { predictThrow } from '../core/throwables';
+import { reloadFor } from '../content/reloads';
 import { inReach } from '../core/loot';
 import { createMover } from '../core/movement';
 import type { Body, InputCmd, MatchEvent, Snapshot } from '../core/types';
@@ -22,8 +23,11 @@ import { reconcile } from './prediction';
 import { createRenderer } from './render';
 import type { Assets } from './scene/assets';
 import { loadLook } from './scene/look';
+import { createReloadClock } from './scene/reload/clock';
+import { cuesBetween } from './scene/reload/timeline';
 import { themeOf } from './scene/world';
 import { RESTING_FPS, settings } from './settings';
+import { ammoSign } from './ui/ammoSign';
 import { heldName } from './ui/heldName';
 
 // below the 100 ms rewind limit, so there is room left for network and input delay
@@ -72,6 +76,9 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   let walked = 0;
   let speed = 0;
   const strides = new Map<string, { x: number; z: number; walked: number }>();
+  const reload = createReloadClock();
+  let reloadHeard = -1; // how far into my reload the sounds have been played
+  const isGun = (id: string) => weapons.all().some((w) => w.id === id);
 
   const viewTime = () => (snaps.at(-1)?.timeMs ?? 0) + (performance.now() - receivedAt) - VIEW_DELAY_MS;
   const mine = () => snaps.at(-1)?.players.find((p) => p.id === myId);
@@ -85,7 +92,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       if (e.type === 'explode') audio.explode(e.pos, ear());
       if (e.type === 'thump') audio.thump(throwables.get(e.kind).sound, e.pos, ear());
       if (e.type === 'pickup' && e.by === myId) audio.pickup();
-      if (e.type === 'loot' && e.by === myId) audio.reload();
+      if (e.type === 'loot' && e.by === myId) audio.loot();
       if (e.type === 'flash' && e.id === myId) {
         audio.ringing(e.seconds);
         hud.blind(e.seconds, e.strength);
@@ -114,7 +121,9 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const me = mine();
       if (!me) return;
       if (me.alive && !before?.alive) input.face(me.yaw || Math.atan2(me.pos.x, me.pos.z)); // spawn looking inwards
-      if (me.reloading && !before?.reloading) audio.reload();
+      // a dead player's gun may still read as reloading
+      const busy = me.alive && me.reloading;
+      reload.note(me.weapon, busy, busy ? weapons.get(me.weapon).reloadSec : 0, receivedAt);
       input.carry(me.items, me.gunsEmpty);
       pending = pending.filter((c) => c.seq > me.lastSeq);
       const server = { pos: me.pos, velY: me.velY, crouched: me.crouched, grounded: me.grounded, climb: me.climb, firingLeft: me.firingLeft };
@@ -179,11 +188,15 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const toss = kind && me.grenades[kind] && !me.throwWait ? predictPath(grenades.get(kind), eye, aimDir(look), near) : null;
       const wound = me.alive && !body.climb ? input.winding() : '';
       const flick = wound && me.items.includes(wound) && !me.itemWait ? predictThrow(throwables.get(wound), eye, aimDir(look), near) : null;
-      const view = { toss: toss ?? flick, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon, aiming, speed, reloading: me.reloading, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
+      const reloadDone = me.alive ? reload.progress(performance.now()) : null;
+      if (reloadDone !== null) for (const sound of cuesBetween(reloadFor(me.weapon).sounds, reloadHeard, reloadDone)) audio.foley(sound);
+      reloadHeard = reloadDone ?? -1;
+      const view = { toss: toss ?? flick, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon, aiming, speed, reload: reloadDone, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
       renderer.draw(view, players, myId, dt);
-      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, scoped: aiming && me.weapon === 'sniper' });
+      const sign = me.alive ? ammoSign({ gun: isGun(me.weapon), reloading: me.reloading, ammo: me.ammo, reserve: me.reserve }) : null;
+      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, scoped: aiming && me.weapon === 'sniper', sign, reloadDone });
     }
     requestAnimationFrame(frame);
   };

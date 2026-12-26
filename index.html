@@ -51,6 +51,11 @@
   #cross i:nth-child(3) { right: var(--gap); } #cross i:nth-child(4) { left: var(--gap); }
   #hitmarker { top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 30px; opacity: 0; }
   #hitmarker.show { animation: fade .25s; }
+  /* a ring that fills round the crosshair while reloading, with the word under it */
+  #gunSign { --done: 0; top: 50%; left: 50%; }
+  #gunSign i { position: absolute; left: -23px; top: -23px; width: 48px; height: 48px; border-radius: 50%; background: conic-gradient(#ffb321 calc(var(--done) * 1turn), rgba(255,255,255,.25) 0); -webkit-mask: radial-gradient(circle, transparent 19px, #000 20px); mask: radial-gradient(circle, transparent 19px, #000 20px); }
+  #gunSign span { position: absolute; top: 32px; left: -100px; width: 202px; text-align: center; text-transform: uppercase; letter-spacing: .22em; font-size: 14px; font-weight: 800; color: #ffb321; }
+  #gunSign.empty i { display: none; } #gunSign.empty span { color: #ff5340; }
   #health { bottom: 18px; left: 18px; width: 230px; }
   #healthValue { font-size: 34px; font-weight: 800; }
   .bar { height: 8px; background: rgba(255,255,255,.18); } #healthBar { height: 100%; background: #6fd36f; } #healthBar.low { background: #ff5340; }
@@ -100,6 +105,7 @@
   <div id="hud" hidden>
     <div id="blind"></div><div id="damage"></div><div id="scope" hidden></div><div id="direction"></div>
     <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hitmarker">✕</div>
+    <div id="gunSign" hidden><i></i><span id="gunSignText" role="status"></span></div>
     <canvas id="minimap" width="180" height="180"></canvas>
     <div id="topbar" class="panel"><div id="clock"></div><div id="score"></div></div>
     <div id="health" class="panel"><div id="healthValue"></div><div class="bar"><div id="healthBar"></div></div></div>

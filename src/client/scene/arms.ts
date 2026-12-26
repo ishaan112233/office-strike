@@ -32,14 +32,17 @@ const frame = (fingers: THREE.Vector3, palm: THREE.Vector3) => {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, v().crossVectors(z, x), z));
 };
 
-function poseArm(root: THREE.Object3D, side: 'L' | 'R', hand: HandPose, shoulder: THREE.Vector3): void {
-  const bones: THREE.Object3D[] = [];
-  root.traverse((o) => bones.push(o));
+/** hand and shoulder are given in the arms' own space, wherever the arms have been put since */
+function poseArm(root: THREE.Object3D, bones: THREE.Object3D[], side: 'L' | 'R', asked: HandPose, from: THREE.Vector3, body: THREE.Matrix4): void {
   const find = (part: string) => bones.find((b) => b.name.startsWith(`${side}_${part}`))!;
   const upper = find('arm');
   const elbow = find('elbow');
   const wrist = find('wrist');
-  root.updateMatrixWorld(true);
+  root.updateWorldMatrix(true, true);
+  const space = root.getWorldQuaternion(new THREE.Quaternion());
+  const turned = (d: THREE.Vector3) => d.clone().applyQuaternion(space);
+  const hand: HandPose = { wrist: root.localToWorld(asked.wrist.clone()), fingers: turned(asked.fingers), palm: turned(asked.palm), curl: asked.curl };
+  const shoulder = root.localToWorld(from.clone().applyMatrix4(body));
 
   // move the whole shoulder into place, then solve the two bones
   upper.position.copy(upper.parent!.worldToLocal(shoulder.clone()));
@@ -52,7 +55,7 @@ function poseArm(root: THREE.Object3D, side: 'L' | 'R', hand: HandPose, shoulder
   const out = Math.sqrt(Math.max(0, a * a - along * along));
   const dir = reach.normalize();
   // elbows hang down and out
-  const pole = new THREE.Vector3(side === 'R' ? 0.6 : -0.6, -1, 0.1);
+  const pole = turned(new THREE.Vector3(side === 'R' ? 0.6 : -0.6, -1, 0.1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(body)));
   pole.addScaledVector(dir, -pole.dot(dir)).normalize();
   swing(upper, elbow, shoulder.clone().addScaledVector(dir, along).addScaledVector(pole, out));
   swing(elbow, wrist, hand.wrist);
@@ -79,23 +82,35 @@ function poseArm(root: THREE.Object3D, side: 'L' | 'R', hand: HandPose, shoulder
   turn(base, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(now, lie), 0.7));
 }
 
-/** A posed pair of arms. Build once per grip: the pose does not change. */
-export function createArms(model: THREE.Object3D, right: HandPose, left: HandPose): THREE.Group {
+/**
+ * A posed pair of arms. `pose` moves the hands, as often as every frame. When the gun they hold is moved,
+ * `body` says where the shoulders then are, seen from the gun: they stay with the player.
+ */
+export interface Arms { group: THREE.Group; pose(right: HandPose, left: HandPose, body?: THREE.Matrix4): void }
+
+export function createArms(model: THREE.Object3D, right: HandPose, left: HandPose): Arms {
   const group = new THREE.Group();
   const body = SkeletonUtils.clone(model);
   group.add(body);
   group.updateMatrixWorld(true);
-  const bone = (name: string) => {
-    let found: THREE.Object3D | undefined;
-    body.traverse((o) => { if (!found && o.name.startsWith(name)) found = o; });
-    return found!;
-  };
+  const bones: THREE.Object3D[] = [];
+  body.traverse((o) => bones.push(o));
+  const bone = (name: string) => bones.find((o) => o.name.startsWith(name))!;
   const length = () => worldPos(bone('R_arm')).distanceTo(worldPos(bone('R_elbow'))) + worldPos(bone('R_elbow')).distanceTo(worldPos(bone('R_wrist')));
   body.scale.setScalar(SIZE / length());
   body.rotation.y = Math.PI; // the source reaches towards +Z
   group.updateMatrixWorld(true);
-  poseArm(group, 'R', right, new THREE.Vector3(0.2, -0.26, 0.2));
-  poseArm(group, 'L', left, new THREE.Vector3(-0.22, -0.3, 0.02));
   body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.frustumCulled = false; });
-  return group;
+  // posing adds to what is there, so every pose starts again from the file's own
+  const rest = bones.map((b) => ({ b, position: b.position.clone(), quaternion: b.quaternion.clone() }));
+  const pose = (r: HandPose, l: HandPose, body = new THREE.Matrix4()): void => {
+    for (const { b, position, quaternion } of rest) {
+      b.position.copy(position);
+      b.quaternion.copy(quaternion);
+    }
+    poseArm(group, bones, 'R', r, new THREE.Vector3(0.2, -0.26, 0.2), body);
+    poseArm(group, bones, 'L', l, new THREE.Vector3(-0.22, -0.3, 0.02), body);
+  };
+  pose(right, left);
+  return { group, pose };
 }

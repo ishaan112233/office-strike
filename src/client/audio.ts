@@ -1,4 +1,5 @@
 /** All sounds are made in code with WebAudio: no files to download or license. */
+import type { FoleySound } from '../content/reloads/types';
 import type { ThrowableDef } from '../core/throwables';
 import type { Vec3 } from '../core/types';
 import { settings } from './settings';
@@ -87,6 +88,20 @@ export function createAudio() {
     },
   };
 
+  /** a short, sharp knock of metal */
+  const click = (frequency: number, gain: number, delay = 0, length = 0.045) => burst('bandpass', frequency, length, output(gain, 0), delay);
+
+  /** the parts of a reload, heard by the player doing it */
+  const FOLEY: Record<FoleySound, () => void> = {
+    magOut() { click(1500, 0.45); click(700, 0.3, 0.05, 0.08); },
+    magIn() { click(900, 0.6, 0, 0.07); click(3200, 0.3, 0.03); tone(190, 90, 0.08, 0.2); },
+    rackBack() { click(2400, 0.4, 0, 0.08); click(1300, 0.3, 0.04); },
+    rackForward() { click(1700, 0.55); tone(240, 100, 0.07, 0.2); },
+    boltOpen() { click(2100, 0.4); click(1200, 0.4, 0.11, 0.1); },
+    boltClose() { click(1300, 0.4, 0, 0.09); click(2300, 0.5, 0.12); tone(220, 110, 0.07, 0.15, 0.12); },
+    round() { click(3600, 0.3, 0, 0.03); tone(2500, 1900, 0.05, 0.06); },
+  };
+
   return {
     thump(sound: ThrowableDef['sound'], pos: Vec3, me: Listener): void {
       if (!ready()) return;
@@ -125,9 +140,13 @@ export function createAudio() {
     ringing(seconds: number): void {
       if (ready()) tone(3400, 3300, seconds, 0.12);
     },
-    reload(): void {
+    foley(sound: FoleySound): void {
+      if (ready()) FOLEY[sound]();
+    },
+    /** going through a fallen player's bag */
+    loot(): void {
       if (!ready()) return;
-      for (const delay of [0.05, 0.7, 1.2]) burst('bandpass', 1800, 0.05, output(0.4, 0), delay);
+      for (const delay of [0.05, 0.7, 1.2]) click(1800, 0.4, delay, 0.05);
     },
     hitMarker(kill: boolean): void {
       if (!ready()) return;

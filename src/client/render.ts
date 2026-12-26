@@ -19,7 +19,8 @@ export interface View {
   weapon: string;
   aiming: boolean;
   speed: number;
-  reloading: boolean;
+  /** 0..1 over a reload, null otherwise */
+  reload: number | null;
   alive: boolean;
   /** 0..1 while climbing */
   climb: number | null;
