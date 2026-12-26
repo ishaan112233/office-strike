@@ -308,7 +308,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
         bags: loot.list(),
         players: [...players.values()].map((p) => ({
           id: p.id, name: p.name, teamId: p.id, pos: p.body.pos, velY: p.body.velY, yaw: p.yaw, pitch: p.pitch,
-          crouched: p.body.crouched, grounded: p.body.grounded ?? true, climb: p.body.climb ?? null, health: p.health, alive: p.alive, ammo: p.mags[p.slot]!, reserve: p.reserves[p.slot]!, weapon: held(p).id,
+          crouched: p.body.crouched, grounded: p.body.grounded ?? true, climb: p.body.climb ?? null, firingLeft: p.body.firingLeft ?? 0, health: p.health, alive: p.alive, ammo: p.mags[p.slot]!, reserve: p.reserves[p.slot]!, weapon: held(p).id,
           reloading: p.reloadLeft > 0, grenades: { ...p.grenades }, throwWait: p.throwWait, kills: p.kills,
           deaths: p.deaths, lastSeq: p.lastSeq,
         })),

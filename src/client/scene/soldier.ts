@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { PlayerSnapshot } from '../../core/types';
 import type { Assets, GunId } from './assets';
-import { runsWithGunDown } from './pose';
+import { isRunning, runsWithGunDown } from './pose';
 
 const HEIGHT = 1.76;
 const UPPER = /spine|neck|head|shoulder|arm|hand/i;
@@ -134,7 +134,7 @@ export function createSoldierFactory(assets: Assets) {
         root.position.set(p.pos.x, p.pos.y, p.pos.z);
         root.rotation.y = p.yaw;
 
-        const next: Legs = p.climb ? 'climb' : !p.grounded ? 'jump' : p.crouched ? (speed > 0.3 ? 'crouchWalk' : 'crouchIdle') : speed > 4.5 ? 'sprint' : speed > 0.4 ? 'jog' : 'idle';
+        const next: Legs = p.climb ? 'climb' : !p.grounded ? 'jump' : p.crouched ? (speed > 0.3 ? 'crouchWalk' : 'crouchIdle') : isRunning(speed) ? 'sprint' : speed > 0.4 ? 'jog' : 'idle';
         if (next !== legs) {
           actions[next].reset().setEffectiveWeight(1).fadeIn(0.15).play();
           actions[legs].fadeOut(0.15);

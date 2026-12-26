@@ -10,6 +10,7 @@ export interface InputCmd {
   sprint: boolean;
   crouch: boolean;
   fire: boolean;
+  aim: boolean; // looking down the sights
   reload: boolean;
   slot: number; // the weapon in hand: its place in the arsenal
   grenade: string; // id of the grenade thrown now, or ''
@@ -29,7 +30,7 @@ export interface MapDef { id: string; boxes: Box[];
   props?: Prop[]; spawns: Vec3[]; name?: string; theme?: string; decor?: Decor[] }
 export interface Climb { from: Vec3; to: Vec3; t: number } // t runs 0..1
 /** pos = feet. A body with no `grounded` is standing on something. */
-export interface Body { pos: Vec3; velY: number; crouched: boolean; grounded?: boolean; climb?: Climb | null }
+export interface Body { pos: Vec3; velY: number; crouched: boolean; grounded?: boolean; climb?: Climb | null; /** seconds the player still counts as firing */ firingLeft?: number }
 
 export interface WeaponDef {
   id: string;
@@ -56,6 +57,7 @@ export interface PlayerSnapshot {
   crouched: boolean;
   grounded: boolean;
   climb: Climb | null;
+  firingLeft: number; // slows a sprint; the client needs it to predict its own movement
   health: number;
   alive: boolean;
   ammo: number;

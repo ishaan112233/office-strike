@@ -16,18 +16,52 @@ describe('the weapon in hand', () => {
     select.pick(-1);
     expect(select.slot()).toBe(0);
   });
-  it('moves one weapon for each swipe of the wheel, however many events it sends', () => {
+  /** feeds wheel events one frame apart, as a trackpad does; returns when the last one arrived */
+  const swipe = (select: ReturnType<typeof createWeaponSelect>, from: number, deltas: number[]) => {
+    deltas.forEach((delta, i) => select.scroll(0, delta, from + i * 16));
+    return from + (deltas.length - 1) * 16;
+  };
+  const SWIPE = [2, 6, 14, 30, 42, 36, 28, 22, 16, 12, 9, 7, 5, 4, 3, 2];
+
+  it('moves one weapon for each swipe, however long it glides', () => {
     const select = createWeaponSelect(3, 0);
-    for (let t = 0; t < 600; t += 16) select.scroll(40, 1000 + t);
+    swipe(select, 1000, SWIPE);
     expect(select.slot()).toBe(1);
-    select.scroll(40, 2000);
+    swipe(select, 2000, SWIPE);
     expect(select.slot()).toBe(2);
+  });
+  it('counts a new swipe made while the last one is still gliding', () => {
+    const select = createWeaponSelect(3, 0);
+    const end = swipe(select, 1000, SWIPE.slice(0, 11));
+    swipe(select, end + 16, SWIPE);
+    expect(select.slot()).toBe(2);
+  });
+  it('does not read an uneven glide as a second swipe', () => {
+    const select = createWeaponSelect(3, 0);
+    swipe(select, 1000, [20, 42, 30, 20, 14, 10, 19, 8, 12, 6]);
+    expect(select.slot()).toBe(1);
+  });
+  it('counts a swipe back at once', () => {
+    const select = createWeaponSelect(3, 0);
+    const end = swipe(select, 1000, SWIPE.slice(0, 8));
+    swipe(select, end + 16, SWIPE.map((d) => -d));
+    expect(select.slot()).toBe(0);
+  });
+  it('cycles on a sideways swipe too', () => {
+    const select = createWeaponSelect(3, 0);
+    select.scroll(40, 3, 1000);
+    expect(select.slot()).toBe(1);
+  });
+  it('ignores a light brush of the trackpad', () => {
+    const select = createWeaponSelect(3, 0);
+    swipe(select, 1000, [1, 2, 3, 2, 1]);
+    expect(select.slot()).toBe(0);
   });
   it('wraps round at both ends', () => {
     const select = createWeaponSelect(3, 0);
-    select.scroll(-1, 1000);
+    select.scroll(0, -100, 1000);
     expect(select.slot()).toBe(2);
-    select.scroll(1, 2000);
+    select.scroll(0, 100, 2000);
     expect(select.slot()).toBe(0);
   });
 });

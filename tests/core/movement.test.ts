@@ -20,6 +20,25 @@ describe('movement', () => {
   ])('%s speed', (_n, extra, metres) => {
     expect(-run(mover, cmd({ moveZ: 1, ...extra })).pos.z).toBeCloseTo(metres, 1);
   });
+  it.each([
+    ['fires', { fire: true }, 5.4],
+    ['aims', { aim: true }, 4.5],
+    ['aims and fires', { aim: true, fire: true }, 4.5],
+  ])('a sprinter who %s is slowed', (_n, extra, metres) => {
+    expect(-run(mover, cmd({ moveZ: 1, sprint: true, ...extra })).pos.z).toBeCloseTo(metres, 1);
+  });
+  it('slows only a sprint: walking while firing and aiming is as fast as before', () => {
+    expect(-run(mover, cmd({ moveZ: 1, fire: true, aim: true })).pos.z).toBeCloseTo(3, 1);
+  });
+  it('stays slow between taps, then sprints at full speed again', () => {
+    let body: Body = { pos: { x: 0, y: 0, z: 0 }, velY: 0, crouched: false };
+    // one tick of fire five times a second
+    for (let i = 0; i < 60; i++) body = mover.step(body, cmd({ moveZ: 1, sprint: true, fire: i % 12 === 0 }), 1 / 60);
+    expect(-body.pos.z).toBeCloseTo(5.4, 1);
+    for (let i = 0; i < 30; i++) body = mover.step(body, cmd({ moveZ: 1, sprint: true }), 1 / 60);
+    const rested = body.pos.z;
+    expect(rested - run(mover, cmd({ moveZ: 1, sprint: true }), body).pos.z).toBeCloseTo(9, 1);
+  });
   it('does not sprint backwards', () => {
     expect(run(mover, cmd({ moveZ: -1, sprint: true })).pos.z).toBeCloseTo(3, 1);
   });

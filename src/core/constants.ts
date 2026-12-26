@@ -11,6 +11,10 @@ export const MATCH_SEC = 600;
 export const MAX_REWIND_MS = 100;
 export const GRAVITY = 9.81;
 export const SPEED = { walk: 3, sprint: 9, crouch: 1.5 };
+/** what is left of sprint speed while the player also fires or aims; with both, the slower one counts */
+export const SPRINT_SLOW = { fire: 0.6, aim: 0.5 };
+/** a player counts as firing this long after the trigger, so taps and bursts do not make the speed jump */
+export const FIRING_HOLD_SEC = 0.35;
 export const HEIGHT = { stand: 1.8, crouch: 1.2 };
 export const EYE = { stand: 1.6, crouch: 1.05 };
 export const PLAYER_RADIUS = 0.35;

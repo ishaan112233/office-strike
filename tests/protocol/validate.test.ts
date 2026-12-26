@@ -29,6 +29,9 @@ describe('parseClientMsg', () => {
     const slots = [0, 1, 2, 3, -1, 1.5, '2'].map((slot) => parsedCmd({ slot })!.slot);
     expect(slots).toEqual([0, 1, 2, 0, 0, 0, 0]);
   });
+  it('reads aiming as yes or no, and nothing else', () => {
+    expect([true, 'yes', 1, undefined].map((aim) => parsedCmd({ aim })!.aim)).toEqual([true, false, false, false]);
+  });
   it('trims names and supplies a default', () => {
     expect(parseClientMsg('{"t":"hello","name":"  abcdefghijklmnopqrstu "}')).toEqual({ t: 'hello', name: 'abcdefghijklmnop', primary: 'rifle' });
     expect(parseClientMsg('{"t":"hello","name":"   "}')).toEqual({ t: 'hello', name: 'Player', primary: 'rifle' });

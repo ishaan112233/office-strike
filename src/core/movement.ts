@@ -1,11 +1,17 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { climbStep, findLedge } from './climb';
-import { GRAVITY, HEIGHT, JUMP_SPEED, PLAYER_RADIUS, SPEED } from './constants';
+import { FIRING_HOLD_SEC, GRAVITY, HEIGHT, JUMP_SPEED, PLAYER_RADIUS, SPEED, SPRINT_SLOW } from './constants';
 import type { Body, InputCmd, MapDef, Vec3 } from './types';
 
 export interface Mover { step(body: Body, cmd: InputCmd, dt: number): Body }
 
 export const isSprinting = (cmd: InputCmd): boolean => cmd.sprint && !cmd.crouch && cmd.moveZ > 0;
+
+function pace(cmd: InputCmd, crouched: boolean, firing: boolean): number {
+  if (crouched) return SPEED.crouch;
+  if (!isSprinting(cmd)) return SPEED.walk;
+  return SPEED.sprint * Math.min(cmd.aim ? SPRINT_SLOW.aim : 1, firing ? SPRINT_SLOW.fire : 1);
+}
 
 let ready: Promise<void> | undefined;
 
@@ -61,7 +67,8 @@ export async function createMover(map: MapDef): Promise<Mover> {
     const collider = crouched ? shapes.crouch : shapes.stand;
     const half = (crouched ? HEIGHT.crouch : HEIGHT.stand) / 2;
 
-    const speed = crouched ? SPEED.crouch : isSprinting(cmd) ? SPEED.sprint : SPEED.walk;
+    const firingLeft = cmd.fire ? FIRING_HOLD_SEC : Math.max(0, (body.firingLeft ?? 0) - dt);
+    const speed = pace(cmd, crouched, firingLeft > 0);
     const length = Math.max(1, Math.hypot(cmd.moveX, cmd.moveZ));
     const side = (cmd.moveX / length) * speed;
     const ahead = (cmd.moveZ / length) * speed;
@@ -102,7 +109,7 @@ export async function createMover(map: MapDef): Promise<Mover> {
       else if (velY > 0 && fall.y < velY * dt * 0.5) velY = 0; // bumped our head
     }
     collider.setTranslation({ x: 0, y: -1000, z: 0 });
-    return { pos: at, velY, crouched, grounded, climb: null };
+    return { pos: at, velY, crouched, grounded, climb: null, firingLeft };
   }
 
   return { step: (body, cmd, dt) => keepIn(move(body, cmd, dt)) };

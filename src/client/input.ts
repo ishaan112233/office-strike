@@ -72,7 +72,11 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
     if (locked() && e.button > 2) e.preventDefault(); // side buttons would leave the page
     letGo(`Mouse${e.button}`);
   });
-  addEventListener('wheel', (e) => { if (locked()) weapon.scroll(e.deltaY, e.timeStamp); });
+  addEventListener('wheel', (e) => {
+    if (!locked()) return;
+    e.preventDefault(); // a sideways swipe must not go back a page
+    weapon.scroll(e.deltaX, e.deltaY, e.timeStamp);
+  }, { passive: false });
   addEventListener('mousemove', (e) => {
     if (!locked()) return;
     const speed = SENSITIVITY * settings.sensitivity * (aim.active() ? 0.45 : 1);
@@ -107,6 +111,7 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
         sprint: held('sprint'),
         crouch: held('crouch'),
         fire,
+        aim: aim.active(),
         reload,
         slot: weapon.slot(),
         grenade,

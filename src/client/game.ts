@@ -110,7 +110,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       if (me.alive && !before?.alive) input.face(me.yaw || Math.atan2(me.pos.x, me.pos.z)); // spawn looking inwards
       if (me.reloading && !before?.reloading) audio.reload();
       pending = pending.filter((c) => c.seq > me.lastSeq);
-      const server = { pos: me.pos, velY: me.velY, crouched: me.crouched, grounded: me.grounded, climb: me.climb };
+      const server = { pos: me.pos, velY: me.velY, crouched: me.crouched, grounded: me.grounded, climb: me.climb, firingLeft: me.firingLeft };
       body = me.alive ? reconcile(server, me.lastSeq, pending, mover, 1 / TICK_HZ) : server;
       hud.update(msg.snap, me, input.held('scoreboard'));
     }
@@ -123,7 +123,8 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   const loop = createLoop(TICK_HZ, (dt) => {
     const me = mine();
     if (!body || !me || over) return;
-    const cmd = input.command(++seq, viewTime());
+    const pressed = input.command(++seq, viewTime());
+    const cmd = { ...pressed, aim: pressed.aim && !me.reloading }; // no sights, no slow down
     pending = [...pending, cmd].slice(-TICK_HZ);
     if (me.alive) {
       const from = body.pos;

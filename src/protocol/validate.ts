@@ -11,7 +11,7 @@ const isWeaponSlot = (v: unknown): v is number => Number.isInteger(v) && (v as n
 
 function parseCmd(v: unknown): InputCmd | null {
   if (!isRecord(v)) return null;
-  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire, reload, slot, grenade, use, jump } = v;
+  const { seq, moveX, moveZ, yaw, pitch, viewTimeMs, sprint, crouch, fire, aim, reload, slot, grenade, use, jump } = v;
   const numbers = [seq, moveX, moveZ, yaw, pitch, viewTimeMs];
   if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   return {
@@ -24,6 +24,7 @@ function parseCmd(v: unknown): InputCmd | null {
     sprint: sprint === true,
     crouch: crouch === true,
     fire: fire === true,
+    aim: aim === true,
     reload: reload === true,
     use: use === true,
     jump: jump === true,

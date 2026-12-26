@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { reconcile } from '../../src/client/prediction';
 import { createMatch, type Match } from '../../src/core/match';
 import { createMover, type Mover } from '../../src/core/movement';
 import type { MapDef, MatchEvent } from '../../src/core/types';
@@ -77,11 +78,23 @@ describe('match', () => {
     s.ticks(30, { fire: true, pitch: 1 });
     expect(player(s.match, 'a').ammo).toBe(25);
   });
-  it('fires while sprinting, without slowing down', () => {
+  it('fires while sprinting, at the slower pace', () => {
     const s = setup();
     s.ticks(30, { fire: true, sprint: true, moveZ: 1, pitch: 1 });
     expect(player(s.match, 'a').ammo).toBe(25);
-    expect(player(s.match, 'a').pos.z).toBeCloseTo(-4.5, 0); // 9 m/s for half a second
+    expect(player(s.match, 'a').pos.z).toBeCloseTo(-2.7, 1); // 5.4 m/s for half a second
+  });
+  it('tells the client enough to predict a slowed sprint exactly', () => {
+    const s = setup();
+    s.ticks(10, { fire: true, sprint: true, moveZ: 1, pitch: 1 });
+    const seen = player(s.match, 'a');
+    const later = Array.from({ length: 40 }, (_, i) => cmd({ seq: 11 + i, sprint: true, moveZ: 1 }));
+    const predicted = reconcile(
+      { pos: seen.pos, velY: seen.velY, crouched: seen.crouched, grounded: seen.grounded, climb: seen.climb, firingLeft: seen.firingLeft },
+      seen.lastSeq, later, mover, DT,
+    );
+    s.ticks(40, { sprint: true, moveZ: 1 });
+    expect(predicted.pos.z).toBeCloseTo(player(s.match, 'a').pos.z, 6);
   });
   it('stops at an empty magazine, then reloads', () => {
     const s = setup();
