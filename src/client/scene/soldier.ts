@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { PlayerSnapshot } from '../../core/types';
+import type { ClipName } from './clips';
 import type { Assets, GunId } from './assets';
 import { isRunning, runsWithGunDown } from './pose';
 
@@ -15,7 +16,7 @@ function half(clip: THREE.AnimationClip, upper: boolean, name: string): THREE.An
 }
 
 function prepareClips(all: THREE.AnimationClip[]) {
-  const get = (name: string) => {
+  const get = (name: ClipName) => {
     const clip = THREE.AnimationClip.findByName(all, name);
     if (!clip) throw new Error(`missing animation: ${name}`);
     return clip;

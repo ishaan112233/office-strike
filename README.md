@@ -26,8 +26,25 @@ Add an object (car, barrel, ...): put `<id>.glb` in `public/assets/models` (metr
 at y=0, centred), add one line with its collision shape in `src/content/props.ts`, then place it in a map
 with `b.prop(id, x, z, turn)`. Credit it in `public/assets/LICENSES.md`.
 
+Play a new animation: add its name to `src/client/scene/clips.ts`, put the full `animations.glb` back,
+then run the asset step below.
+
 Two laptops on one Wi-Fi (not tested yet): `npm run signal -- --ip 0.0.0.0`, then both open
 `http://<host-laptop-ip>:8787`.
+
+## Keeping assets small
+
+Run this after you add or change a model or an animation, then commit the files it rewrote:
+
+```bash
+npm i --no-save @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 sharp
+node scripts/slim-assets.mjs
+npm ci    # puts node_modules back as package-lock.json has it
+```
+
+It cuts `animations.glb` down to the clips the game plays, shrinks textures over the budget in
+`scripts/asset-budgets.ts`, and replaces "transmission" glass, which makes the whole scene be drawn a
+second time. `tests/assets.test.ts` fails if a file breaks these rules.
 
 ## Hosting on Vercel
 
