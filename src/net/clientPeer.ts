@@ -1,4 +1,5 @@
 import type { ClientMsg, HostMsg } from '../protocol/messages';
+import { unpack } from './codec';
 import { applySignal, createQueue, FAST, PEER_CONFIG, SAFE, sendCandidates } from './peer';
 import type { ErrorReason, Signaling } from './signaling';
 
@@ -62,7 +63,12 @@ export function connectToHost({ timeoutMs, createPeer, signaling }: ConnectOptio
 
     peer.ondatachannel = ({ channel }) => {
       channels.set(channel.label, channel);
-      channel.onmessage = (e) => onMessage(JSON.parse(String(e.data)) as HostMsg);
+      channel.binaryType = 'arraybuffer';
+      // text is read at once, so messages on the ordered channel stay in order
+      channel.onmessage = ({ data }) => {
+        if (typeof data === 'string') onMessage(JSON.parse(data) as HostMsg);
+        else void unpack(data as ArrayBuffer).then((msg) => onMessage(msg), (error: unknown) => console.warn('unreadable snapshot', error));
+      };
       channel.onclose = () => onClose();
       channel.onopen = () => {
         const open = [FAST, SAFE].every((label) => channels.get(label)?.readyState === 'open');

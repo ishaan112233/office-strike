@@ -1,4 +1,5 @@
 import type { HostMsg } from '../protocol/messages';
+import { pack } from './codec';
 import { applySignal, createQueue, FAST, PEER_CONFIG, SAFE, sendCandidates } from './peer';
 import type { Signaling } from './signaling';
 
@@ -50,13 +51,19 @@ export function createHostNetwork({ signaling, createPeer, onMessage, onLeave }:
     }
   });
 
-  function send(to: string, msg: HostMsg): void {
-    const data = JSON.stringify(msg);
+  function deliver(to: string, lane: 'fast' | 'safe', data: string | ArrayBuffer): void {
     for (const [id, guest] of guests) {
       if (to !== 'all' && to !== id) continue;
-      const channel = msg.t === 'snap' ? guest.fast : guest.safe;
-      if (channel.readyState === 'open') channel.send(data);
+      const channel = guest[lane];
+      // the two overloads of send take each type, not the union
+      if (channel.readyState === 'open') typeof data === 'string' ? channel.send(data) : channel.send(data);
     }
+  }
+
+  function send(to: string, msg: HostMsg): void {
+    // only snapshots are worth compressing, and they may arrive late: the guest drops old ones
+    if (msg.t !== 'snap') deliver(to, 'safe', JSON.stringify(msg));
+    else if (guests.size) void pack(msg).then((data) => deliver(to, 'fast', data));
   }
 
   return { send };
