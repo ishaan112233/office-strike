@@ -111,6 +111,10 @@ test('a changed key is shown, saved, and still there after a reload', async ({ p
   await page.click('[data-open="controls"]');
   const box = (action: string, slot = 0) => page.locator(`[data-action="${action}"][data-slot="${slot}"]`);
   await expect(box('jump')).toHaveText('Space');
+  // every row fits on a small laptop screen, so none is missed
+  await page.setViewportSize({ width: 1280, height: 680 });
+  await expect(box('scoreboard')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#keyReset')).toBeInViewport({ ratio: 1 });
   // a key already in use changes places
   await box('crouch').click();
   await page.keyboard.press('KeyQ');
@@ -121,9 +125,9 @@ test('a changed key is shown, saved, and still there after a reload', async ({ p
   await box('jump').click();
   await box('jump').click({ button: 'right' });
   await expect(box('jump')).toHaveText('Right click');
-  await box('reload', 1).click();
-  await box('reload', 1).click();
-  await expect(box('reload', 1)).toHaveText('Left click');
+  await box('reload').click();
+  await box('reload').click();
+  await expect(box('reload')).toHaveText('Left click');
   await expect(box('fire')).toHaveText('R');
   await page.reload();
   await page.click('[data-open="controls"]');
@@ -132,4 +136,20 @@ test('a changed key is shown, saved, and still there after a reload', async ({ p
   await page.click('#keyReset');
   await expect(box('crouch')).toHaveText('C');
   await expect(box('fire')).toHaveText('Left click');
+});
+
+test('the Play screen shows Join on the left and Create room on the right, stacked when narrow', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openPlay(page);
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  let [join, create] = [await box('#join'), await box('#create')];
+  expect(join.x + join.width).toBeLessThan(create.x);
+  await expect(page.locator('#join')).toHaveClass('primary');
+  await expect(page.locator('#create')).not.toHaveClass('primary');
+  await page.setViewportSize({ width: 520, height: 720 });
+  [join, create] = [await box('#join'), await box('#create')];
+  expect(join.y + join.height).toBeLessThan(create.y);
+  // nothing is cut off: the last button can still be reached
+  await page.locator('[data-panel="play"] [data-back]').click();
+  await expect(page.locator('[data-panel="main"]')).toBeVisible();
 });
