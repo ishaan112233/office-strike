@@ -3,7 +3,7 @@ import type { Box, MapDef, Prop, Vec3 } from '../../core/types';
 import { placer } from './builder';
 import type { PropId } from '../props';
 
-export const HALF = 160;
+export const HALF = 120;
 const CELL = 20;
 const HIGH = 2.6;
 const WIDE = 2.45;
@@ -90,15 +90,15 @@ for (let i = 0; i < count; i++) {
       pick(layouts)(x, z);
       freight[Math.floor(loose() * freight.length)]!(x + 8.5, z - 7.5);
     }
-    if (i % 3 === 1 && j % 3 === 1) spawns.push({ x, y: 0, z: z + 8.5 });
+    if (i % 2 === 1 && j % 2 === 1) spawns.push({ x, y: 0, z: z + 8.5 });
   }
 }
 // cover along the centre lane, and two gantry cranes
-for (let z = -130; z <= 130; z += 26) crate((z / 26) % 2 ? 4 : -4, z, 1.3);
-for (const z of [-60, 70]) {
+for (let z = -104; z <= 104; z += 26) crate((z / 26) % 2 ? 4 : -4, z, 1.3);
+for (const z of [-40, 60]) {
   for (const x of [-14, 14]) add('crane', x, 0, z, 1.6, 18, 1.6);
   add('crane', 0, 18, z, 34, 1.8, 2);
 }
-spawns.push({ x: 0, y: 0, z: 12 }, { x: 0, y: 0, z: -12 }, { x: 5, y: 0, z: 140 }, { x: -5, y: 0, z: -140 });
+spawns.push({ x: 0, y: 0, z: 12 }, { x: 0, y: 0, z: -12 }, { x: 5, y: 0, z: HALF - 20 }, { x: -5, y: 0, z: 20 - HALF });
 
 export const cargoDeck: MapDef = { id: 'cargo-deck', name: 'Cargo deck', theme: 'cargo', boxes, spawns, props };

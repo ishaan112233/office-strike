@@ -3,7 +3,7 @@ import type { MapDef } from '../../core/types';
 import { createBuilder } from './builder';
 import { BAY, building, FLOOR, type Plan } from './construction/building';
 
-const HALF = 180;
+const HALF = 135;
 const CELL = 28;
 const b = createBuilder(20261227);
 const BRICK = [0xa8695a, 0x9a8f80, 0x7f8a8c];
@@ -81,10 +81,11 @@ const layouts: ((x: number, z: number) => void)[] = [
 b.arena(HALF, 'street', 'fence');
 for (let z = -HALF + 6; z < HALF - 6; z += 6) b.decorate('planks', -9 + b.random() * 18, 0, z, 0.5, b.random() * 6);
 const count = Math.floor((HALF * 2) / CELL);
+const margin = (HALF * 2 - count * CELL) / 2; // the blocks sit in the middle of the arena
 for (let i = 0; i < count; i++) {
   for (let j = 0; j < count; j++) {
-    const x = -HALF + CELL * (i + 0.5) + (j % 2 ? 3 : -3);
-    const z = -HALF + CELL * (j + 0.5);
+    const x = -HALF + margin + CELL * (i + 0.5) + (j % 2 ? 3 : -3);
+    const z = -HALF + margin + CELL * (j + 0.5);
     // moss and grass breaking through the road
     for (let k = 0; k < 2; k++) {
       const [px, pz] = [x - 12 + b.random() * 24, z - 12 + b.random() * 24];
@@ -101,13 +102,13 @@ for (let i = 0; i < count; i++) {
     ])();
     litter(x - 12, z - 12);
     for (let k = 0; k < 14; k++) b.decorate('stone', x + 9 + b.random() * 7, 0, z - 12 + b.random() * 24, 0.06 + b.random() ** 2 * 0.25, b.random() * 6);
-    if (i % 3 === 1 && j % 3 === 1) b.spawns.push({ x, y: 0, z: z + 10.5 });
+    if ((i + j) % 2 === 0) b.spawns.push({ x, y: 0, z: z + 10.5 });
   }
 }
-for (let z = -150; z <= 150; z += 17) car((z / 17) % 2 ? 4 : -4, z, 1);
-b.prop('truck-cargo', -3, 75, 0);
-b.prop('truck-cargo', 4, -92, 1);
-for (let i = 0; i < 900; i++) b.decorate('grass', -HALF + b.random() * HALF * 2, 0, -HALF + b.random() * HALF * 2, 0.3 + b.random() * 0.5, b.random() * 6);
-b.spawns.push({ x: 0, y: 0, z: 18 }, { x: 0, y: 0, z: -18 }, { x: 5, y: 0, z: 165 }, { x: -5, y: 0, z: -165 });
+for (let z = -119; z <= 119; z += 17) car((z / 17) % 2 ? 4 : -4, z, 1);
+b.prop('truck-cargo', -3, 56, 0);
+b.prop('truck-cargo', 4, -69, 1);
+for (let i = 0; i < (HALF * 2) ** 2 / 144; i++) b.decorate('grass', -HALF + b.random() * HALF * 2, 0, -HALF + b.random() * HALF * 2, 0.3 + b.random() * 0.5, b.random() * 6);
+b.spawns.push({ x: 0, y: 0, z: 18 }, { x: 0, y: 0, z: -18 }, { x: 5, y: 0, z: HALF - 8 }, { x: -5, y: 0, z: 8 - HALF });
 
 export const overgrownCity: MapDef = { id: 'overgrown-city', name: 'Overgrown city', theme: 'city', boxes: b.boxes, spawns: b.spawns, decor: b.decor, props: b.props };

@@ -40,11 +40,13 @@ it('gives many containers a crate step, so players can get on top', () => {
     }),
   );
   expect(tops.length).toBeGreaterThan(50);
-  expect(reachable.length).toBeGreaterThan(40);
+  expect(reachable.length).toBeGreaterThan(30);
 });
-it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: big enough, spawns for everyone on open ground, and drawable size', (_id, map) => {
-  expect(map.boxes[0]!.size.x).toBeGreaterThanOrEqual(320);
-  expect(map.spawns.length).toBeGreaterThanOrEqual(MAX_PLAYERS);
+it.each([['cargo-deck', cargoDeck, 240], ['construction-site', constructionSite, 270], ['overgrown-city', overgrownCity, 270]] as const)('%s: 25%% shorter on each side', (_id, map, side) => {
+  expect([map.boxes[0]!.size.x, map.boxes[0]!.size.z]).toEqual([side, side]);
+});
+it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: two spawns per player on open ground, and drawable size', (_id, map) => {
+  expect(map.spawns.length).toBeGreaterThanOrEqual(MAX_PLAYERS * 2);
   for (const s of map.spawns) {
     const inside = map.boxes.filter(
       (b) => b.center.y + b.size.y / 2 > 0.1 && b.center.y - b.size.y / 2 < 1.8 &&
@@ -99,4 +101,31 @@ it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: sprinting still climbs ev
     return highest < top.size.y - 0.4;
   });
   expect(stuck.length / tops.length).toBeLessThan(0.15); // a few starts are blocked by freight or a wall
+});
+
+it.each(PLAY_MAPS.map((m) => [m.id, m] as const))('%s: every spawn can be walked to from every other', (_id, map) => {
+  const half = map.boxes[0]!.size.x / 2;
+  const cell = 0.5;
+  const n = Math.ceil((half * 2) / cell);
+  const blocked = new Uint8Array(n * n);
+  const first = (v: number) => Math.max(0, Math.ceil((v + half) / cell - 0.5));
+  const last = (v: number) => Math.min(n - 1, Math.floor((v + half) / cell - 0.5));
+  for (const b of map.boxes) {
+    if (b.center.y + b.size.y / 2 <= 0.35 || b.center.y - b.size.y / 2 >= 1.8) continue; // stepped over, or overhead
+    for (let x = first(b.center.x - b.size.x / 2 - PLAYER_RADIUS); x <= last(b.center.x + b.size.x / 2 + PLAYER_RADIUS); x++) {
+      for (let z = first(b.center.z - b.size.z / 2 - PLAYER_RADIUS); z <= last(b.center.z + b.size.z / 2 + PLAYER_RADIUS); z++) blocked[x * n + z] = 1;
+    }
+  }
+  const at = (s: { x: number; z: number }) => Math.floor((s.x + half) / cell) * n + Math.floor((s.z + half) / cell);
+  const seen = new Uint8Array(n * n);
+  const queue = [at(map.spawns[0]!)];
+  seen[queue[0]!] = 1;
+  for (let c = queue.pop(); c !== undefined; c = queue.pop()) {
+    for (const next of [c + 1, c - 1, c + n, c - n]) {
+      if (next < 0 || next >= n * n || seen[next] || blocked[next]) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  expect(map.spawns.filter((s) => !seen[at(s)])).toEqual([]);
 });
