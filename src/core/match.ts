@@ -131,6 +131,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
       events.push({ type: 'explode', kind: def.id, pos });
       def.burst({
         pos,
+        owner,
         players: [...players.values()].filter((p) => p.alive).map((p) => ({
           id: p.id, feet: p.body.pos, yaw: p.yaw, pitch: p.pitch, ...bodyPoints(p.body.pos, p.body.crouched),
         })),
@@ -139,7 +140,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
           const target = players.get(id);
           if (target?.alive && amount > 0) damage(target, owner, amount, events);
         },
-        flash: (id, seconds) => events.push({ type: 'flash', id, seconds }),
+        flash: (id, seconds, strength) => events.push({ type: 'flash', id, seconds, strength }),
       });
     }
   }

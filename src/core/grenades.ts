@@ -7,10 +7,13 @@ import type { Box, PlayerId, Vec3 } from './types';
 /** Everything a grenade may do when it goes off. New grenades need only this. */
 export interface BurstContext {
   pos: Vec3;
+  /** who threw it */
+  owner: PlayerId;
   players: { id: PlayerId; feet: Vec3; eye: Vec3; chest: Vec3; yaw: number; pitch: number }[];
   clear(from: Vec3, to: Vec3): boolean;
   damage(id: PlayerId, amount: number): void;
-  flash(id: PlayerId, seconds: number): void;
+  /** `strength` 0..1 is how white the screen goes */
+  flash(id: PlayerId, seconds: number, strength: number): void;
 }
 export interface GrenadeDef {
   id: string;

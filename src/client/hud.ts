@@ -21,6 +21,7 @@ function flash(el: HTMLElement): void {
 }
 
 export function createHud(map: MapDef, weaponName: (id: string) => string) {
+  let glare = { until: 0, strength: 0 };
   const names = new Map<string, string>();
   const minimap = createMinimap(byId<HTMLCanvasElement>('minimap'), map);
   let myId = '';
@@ -121,8 +122,12 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
       minimap(x, z, yaw);
     },
     /** white screen that clears slowly after a flash grenade */
-    blind(seconds: number): void {
+    blind(seconds: number, strength: number): void {
+      const now = performance.now();
+      if (now < glare.until && strength < glare.strength) return; // a faint one never clears a bright one
+      glare = { until: now + seconds * 450, strength }; // the screen holds its peak for 45% of the time
       const el = byId('blind');
+      el.style.setProperty('--peak', String(strength));
       el.style.animationDuration = `${seconds}s`;
       flash(el);
     },

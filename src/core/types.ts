@@ -88,7 +88,7 @@ export type MatchEvent =
   | { type: 'impact'; by: PlayerId; from: Vec3; pos: Vec3; normal: Vec3; surface: 'world' | 'player' | 'none' }
   | { type: 'throw'; by: PlayerId; kind: string; pos: Vec3 }
   | { type: 'explode'; kind: string; pos: Vec3 }
-  | { type: 'flash'; id: PlayerId; seconds: number }
+  | { type: 'flash'; id: PlayerId; seconds: number; strength: number }
   | { type: 'loot'; by: PlayerId; health: number }
   | { type: 'thump'; kind: string; pos: Vec3 }
   | { type: 'pickup'; by: PlayerId; kind: string }

@@ -87,7 +87,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       if (e.type === 'loot' && e.by === myId) audio.reload();
       if (e.type === 'flash' && e.id === myId) {
         audio.ringing(e.seconds);
-        hud.blind(e.seconds);
+        hud.blind(e.seconds, e.strength);
       }
       if (e.type === 'impact' && e.surface === 'world') audio.impact(e.pos, ear());
       if (e.type === 'hit' && e.by === myId) audio.hitMarker(false);

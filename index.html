@@ -66,7 +66,7 @@
   #banner.show { animation: fade 2s ease-in; }
   #blind { inset: 0; background: #fff; opacity: 0; }
   #blind.show { animation: blind 3s ease-in forwards; }
-  @keyframes blind { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes blind { 0%, 45% { opacity: var(--peak, 1); } 100% { opacity: 0; } }
   #loot { top: 58%; left: 50%; transform: translateX(-50%); }
   #grenades, #items { font-size: 13px; color: #cfd8df; white-space: pre; } #grenades.waiting, #items.waiting { opacity: .4; }
   #damage { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190,0,0,.65) 100%); }
