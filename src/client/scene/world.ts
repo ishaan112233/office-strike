@@ -47,6 +47,8 @@ function styles(look: Look): Record<string, Style> {
     render: { material: look.material('wall', { color: 0xc3c8ce }), tile: 2.5 },
     gravel: { material: look.material('rubble', { color: 0xc9bda8 }), tile: 3 },
     portacabin: { material: look.material('ribbed', { vertexColors: true, metalness: 0.4, roughness: 0.7 }), tile: 2.4 },
+    /** painted plaster or metal in any colour: the box's own */
+    paint: { material: look.material('wall', { vertexColors: true }), tile: 2.5 },
     default: { material: look.material('wall'), tile: 2 },
   };
 }

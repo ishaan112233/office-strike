@@ -2,6 +2,9 @@
 import type { Box, MapDef, Prop, Vec3 } from '../../core/types';
 import { placer } from './builder';
 import type { PropId } from '../props';
+import { block } from './structures/block';
+import { lighthouse } from './structures/lighthouse';
+import type { Built, Site } from './structures/site';
 
 export const HALF = 120;
 const CELL = 20;
@@ -76,6 +79,42 @@ const layouts: ((x: number, z: number) => void)[] = [
   (x, z) => { container(x, z, true); container(x, z, true, 1); crate(x - 7.6, z); crate(x + 7.6, z + 1); crateSteps(x + 3, z + AGAINST, -1.85, 0); },
 ];
 
+const site: Site = { add, prop, crate };
+
+/** The buildings and lighthouses, each in its own block of the yard. Add one by naming a free block. */
+const LANDMARKS: Record<string, { name: string; build(x: number, z: number): Built }> = {
+  '2,3': {
+    name: 'port office',
+    build: (x, z) => {
+      const built = block(site, x, z, { bays: [3, 2], floors: 3, walls: { kind: 'paint', color: 0xdccfae }, trim: 0x2f5d7c, window: 2.6, entrance: 'door', roof: { kind: 'deck', color: 0x8b9499, cabin: true } });
+      prop('utility-box', x + 3, z - 3); crate(x + 1, z - 2.5, 1); prop('barrel', x + 6.3, z - 1);
+      prop('cement-bag', x + 3, z + 1.5, 1, 3.2); crate(x + 1, z + 2, 1, 6.4);
+      return built;
+    },
+  },
+  '3,7': {
+    name: 'warehouse',
+    build: (x, z) => {
+      const built = block(site, x, z, { bays: [3, 2], floors: 2, walls: { kind: 'paint', color: 0x6f8797 }, trim: 0x33434f, window: 1.4, entrance: 'gate', roof: { kind: 'gable', color: 0x8c4a37 } });
+      crate(x + 3.5, z - 2.5, 1.8); crate(x + 5.6, z - 2.5, 1.2); crate(x - 0.5, z + 1.5, 1.2);
+      for (let i = 0; i < 4; i++) prop('wooden-pallet', x - 5, z + 3, 0, i * 0.14);
+      prop('barrel', x + 6.4, z); crate(x + 1, z + 1, 1.2, 3.2);
+      return built;
+    },
+  },
+  '9,8': {
+    name: 'customs block',
+    build: (x, z) => {
+      const built = block(site, x, z, { bays: [2, 2], floors: 3, walls: { kind: 'brick' }, trim: 0xe6dfd0, window: 1.4, entrance: 'door', roof: { kind: 'flat', color: 0x7d868c } });
+      prop('barrel', x + 3.8, z); crate(x - 0.5, z + 2.5, 1); crate(x + 1, z + 1, 1, 3.2); prop('utility-box', x + 3.8, z - 3, 0, 6.4);
+      return built;
+    },
+  },
+  '1,10': { name: 'lighthouse', build: (x, z) => lighthouse(site, x, z) },
+  '10,1': { name: 'lighthouse', build: (x, z) => lighthouse(site, x, z) },
+};
+export const cargoLandmarks: ({ name: string; x: number; z: number } & Built)[] = [];
+
 // deck and sides
 add('deck', 0, -1, 0, HALF * 2, 1, HALF * 2);
 for (const side of [-1, 1]) {
@@ -93,10 +132,18 @@ for (let i = 0; i < count; i++) {
     if (Math.abs(x) < 8) continue; // centre lane: the long sniper view
     const plaza = Math.abs(x) < 26 && Math.abs(z) < 22;
     if (plaza) { crate(x, z, 1.2); barrel(x + 3, z + 2); continue; }
+    const before = { boxes: boxes.length, props: props.length };
     if ((i + j * 2) % 9 === 4) for (const dz of [-6, 0, 6]) vehicle(x, z + dz, 0);
     else {
       pick(layouts)(x, z);
       freight[Math.floor(loose() * freight.length)]!(x + 8.5, z - 7.5);
+    }
+    const landmark = LANDMARKS[`${i},${j}`];
+    if (landmark) {
+      // laid out first and then cleared, so every other block stays the way players know it
+      boxes.length = before.boxes;
+      props.length = before.props;
+      cargoLandmarks.push({ name: landmark.name, x, z, ...landmark.build(x, z) });
     }
     if (i % 2 === 1 && j % 2 === 1) spawns.push({ x, y: 0, z: z + 8.5 });
   }
