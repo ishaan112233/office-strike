@@ -1,3 +1,4 @@
+import { DEFAULT_DIFFICULTY, difficulties } from '../content/difficulties';
 import { DEFAULT_MAP, maps, PLAY_MAPS } from '../content/maps';
 import { PRIMARY_IDS } from '../content/weapons';
 import { JoinError } from '../net/clientPeer';
@@ -42,6 +43,10 @@ createControlsPanel(byId('keyRows'), byId('keyNote'), byId('keyReset'));
 
 const mapPicker = byId<HTMLSelectElement>('map');
 mapPicker.append(...PLAY_MAPS.map((m) => new Option(m.name ?? m.id, m.id)));
+
+const botPicker = byId<HTMLSelectElement>('bots');
+botPicker.append(...difficulties.all().map((d) => new Option(d.name, d.id)), new Option('No bots', ''));
+botPicker.value = DEFAULT_DIFFICULTY;
 
 const sensitivity = byId<HTMLInputElement>('sensitivity');
 const volume = byId<HTMLInputElement>('volume');
@@ -122,7 +127,8 @@ async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting:
 
 byId('create').addEventListener('click', () =>
   enter(statusOf('create'), async () => {
-    const { code, link } = await hostRoom({ mapId: mapPicker.value, minutes: Number(byId<HTMLSelectElement>('minutes').value) });
+    const minutes = Number(byId<HTMLSelectElement>('minutes').value);
+    const { code, link } = await hostRoom({ mapId: mapPicker.value, minutes, bots: botPicker.value });
     byId('room').textContent = `Room ${code}`;
     byId('invite').textContent = `${location.origin}/r/${code}`;
     byId('hostTip').hidden = false;

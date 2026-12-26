@@ -8,7 +8,7 @@ const HOST_ID = 'host';
 const createPeer = (config: RTCConfiguration) => new RTCPeerConnection(config);
 
 /** Creates a room, starts the match in a worker, and returns the host's own link to it. */
-export async function hostRoom(options: { mapId: string; minutes: number }): Promise<{ code: string; link: Link }> {
+export async function hostRoom(options: { mapId: string; minutes: number; bots: string }): Promise<{ code: string; link: Link }> {
   const response = await fetch('/api/rooms', { method: 'POST' });
   if (!response.ok) throw new Error('room not created');
   const { code, hostToken } = (await response.json()) as { code: string; hostToken: string };

@@ -10,7 +10,12 @@ npm run e2e                       # needs: npx playwright install chromium
 ```
 
 Layout: `src/core` game rules (no DOM or network), `src/content` weapons and maps,
-`src/net` WebRTC, `src/host` host game, `src/client` screen and controls, `signal` room codes.
+`src/net` WebRTC, `src/host` host game, `src/bots` bot players, `src/client` screen and controls, `signal` room codes.
+
+Bots: with a difficulty chosen in Create room, the match is kept at 15 players (`BOT_FILL` in
+`src/core/constants.ts`) and a person who joins takes a bot's place. A bot gets the same snapshot as a
+person and sends the same input, so the game rules do not know which is which. Its walk map is built from
+the map's collision boxes, so a new map needs nothing extra.
 
 Add a control: one line in `src/client/controls/actions.ts` (it appears on the Controls page and players
 can rebind it), then what it does in `src/client/input.ts`. Saved keys live in the browser (`fps.keys`).
@@ -21,6 +26,12 @@ line in its `index.ts`.
 
 Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
 sound, a model or a plain block) and one entry in its `index.ts`. A model goes in `public/assets/models`.
+
+Add a bot difficulty: a file in `src/content/difficulties` (reaction time, aim error, tactics) and two lines
+in its `index.ts`. It appears on the Create room form. Teach bots something new: a file in
+`src/bots/behaviours` (`urge` says how much it wants to act, `act` says what to do) and one entry in its
+`index.ts`. A new grenade is thrown by bots as it is; list it in `src/bots/grenadeSense.ts` to give it its
+own throwing range or to make bots run from it.
 
 Add an object (car, barrel, ...): put `<id>.glb` in `public/assets/models` (metres, long side on x, base
 at y=0, centred), add one line with its collision shape in `src/content/props.ts`, then place it in a map

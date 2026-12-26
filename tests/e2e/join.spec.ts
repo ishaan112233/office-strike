@@ -30,6 +30,7 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   const host = await open();
   await host.fill('[data-form="create"] [data-player-name]', 'Hana');
   await host.click('[data-form="create"] [data-weapon="sniper"]');
+  await host.selectOption('#bots', '');
   await host.click('#create');
   const code = await roomCode(host);
   // the weapon picked on the Play screen is in hand at the start
@@ -91,6 +92,7 @@ test('a guest can still join after the host loses the room service for a moment'
     drop = () => { void server.close(); void ws.close(); };
   });
   await openPlay(host);
+  await host.selectOption('#bots', '');
   await host.click('#create');
   const code = await roomCode(host);
   await host.waitForTimeout(1000);
@@ -101,6 +103,31 @@ test('a guest can still join after the host loses the room service for a moment'
   await openPlay(guest, `/r/${code}`);
   await guest.click('#join');
   await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 150_000 });
+});
+
+test('bots keep the room at 15, and make way for a guest', async ({ browser }) => {
+  const host = await (await browser.newContext()).newPage();
+  const errors: string[] = [];
+  host.on('pageerror', (e) => errors.push(e.message));
+  await openPlay(host);
+  await expect(host.locator('#bots option')).toHaveText(['Medium', 'High', 'No bots']);
+  await expect(host.locator('#bots')).toHaveValue('medium');
+  await host.selectOption('#bots', 'high');
+  await host.click('#create');
+  const code = await roomCode(host);
+  const names = async () => (await state(host))?.snap?.players.map((p) => p.name) ?? [];
+  const bots = async () => (await names()).filter((n) => n.startsWith('BOT ')).length;
+  await expect.poll(bots, { timeout: 150_000 }).toBe(14);
+  expect((await names()).length).toBe(15);
+
+  const guest = await (await browser.newContext()).newPage();
+  await openPlay(guest, `/r/${code}`);
+  await guest.click('#join');
+  await expect.poll(bots, { timeout: 150_000 }).toBe(13);
+  expect((await names()).length).toBe(15);
+  await guest.close();
+  await expect.poll(bots, { timeout: 150_000 }).toBe(14);
+  expect(errors).toEqual([]);
 });
 
 test('a wrong code gives a clear message, and the name is remembered', async ({ page }) => {
@@ -154,7 +181,7 @@ test('Join and Create room are two forms of their own, at either side of the scr
   const create = page.locator('[data-form="create"]');
   // each form has everything it needs, so neither sends the player elsewhere
   await expect(join.locator('[data-player-name], [data-weapon="sniper"], #code, #join')).toHaveCount(4);
-  await expect(create.locator('[data-player-name], [data-weapon="sniper"], #map, #minutes, #create')).toHaveCount(5);
+  await expect(create.locator('[data-player-name], [data-weapon="sniper"], #map, #minutes, #bots, #create')).toHaveCount(6);
   await expect(page.locator('#join')).toHaveClass('primary');
   await expect(page.locator('#create')).not.toHaveClass('primary');
   await expect(page.locator('#minutes option')).toHaveText(['5 minutes', '10 minutes', '15 minutes', '20 minutes']);
