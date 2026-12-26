@@ -2,7 +2,11 @@
 import type { HandKey, Moment, MoveKey, ReloadClip, Triple } from '../../../content/reloads/types';
 
 export interface MovePose { move: Triple; turn: Triple; hidden: boolean }
-export interface HandValues { wrist: Triple; fingers: Triple; palm: Triple; curl: number }
+export interface HandValues {
+  wrist: Triple; fingers: Triple; palm: Triple; curl: number;
+  /** how the hand is set on the gun at rest, finger by finger: see `HandPose` */
+  extra?: readonly number[]; point?: readonly Triple[]; thumb?: readonly Triple[]; held?: number;
+}
 
 const ZERO: Triple = [0, 0, 0];
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -33,7 +37,12 @@ export function sampleHand(keys: readonly HandKey[], t: number, rest: HandValues
     const [dx, dy, dz] = k.wrist ?? ZERO;
     return [x + dx, y + dy, z + dz];
   };
+  // a hand that has left its grip closes all fingers alike; one going there or back is part way
+  const moved = (k: HandKey) => Boolean(k.on ?? k.wrist ?? k.fingers ?? k.palm ?? k.curl);
+  const held = mix(moved(from) ? 0 : 1, moved(to) ? 0 : 1, done);
   return {
+    point: rest.point, thumb: rest.thumb, held,
+    extra: rest.extra?.map((e) => mix(from.curl === undefined ? e : 0, to.curl === undefined ? e : 0, done)),
     wrist: mix3(wrist(from), wrist(to), done),
     fingers: mix3(from.fingers ?? rest.fingers, to.fingers ?? rest.fingers, done),
     palm: mix3(from.palm ?? rest.palm, to.palm ?? rest.palm, done),

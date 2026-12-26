@@ -7,8 +7,6 @@ const onMagazine = (at: number): HandKey =>
 /** the left hand reaching across to hook the charging handle on the right */
 const onHandle = (at: number): HandKey =>
   ({ at, on: 'handle', wrist: [-0.075, -0.05, 0.09], fingers: [0.75, 0.3, -0.6], palm: [0.9, -0.1, -0.4], curl: 1.0 });
-/** the right hand higher on the grip than at rest: this close it is seen whole */
-const onGrip = (at: number): HandKey => ({ at, wrist: [0.036, -0.012, 0.09] });
 
 export const rifle: ReloadClip = {
   gun: [
@@ -43,7 +41,6 @@ export const rifle: ReloadClip = {
     onHandle(0.8), onHandle(0.85), onHandle(0.875), onHandle(0.9),
     { at: 0.98 }, { at: 1 },
   ],
-  right: [{ at: 0 }, onGrip(0.14), onGrip(0.9), { at: 1 }],
   sounds: [
     { at: 0.25, play: 'rifle-mag-out' }, { at: 0.65, play: 'rifle-mag-in' },
     { at: 0.815, play: 'rifle-handle-back' }, { at: 0.87, play: 'rifle-handle-forward' },
