@@ -14,6 +14,7 @@ import type { Body, InputCmd, MatchEvent, Snapshot } from '../core/types';
 import { JoinError, type Link } from '../net/clientPeer';
 import { MAX_CMDS_PER_MSG } from '../protocol/messages';
 import { createAudio } from './audio';
+import { createFrameGate } from './frameGate';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { interpolate } from './interpolation';
@@ -22,7 +23,7 @@ import { createRenderer } from './render';
 import type { Assets } from './scene/assets';
 import { loadLook } from './scene/look';
 import { themeOf } from './scene/world';
-import { settings } from './settings';
+import { RESTING_FPS, settings } from './settings';
 import { heldName } from './ui/heldName';
 
 // below the 100 ms rewind limit, so there is room left for network and input delay
@@ -154,8 +155,11 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   }, 1000 / 120);
 
   let drawn = performance.now();
+  const due = createFrameGate();
   const frame = (now: number) => {
     if (stopped) return;
+    // without the mouse the player is in a menu or reading the results
+    if (!due(now, input.locked() ? settings.frameLimit : RESTING_FPS)) return void requestAnimationFrame(frame);
     const dt = Math.min(0.1, Math.max(0.001, (now - drawn) / 1000));
     drawn = now;
     const look = input.look();

@@ -3,13 +3,14 @@ import { PRIMARY_IDS } from '../content/weapons';
 import { JoinError } from '../net/clientPeer';
 import type { Link } from '../net/clientPeer';
 import { createControlsPanel } from './controls/panel';
+import { createFrameGate } from './frameGate';
 import { startGame, type Game } from './game';
 import { createRenderer } from './render';
 import { loadAssets } from './scene/assets';
 import { loadLook } from './scene/look';
 import { themeOf } from './scene/world';
 import { hostRoom, joinRoom } from './session';
-import { saveSettings, settings } from './settings';
+import { RESTING_FPS, saveSettings, settings } from './settings';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = byId<HTMLCanvasElement>('view');
@@ -47,12 +48,14 @@ mapPicker.append(...PLAY_MAPS.map((m) => new Option(m.name ?? m.id, m.id)));
 const sensitivity = byId<HTMLInputElement>('sensitivity');
 const volume = byId<HTMLInputElement>('volume');
 const quality = byId<HTMLSelectElement>('quality');
+const frameLimit = byId<HTMLSelectElement>('frameLimit');
 sensitivity.value = String(settings.sensitivity);
 volume.value = String(settings.volume);
 quality.value = settings.quality;
-for (const control of [sensitivity, volume, quality]) {
+frameLimit.value = String(settings.frameLimit);
+for (const control of [sensitivity, volume, quality, frameLimit]) {
   control.addEventListener('input', () => {
-    Object.assign(settings, { sensitivity: Number(sensitivity.value), volume: Number(volume.value), quality: quality.value });
+    Object.assign(settings, { sensitivity: Number(sensitivity.value), volume: Number(volume.value), quality: quality.value, frameLimit: Number(frameLimit.value) });
     saveSettings();
   });
 }
@@ -82,13 +85,18 @@ void loading.then(async (assets) => {
   scene.id = 'backdrop';
   document.body.prepend(scene);
   const renderer = createRenderer(scene, map, assets, look, settings.quality);
+  const due = createFrameGate();
+  let drawn = performance.now();
   const spin = (now: number) => {
     if (!backdrop) {
       renderer.dispose();
       scene.remove();
       return;
     }
-    if (!connecting) renderer.flyover(now / 1000);
+    if (!connecting && due(now, RESTING_FPS)) {
+      renderer.flyover(now / 1000, [], Math.min(0.1, (now - drawn) / 1000));
+      drawn = now;
+    }
     requestAnimationFrame(spin);
   };
   requestAnimationFrame(spin);
