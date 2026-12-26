@@ -68,7 +68,7 @@ Freesound recordings, `https://freesound.org/s/<number>/`:
 | steps/concrete-walk, steps/concrete-run | 272253 "concrete_17a_boots_walk", sturmankin; 235470 "Running_Boots_medium_speed", jcdecha |
 | steps/metal-walk, steps/metal-run | 698697 "Footsteps on Metal" and 834029 "Footsteps On Metal", IENBA |
 | grenades/frag | 516914 "Explosion, Medium Blast", Kinoton; 232398 "Explosion", cejordi84; `Prepared SFX/Tikka/W_24P` (library above) |
-| grenades/flash | 737326 "Flashbang", modusmogulus; `Prepared SFX/Tikka/W_24P` |
+| grenades/flash | 752628 "Flashbang Open Field High Quality", modusmogulus; `Prepared SFX/Tikka/W_24P` |
 | grenades/throw | 876008 "Grenade with Pin Handling", loganzsound; Walther PPQ/X_12 (lock back slide) |
 | grenades/bounce | 874472 "Metal Drop in Garage", loganzsound |
 | loot/loot | 332538 "Unzip, dig through bag, zip", jeffdutton10; AK-47/C_15, Walther PPQ/X_2 (library above) |
