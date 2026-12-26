@@ -31,7 +31,7 @@ function parseCmd(v: unknown): InputCmd | null {
     use: use === true,
     jump: jump === true,
     slot: isSlot(slot) ? slot : 0,
-    item: THROWABLE_IDS.includes(item as string) ? (item as string) : '',
+    item: THROWABLE_IDS.includes(item as string) || GRENADE_IDS.includes(item as string) ? (item as string) : '',
     toss: toss === true,
     grenade: GRENADE_IDS.includes(grenade as string) ? (grenade as string) : '',
   };

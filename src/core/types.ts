@@ -13,7 +13,7 @@ export interface InputCmd {
   aim: boolean; // looking down the sights
   reload: boolean;
   slot: number; // the weapon in hand: its place in the arsenal
-  item: string; // id of the throwable chosen, or ''
+  item: string; // id of the grenade or throwable chosen for the hand, or ''
   toss: boolean; // the chosen throwable leaves the hand now
   grenade: string; // id of the grenade thrown now, or ''
   use: boolean; // pick up a bag

@@ -65,3 +65,29 @@ describe('the weapon in hand', () => {
     expect(select.slot()).toBe(0);
   });
 });
+
+describe('a hand with nothing in it', () => {
+  const setup = () => {
+    let grenades = 1;
+    const select = createWeaponSelect(4, 0, (slot) => slot !== 3 || grenades > 0);
+    return { select, empty: () => { grenades = 0; } };
+  };
+  it('is stepped over by a swipe, and cannot be picked', () => {
+    const { select, empty } = setup();
+    empty();
+    select.pick(3);
+    expect(select.slot()).toBe(0);
+    select.scroll(0, -100, 1000);
+    expect(select.slot()).toBe(2);
+    select.scroll(0, 100, 2000);
+    expect(select.slot()).toBe(0);
+  });
+  it('gives back what was held before', () => {
+    const { select, empty } = setup();
+    select.pick(2);
+    select.pick(3);
+    empty();
+    select.back();
+    expect(select.slot()).toBe(2);
+  });
+});

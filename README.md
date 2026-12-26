@@ -26,6 +26,10 @@ line in its `index.ts`.
 
 Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
 sound, a model or a plain block) and one entry in its `index.ts`. A model goes in `public/assets/models`.
+These funny items are switched off for now: `FUNNY_ITEMS` in that `index.ts` brings them back.
+
+The inventory at the bottom of the screen needs nothing for a new gun, grenade or item: it makes a slot for
+each weapon and draws its picture from the model (`src/client/ui/silhouette.ts`).
 
 Add a bot difficulty: a file in `src/content/difficulties` (reaction time, aim error, tactics) and two lines
 in its `index.ts`. It appears on the Create room form. Teach bots something new: a file in

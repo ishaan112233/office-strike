@@ -1,5 +1,6 @@
 /** Everything a player can bind a key to. A new action is one line here, plus what it does in `input.ts`. */
 import { grenades } from '../../content/grenades';
+import { inPlay } from '../../content/throwables';
 import { weapons } from '../../content/weapons';
 
 export interface ActionDef { id: string; label: string; /** default keys, at most two */ keys: string[] }
@@ -25,7 +26,7 @@ export const ACTIONS: ActionDef[] = [
   ...grenades.all().map((g) => ({ id: grenadeAction(g.id), label: `${g.name} (hold, then let go)`, keys: [GRENADE_KEYS[g.id] ?? ''] })),
   // one row per carried weapon, on the number keys
   ...weapons.all().map((w, slot) => ({ id: weaponAction(w.id), label: w.name, keys: [`Digit${slot + 1}`] })),
-  // the slot after the guns; pressed again, it takes the next kind of item. Fire is hold to aim, let go to throw
-  { id: 'throwables', label: 'Throwables (again for next)', keys: [`Digit${weapons.all().length + 1}`] },
+  // the slot after the guns; pressed again, it takes the next kind of grenade. Fire is hold to aim, let go to throw
+  { id: 'throwables', label: `${inPlay.all().length ? 'Grenades and throwables' : 'Take out a grenade'} (again for next)`, keys: [`Digit${weapons.all().length + 1}`] },
   { id: 'scoreboard', label: 'Scoreboard', keys: ['Tab'] },
 ];

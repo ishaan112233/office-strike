@@ -3,6 +3,7 @@ import { ITEM_WAIT_SEC, LOOT_HEALTH, MATCH_SEC, MAX_HEALTH, MAX_ITEMS, MAX_REWIN
 import { createHistory } from './history';
 import { createBoxIndex } from './boxIndex';
 import { bodyPoints, clearLine, createGrenades, type Grenades } from './grenades';
+import { handKinds } from './hand';
 import { faceNormal, segmentBox, segmentPlayer } from './hit';
 import { createLoot, type Bag } from './loot';
 import type { Mover } from './movement';
@@ -26,7 +27,7 @@ interface Player {
   health: number;
   alive: boolean;
   loadout: WeaponDef[];
-  /** place of the weapon in hand; one past the last gun means the throwables */
+  /** place of the weapon in hand; one past the last gun means a grenade or a throwable */
   slot: number;
   /** slot of the weapon chosen on the Play screen, in hand at every spawn */
   start: number;
@@ -38,7 +39,7 @@ interface Player {
   grenades: Record<string, number>;
   throwWait: number;
   items: string[];
-  /** the throwable chosen */
+  /** the grenade or throwable chosen for the hand */
   item: string;
   itemWait: number;
   respawnLeft: number;
@@ -95,8 +96,10 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
   /** the gun in hand, if it is a gun */
   const held = (p: Player): WeaponDef | undefined => p.loadout[p.slot];
   const holdsItems = (p: Player): boolean => p.slot === p.loadout.length;
-  const itemInHand = (p: Player): string => (p.items.includes(p.item) ? p.item : (p.items[0] ?? ''));
-
+  const itemInHand = (p: Player): string => {
+    const kinds = handKinds(grenades.all().map((g) => g.id), p.grenades, p.items);
+    return kinds.includes(p.item) ? p.item : (kinds[0] ?? '');
+  };
 
   function throwGrenade(p: Player, cmd: InputCmd, events: MatchEvent[]): void {
     if (!p.grenades[cmd.grenade] || p.throwWait > 0) return;
@@ -305,12 +308,14 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
     return false;
   }
 
-  /** what the screen shows for the thing in hand: rounds of a gun, or how many of an item */
+  /** what the screen shows for the thing in hand: rounds of a gun, or how many of a grenade or item */
   function inHand(p: Player): { weapon: string; ammo: number; reserve: number } {
     const gun = held(p);
     if (gun) return { weapon: gun.id, ammo: p.mags[p.slot]!, reserve: p.reserves[p.slot]! };
-    const item = itemInHand(p);
-    return { weapon: item, ammo: p.items.filter((i) => i === item).length, reserve: p.items.length };
+    const kind = itemInHand(p);
+    const count = p.grenades[kind];
+    if (count === undefined) return { weapon: kind, ammo: p.items.filter((i) => i === kind).length, reserve: p.items.length };
+    return { weapon: kind, ammo: count, reserve: Object.values(p.grenades).reduce((sum, n) => sum + n, 0) };
   }
 
   return {

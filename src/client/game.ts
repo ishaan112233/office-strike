@@ -28,7 +28,6 @@ import { cuesBetween } from './scene/reload/timeline';
 import { themeOf } from './scene/world';
 import { RESTING_FPS, settings } from './settings';
 import { ammoSign } from './ui/ammoSign';
-import { heldName } from './ui/heldName';
 
 // below the 100 ms rewind limit, so there is room left for network and input delay
 const VIEW_DELAY_MS = 60;
@@ -62,7 +61,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   });
   const input = createInput(canvas, weapons.all().findIndex((w) => w.id === primary));
   const audio = createAudio();
-  const hud = createHud(map, heldName);
+  const hud = createHud(map, assets);
 
   const myId = welcome.id;
   let seq = 0;
@@ -124,11 +123,11 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       // a dead player's gun may still read as reloading
       const busy = me.alive && me.reloading;
       reload.note(me.weapon, busy, busy ? weapons.get(me.weapon).reloadSec : 0, receivedAt);
-      input.carry(me.items, me.gunsEmpty);
+      input.carry(me);
       pending = pending.filter((c) => c.seq > me.lastSeq);
       const server = { pos: me.pos, velY: me.velY, crouched: me.crouched, grounded: me.grounded, climb: me.climb, firingLeft: me.firingLeft };
       body = me.alive ? reconcile(server, me.lastSeq, pending, mover, 1 / TICK_HZ) : server;
-      hud.update(msg.snap, me, input.held('scoreboard'));
+      hud.update(msg.snap, me, input.held('scoreboard'), input.chosen());
     }
   });
   link.onClose(() => {

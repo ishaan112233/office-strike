@@ -3,7 +3,7 @@ import { createCrew } from '../bots/crew';
 import { difficulties } from '../content/difficulties';
 import { grenades } from '../content/grenades';
 import { DEFAULT_MAP, maps } from '../content/maps';
-import { throwables } from '../content/throwables';
+import { inPlay } from '../content/throwables';
 import { PRIMARY_IDS, weapons } from '../content/weapons';
 import type { Match } from '../core/match';
 import { createMover } from '../core/movement';
@@ -23,8 +23,8 @@ const durationSec = settings.minutes ? settings.minutes * 60 : undefined;
 /** the difficulty chosen for the room; none means people only */
 const skill = settings.bots ? difficulties.get(settings.bots) : undefined;
 createMover(map).then((mover) => {
-  const bots = skill && ((match: Match) => createCrew({ match, map, skill, weapons, primaries: PRIMARY_IDS, grenades, throwables }));
-  const host = createGameHost({ map, mover, weapons, grenades, throwables, durationSec, send, bots });
+  const bots = skill && ((match: Match) => createCrew({ match, map, skill, weapons, primaries: PRIMARY_IDS, grenades, throwables: inPlay }));
+  const host = createGameHost({ map, mover, weapons, grenades, throwables: inPlay, durationSec, send, bots });
   self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     if (data.k === 'msg') host.receive(data.id, data.raw);
     else host.leave(data.id);

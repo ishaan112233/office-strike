@@ -56,16 +56,28 @@
   #gunSign i { position: absolute; left: -23px; top: -23px; width: 48px; height: 48px; border-radius: 50%; background: conic-gradient(#ffb321 calc(var(--done) * 1turn), rgba(255,255,255,.25) 0); -webkit-mask: radial-gradient(circle, transparent 19px, #000 20px); mask: radial-gradient(circle, transparent 19px, #000 20px); }
   #gunSign span { position: absolute; top: 32px; left: -100px; width: 202px; text-align: center; text-transform: uppercase; letter-spacing: .22em; font-size: 14px; font-weight: 800; color: #ffb321; }
   #gunSign.empty i { display: none; } #gunSign.empty span { color: #ff5340; }
-  #health { bottom: 18px; left: 18px; width: 230px; }
-  #healthValue { font-size: 34px; font-weight: 800; }
-  .bar { height: 8px; background: rgba(255,255,255,.18); } #healthBar { height: 100%; background: #6fd36f; } #healthBar.low { background: #ff5340; }
-  #ammo { bottom: 18px; right: 18px; text-align: right; min-width: 160px; }
-  #ammoValue { font-size: 40px; font-weight: 800; } #ammoMax { color: #9fb0bd; font-size: 20px; }
-  #weapon { text-transform: uppercase; letter-spacing: .14em; font-size: 12px; color: #ffb321; }
-  #topbar { top: 10px; left: 50%; transform: translateX(-50%); text-align: center; white-space: pre; }
-  #clock { font-size: 24px; font-weight: 800; }
-  #minimap { top: 14px; left: 14px; }
-  #kills { top: 14px; right: 14px; text-align: right; white-space: pre; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* inventory: the guns in use last (so on the right), health above it, the grenade cut into its corner */
+  #loadout { bottom: 18px; left: 50%; transform: translateX(-50%); }
+  #slots { display: flex; align-items: flex-end; gap: 8px; }
+  .slot { display: flex; align-items: center; justify-content: center; width: 104px; height: 48px; margin-bottom: 19px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.22); border-radius: 5px; background: rgba(0,0,0,.36); opacity: .75; }
+  .slot canvas { max-width: calc(100% - 12px); height: auto; }
+  .slot.active { order: 1; position: relative; width: 240px; height: 86px; margin: 0; padding-bottom: 12px; opacity: 1; -webkit-mask: radial-gradient(circle at calc(100% - 3px) calc(100% - 11px), transparent 27px, #000 27.5px); mask: radial-gradient(circle at calc(100% - 3px) calc(100% - 11px), transparent 27px, #000 27.5px); }
+  #loadout.away .slot.active > * { opacity: .4; }
+  #rounds { position: absolute; left: 10px; bottom: 3px; font-variant-numeric: tabular-nums; }
+  #ammoValue { font-size: 22px; font-weight: 800; } #ammoMax { color: rgba(255,255,255,.7); font-size: 13px; }
+  #handBadge { position: absolute; right: -20px; bottom: -11px; width: 44px; height: 44px; border-radius: 50%; box-sizing: border-box; border: 1px solid rgba(255,255,255,.22); background: rgba(0,0,0,.36); display: flex; align-items: center; justify-content: center; }
+  #handCount { position: absolute; right: -3px; bottom: -3px; min-width: 16px; border-radius: 8px; background: rgba(0,0,0,.75); font-size: 11px; line-height: 16px; text-align: center; }
+  #loadout.away #handBadge { border-color: #fff; background: rgba(255,255,255,.22); }
+  #handBadge.waiting, #handBadge.out { opacity: .4; }
+  #health { position: absolute; right: 0; bottom: calc(100% + 8px); width: 240px; display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.85); }
+  .bar { flex: 1; height: 6px; background: rgba(0,0,0,.45); } #healthBar { height: 100%; background: rgba(255,255,255,.85); } #healthBar.low { background: rgba(255,83,64,.9); }
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #clock { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #minimap { bottom: 14px; left: 14px; }
+  #corner { top: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  #tally { display: flex; gap: 22px; font-size: 16px; }
+  #kills { text-align: right; white-space: pre; }
   #kills div { background: rgba(10,15,20,.6); padding: 4px 10px; margin-bottom: 4px; border-radius: 3px; }
   #kills div.me { border-right: 3px solid #ffb321; }
   #banner { top: 64%; width: 100%; text-align: center; font-size: 24px; color: #ffb321; opacity: 0; }
@@ -74,7 +86,6 @@
   #blind.show { animation: blind 3s ease-in forwards; }
   @keyframes blind { 0%, 45% { opacity: var(--peak, 1); } 100% { opacity: 0; } }
   #loot { top: 58%; left: 50%; transform: translateX(-50%); }
-  #grenades, #items { font-size: 13px; color: #cfd8df; white-space: pre; } #grenades.waiting, #items.waiting { opacity: .4; }
   #damage { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190,0,0,.65) 100%); }
   #damage.show { animation: fade .7s; }
   #direction { top: 50%; left: 50%; width: 260px; height: 260px; transform: translate(-50%, -50%); opacity: 0; }
@@ -107,10 +118,16 @@
     <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hitmarker">✕</div>
     <div id="gunSign" hidden><i></i><span id="gunSignText" role="status"></span></div>
     <canvas id="minimap" width="180" height="180"></canvas>
-    <div id="topbar" class="panel"><div id="clock"></div><div id="score"></div></div>
-    <div id="health" class="panel"><div id="healthValue"></div><div class="bar"><div id="healthBar"></div></div></div>
-    <div id="ammo" class="panel"><div id="grenades"></div><div id="items"></div><div id="weapon"></div><span id="ammoValue"></span> <span id="ammoMax"></span></div>
-    <div id="kills"></div><div id="banner"></div><div id="notice"></div><div id="loot" class="panel" hidden></div>
+    <div id="topbar" class="panel"><div id="clock"></div></div>
+    <div id="loadout">
+      <div id="health" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100"><span aria-hidden="true">Health</span><div class="bar"><div id="healthBar"></div></div><span id="healthValue" class="sr"></span></div>
+      <div id="slots"></div>
+      <div id="rounds"><span id="ammoValue"></span><span id="ammoMax"></span></div>
+      <span id="weapon" class="sr"></span>
+      <div id="handBadge"><span id="handIcon"></span><b id="handCount"></b></div>
+    </div>
+    <div id="corner"><div id="tally" class="panel"><span>Kills: <b id="myKills">0</b></span><span>Deaths: <b id="myDeaths">0</b></span></div><div id="kills"></div></div>
+    <div id="banner"></div><div id="notice"></div><div id="loot" class="panel" hidden></div>
     <div id="death" hidden><div id="deathBy"></div><div id="respawn"></div></div>
     <div id="board" hidden><h2 id="boardTitle"></h2><table><thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th><th>K/D</th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>

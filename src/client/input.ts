@@ -1,6 +1,7 @@
 import { GRENADE_IDS } from '../content/grenades';
 import { weapons } from '../content/weapons';
-import type { InputCmd } from '../core/types';
+import { handKinds } from '../core/hand';
+import type { InputCmd, PlayerSnapshot } from '../core/types';
 import { createAim } from './aim';
 import { grenadeAction, weaponAction } from './controls/actions';
 import { actionFor } from './controls/bindings';
@@ -16,11 +17,11 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   let yaw = 0;
   let pitch = 0;
   const aim = createAim();
-  const hands = weapons.all().length; // the slot after the last gun
-  const weapon = createWeaponSelect(hands + 1, startSlot);
+  const hands = weapons.all().length; // the slot after the last gun: a grenade or a throwable
   const item = createItemSelect();
+  const weapon = createWeaponSelect(hands + 1, startSlot, (slot) => slot !== hands || item.current() !== '');
   let gunsEmpty = false;
-  let winding = false; // fire held with an item in hand: the aim line shows, letting go throws
+  let winding = false; // fire held with a grenade or item in hand: the aim line shows, letting go throws
   let toss = ''; // the item thrown now
   let reload = false;
   let grenade = '';
@@ -32,6 +33,7 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   const held = (action: string) => keys.all()[action]?.some((code) => down.has(code)) ?? false;
   const release = () => { down.clear(); tossing = ''; winding = false; aim.reset(); };
   const inHands = () => weapon.slot() === hands;
+  const isGrenade = (id: string) => GRENADE_IDS.includes(id);
   /** sights are for guns */
   const sighting = () => !inHands() && aim.active();
   /** switching away puts the item back without throwing it */
@@ -67,7 +69,8 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
       tossing = '';
     }
     if (winding && actionFor(keys.all(), code) === 'fire' && !held('fire')) {
-      toss = item.current();
+      if (isGrenade(item.current())) grenade = item.current();
+      else toss = item.current();
       winding = false;
     }
   }
@@ -110,14 +113,19 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
     locked,
     look: () => ({ yaw, pitch, aiming: sighting() }),
     /** what the host says the player carries. Running out of rounds in every gun brings out the items. */
-    carry(items: string[], noRounds: boolean): void {
-      item.carry(items);
-      const out = noRounds && items.length > 0;
+    carry(me: Pick<PlayerSnapshot, 'grenades' | 'items' | 'gunsEmpty'>): void {
+      const chosen = item.current();
+      item.carry(handKinds(GRENADE_IDS, me.grenades, me.items));
+      if (item.current() !== chosen) winding = false; // never throw what the player was not aiming
+      if (inHands() && !item.current()) weapon.back(); // the last one is gone: the gun comes out again
+      const out = me.gunsEmpty && me.items.length > 0;
       if (out && !gunsEmpty) weapon.pick(hands);
       gunsEmpty = out;
     },
-    /** the throwable being aimed, or '' */
-    winding: () => (winding ? item.current() : ''),
+    /** the grenade or item the hand holds, or would hold */
+    chosen: (): string => item.current(),
+    /** the throwable being aimed from the hand, or '' */
+    winding: () => (winding && !isGrenade(item.current()) ? item.current() : ''),
     face(angle: number): void {
       yaw = angle;
       pitch = 0;
@@ -128,8 +136,8 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
       gunsEmpty = false;
     },
     held,
-    /** the grenade being aimed, or '' */
-    tossing: () => tossing,
+    /** the grenade being aimed, by its own key or from the hand, or '' */
+    tossing: () => tossing || (winding && isGrenade(item.current()) ? item.current() : ''),
     command(seq: number, viewTimeMs: number): InputCmd {
       const fire = !inHands() && (held('fire') || clicked); // winding up a throw is not firing
       clicked = false;

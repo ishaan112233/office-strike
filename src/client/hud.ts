@@ -1,18 +1,21 @@
-import { grenades } from '../content/grenades';
-import { throwables } from '../content/throwables';
+import { weapons } from '../content/weapons';
 import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
 import type { MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
 import { kdRatio, rank } from '../core/ranking';
-import { grenadeAction } from './controls/actions';
 import { hint } from './controls/keys';
+import type { Assets, GunId } from './scene/assets';
 import type { AmmoSign } from './ui/ammoSign';
-import { countItems } from './ui/countItems';
+import { createInventory } from './ui/inventory';
 import { lootText } from './ui/lootText';
 import { createMinimap } from './ui/minimap';
 import { createResults } from './ui/results';
+import { silhouette } from './ui/silhouette';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+/** the most room a picture takes in the inventory, in screen pixels */
+const ROOM = { slot: [200, 56], badge: [24, 30] } as const;
 
 /** Restarts a CSS animation on an element. */
 function flash(el: HTMLElement): void {
@@ -21,7 +24,7 @@ function flash(el: HTMLElement): void {
   el.classList.add('show');
 }
 
-export function createHud(map: MapDef, weaponName: (id: string) => string) {
+export function createHud(map: MapDef, assets: Assets) {
   let glare = { until: 0, strength: 0 };
   const names = new Map<string, string>();
   const minimap = createMinimap(byId<HTMLCanvasElement>('minimap'), map);
@@ -31,6 +34,18 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
   let players: PlayerSnapshot[] = [];
   byId('hud').hidden = false;
   byId('kills').replaceChildren();
+  const inventory = createInventory(
+    {
+      root: byId('loadout'), slots: byId('slots'), rounds: byId('rounds'), ammo: byId('ammoValue'), reserve: byId('ammoMax'),
+      name: byId('weapon'), badge: byId('handBadge'), icon: byId('handIcon'), count: byId('handCount'),
+    },
+    weapons.all().map((w) => w.id),
+    (id, place) => {
+      const model = assets.guns[id as GunId]?.model ?? assets.grenades[id] ?? assets.items[id];
+      const [width, height] = ROOM[place];
+      return model ? silhouette(model, width, height) : null;
+    },
+  );
 
   const nameOf = (id: string) => names.get(id) ?? '?';
   const ranked = () => rank(players);
@@ -52,30 +67,21 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
   }
 
   return {
-    update(snap: Snapshot, me: PlayerSnapshot, showBoard: boolean): void {
+    update(snap: Snapshot, me: PlayerSnapshot, showBoard: boolean, chosen: string): void {
       myId = me.id;
       players = snap.players;
       for (const p of snap.players) names.set(p.id, p.name);
       const health = Math.max(0, me.health);
-      byId('healthValue').textContent = String(health);
+      byId('healthValue').textContent = String(health); // not drawn: the bar says it
+      byId('health').setAttribute('aria-valuenow', String(health));
       byId('healthBar').style.width = `${(health / MAX_HEALTH) * 100}%`;
       byId('healthBar').classList.toggle('low', health <= 35);
-      byId('ammoValue').textContent = me.reloading ? '--' : String(me.ammo);
-      byId('ammoMax').textContent = `/ ${me.reserve}`;
-      byId('weapon').textContent = me.reloading ? 'Reloading' : weaponName(me.weapon);
-      byId('grenades').textContent = grenades.all()
-        .map((g) => `${hint(grenadeAction(g.id))} ${g.name.replace(' grenade', '').toLowerCase()} ${me.grenades[g.id] ?? 0}`)
-        .join('   ');
-      byId('grenades').classList.toggle('waiting', me.throwWait > 0);
-      const carried = countItems(me.items).map(([kind, count]) => `${throwables.get(kind).name.toLowerCase()} ${count}`);
-      byId('items').textContent = `${hint('throwables')} ▸ ${carried.join(' · ') || 'no throwables'}`;
-      byId('items').classList.toggle('waiting', me.itemWait > 0);
+      inventory.update(me, chosen);
+      byId('myKills').textContent = String(me.kills);
+      byId('myDeaths').textContent = String(me.deaths);
       const left = Math.ceil(snap.remainingSec);
       byId('clock').textContent = clock(left);
       const best = ranked();
-      const mine = snap.players.find((p) => p.id === myId);
-      const kd = (p?: PlayerSnapshot) => (p ? kdRatio(p).toFixed(2) : '0.00');
-      byId('score').textContent = `Kills ${mine?.kills ?? 0}   K/D ${kd(mine)}   Leader ${best[0]?.name ?? ''} ${kd(best[0])}`;
       byId('death').hidden = me.alive || left === 0;
       if (me.alive) diedAt = 0;
       else {

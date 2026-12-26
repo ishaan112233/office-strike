@@ -74,7 +74,20 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   for (const [key, name] of [['Digit2', 'Sniper Rifle'], ['Digit3', 'Pistol'], ['Digit1', 'Assault Rifle']] as const) {
     await guest.keyboard.press(key);
     await expect(guest.locator('#weapon')).toHaveText(name, { timeout: 150_000 });
+    await expect(guest.locator('.slot.active')).toHaveAttribute('title', name);
   }
+  // key 4 takes out a grenade, again takes the other kind; hold Fire and let go to throw it
+  for (const name of ['Damage grenade', 'Flash grenade']) {
+    await guest.keyboard.press('Digit4');
+    await expect(guest.locator('#weapon')).toHaveText(name, { timeout: 150_000 });
+  }
+  await guest.mouse.down();
+  await guest.waitForTimeout(600);
+  await guest.mouse.up();
+  await expect(guest.locator('#handCount')).toHaveText('2', { timeout: 150_000 });
+  await guest.keyboard.press('Digit1');
+  await expect(guest.locator('#weapon')).toHaveText('Assault Rifle', { timeout: 150_000 });
+  await expect(guest.locator('#tally')).toHaveText('Kills: 0Deaths: 0');
 
   await host.screenshot({ path: 'test-results/host.png' });
   await guest.screenshot({ path: 'test-results/guest.png' });
