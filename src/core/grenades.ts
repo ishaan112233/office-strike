@@ -15,7 +15,7 @@ export interface BurstContext {
 export interface GrenadeDef {
   id: string;
   name: string;
-  perLife: number;
+  perLife: number; // given at spawn, and the most a player can carry
   fuseSec: number;
   throwSpeed: number;
   burst(context: BurstContext): void;

@@ -53,7 +53,15 @@ describe('ammo and loot', () => {
     s.ticks(1, { use: true });
     expect(s.match.snapshot().bags).toHaveLength(0);
     expect(s.a().reserve).toBeGreaterThan(spare);
-    expect(s.a().grenades.frag).toBe(2);
+  });
+  it('looting refills grenades, never above three of each', () => {
+    const s = setup();
+    killB(s);
+    s.ticks(1, { grenade: 'frag', pitch: 1 });
+    s.ticks(400, { moveZ: 1 });
+    expect(s.a().grenades).toEqual({ frag: 2, flash: 3 });
+    s.ticks(1, { use: true });
+    expect(s.a().grenades).toEqual({ frag: 3, flash: 3 });
   });
   it('a bag disappears after a minute', () => {
     const s = setup();

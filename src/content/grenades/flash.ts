@@ -4,7 +4,7 @@ const RANGE = 25;
 const MAX_SECONDS = 3.5;
 
 export const flash: GrenadeDef = {
-  id: 'flash', name: 'Flash grenade', perLife: 1, fuseSec: 1.8, throwSpeed: 17,
+  id: 'flash', name: 'Flash grenade', perLife: 3, fuseSec: 1.8, throwSpeed: 17,
   burst({ pos, players, clear, flash: blind }) {
     for (const p of players) {
       const to = { x: pos.x - p.eye.x, y: pos.y - p.eye.y, z: pos.z - p.eye.z };

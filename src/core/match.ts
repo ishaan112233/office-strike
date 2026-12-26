@@ -151,7 +151,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
   function pickUp(p: Player, bag: Bag, events: MatchEvent[]): void {
     p.reserves = p.reserves.map((left, slot) => left + (bag.mags[slot] ?? 0) * p.loadout[slot]!.magSize);
     for (const g of grenades.all()) {
-      p.grenades[g.id] = Math.min(g.perLife + 1, (p.grenades[g.id] ?? 0) + (bag.grenades[g.id] ?? 0));
+      p.grenades[g.id] = Math.min(g.perLife, (p.grenades[g.id] ?? 0) + (bag.grenades[g.id] ?? 0));
     }
     const health = Math.min(MAX_HEALTH - p.health, bag.health);
     p.health += health;

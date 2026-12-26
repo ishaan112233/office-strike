@@ -43,11 +43,12 @@ describe('grenades', () => {
     expect(boom[0]!.pos.y).toBeGreaterThan(-0.01);
     expect(boom[0]!.pos.z).toBeLessThan(-10);
   });
-  it('can only be thrown once per life', () => {
+  it('gives three of each, and no more throws after the third', () => {
     const s = setup();
+    expect(s.player('a').grenades).toEqual({ frag: 3, flash: 3 });
     s.ticks(200, { grenade: 'frag', pitch: lob });
-    expect(s.events.filter((e) => e.type === 'throw')).toHaveLength(1);
-    expect(s.player('a').grenades).toEqual({ frag: 0, flash: 1 });
+    expect(s.events.filter((e) => e.type === 'throw')).toHaveLength(3);
+    expect(s.player('a').grenades).toEqual({ frag: 0, flash: 3 });
   });
   it('damage grenade hurts players near it', () => {
     const s = setup();
