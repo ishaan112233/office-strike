@@ -19,6 +19,12 @@ the map's collision boxes, so a new map needs nothing extra.
 
 Add a control: one line in `src/client/controls/actions.ts` (it appears on the Controls page and players
 can rebind it), then what it does in `src/client/input.ts`. Saved keys live in the browser (`fps.keys`).
+Renaming one: set `formerly` to the old id, so a key the player chose carries over.
+
+Players run by default (forward only) and walk while `walk` is held. Firing shows a player on everyone's
+minimap for `REVEAL_SEC` (`src/client/reveals.ts`). The name over an enemy comes from `aimTarget.ts`, which
+uses the bullet hit shapes and walls, so it never shows a hidden player. Both are worked out on each
+player's own machine from what the host already sends.
 
 Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus its model and hold
 pose in `src/client/scene` (`assets.ts`, `viewModel.ts`). Add a map: a file in `src/content/maps` and a
