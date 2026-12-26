@@ -28,15 +28,15 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
     return page;
   };
   const host = await open();
-  await host.fill('#name', 'Hana');
-  await host.click('[data-weapon="sniper"]');
+  await host.fill('[data-form="create"] [data-player-name]', 'Hana');
+  await host.click('[data-form="create"] [data-weapon="sniper"]');
   await host.click('#create');
   const code = await roomCode(host);
   // the weapon picked on the Play screen is in hand at the start
   await expect(host.locator('#weapon')).toHaveText('Sniper Rifle', { timeout: 150_000 });
 
   const guest = await open();
-  await guest.fill('#name', 'Gus');
+  await guest.fill('[data-form="join"] [data-player-name]', 'Gus');
   await guest.fill('#code', code);
   await guest.click('#join');
   await expect.poll(async () => (await player(host, 'Gus')) !== undefined, { timeout: 150_000 }).toBe(true);
@@ -103,11 +103,14 @@ test('a guest can still join after the host loses the room service for a moment'
   await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 150_000 });
 });
 
-test('a wrong code gives a clear message', async ({ page }) => {
+test('a wrong code gives a clear message, and the name is remembered', async ({ page }) => {
   await openPlay(page);
+  await page.fill('[data-form="join"] [data-player-name]', 'Hana');
   await page.fill('#code', 'ZZZZZZ');
   await page.click('#join');
-  await expect(page.locator('#status')).toHaveText('No room with that code.');
+  await expect(page.locator('[data-form="join"] [role="status"]')).toHaveText('No room with that code.');
+  await page.reload();
+  for (const form of ['join', 'create']) await expect(page.locator(`[data-form="${form}"] [data-player-name]`)).toHaveValue('Hana');
 });
 
 test('a changed key is shown, saved, and still there after a reload', async ({ page }) => {
@@ -144,19 +147,39 @@ test('a changed key is shown, saved, and still there after a reload', async ({ p
   await expect(box('fire')).toHaveText('Left click');
 });
 
-test('the Play screen shows Join on the left and Create room on the right, stacked when narrow', async ({ page }) => {
+test('Join and Create room are two forms of their own, at either side of the screen', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openPlay(page);
-  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
-  let [join, create] = [await box('#join'), await box('#create')];
-  expect(join.x + join.width).toBeLessThan(create.x);
+  const join = page.locator('[data-form="join"]');
+  const create = page.locator('[data-form="create"]');
+  // each form has everything it needs, so neither sends the player elsewhere
+  await expect(join.locator('[data-player-name], [data-weapon="sniper"], #code, #join')).toHaveCount(4);
+  await expect(create.locator('[data-player-name], [data-weapon="sniper"], #map, #minutes, #create')).toHaveCount(5);
   await expect(page.locator('#join')).toHaveClass('primary');
   await expect(page.locator('#create')).not.toHaveClass('primary');
   await expect(page.locator('#minutes option')).toHaveText(['5 minutes', '10 minutes', '15 minutes', '20 minutes']);
+  // the name and gun are one choice, shown on both forms
+  await join.locator('[data-player-name]').fill('Hana');
+  await expect(create.locator('[data-player-name]')).toHaveValue('Hana');
+  await create.locator('[data-player-name]').fill('Gus');
+  await expect(join.locator('[data-player-name]')).toHaveValue('Gus');
+  await create.locator('[data-weapon="sniper"]').click();
+  await expect(join.locator('[data-weapon="sniper"]')).toHaveClass('picked');
+  await expect(join.locator('[data-weapon="rifle"]')).not.toHaveClass('picked');
+  // Join is at the left edge and Create at the right, with the scene open between them
+  const box = async (target: typeof join) => (await target.boundingBox())!;
+  let [left, right] = [await box(join), await box(create)];
+  expect(left.x).toBeLessThan(150);
+  expect(right.x + right.width).toBeGreaterThan(1280 - 150);
+  expect(right.x - (left.x + left.width)).toBeGreaterThan(300);
+  expect(Math.abs(left.width - right.width)).toBeLessThan(2);
+  await expect(page.locator('#join')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#create')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('[data-panel="play"] [data-back]')).toBeInViewport({ ratio: 1 });
+  // narrow: one above the other, Join first, and nothing is cut off
   await page.setViewportSize({ width: 520, height: 720 });
-  [join, create] = [await box('#join'), await box('#create')];
-  expect(join.y + join.height).toBeLessThan(create.y);
-  // nothing is cut off: the last button can still be reached
+  [left, right] = [await box(join), await box(create)];
+  expect(left.y + left.height).toBeLessThan(right.y);
   await page.locator('[data-panel="play"] [data-back]').click();
   await expect(page.locator('[data-panel="main"]')).toBeVisible();
 });

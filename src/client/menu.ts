@@ -5,6 +5,7 @@ import type { Link } from '../net/clientPeer';
 import { createControlsPanel } from './controls/panel';
 import { createFrameGate } from './frameGate';
 import { startGame, type Game } from './game';
+import { createPlayerFields } from './playerFields';
 import { createRenderer } from './render';
 import { loadAssets } from './scene/assets';
 import { loadLook } from './scene/look';
@@ -14,13 +15,12 @@ import { RESTING_FPS, saveSettings, settings } from './settings';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = byId<HTMLCanvasElement>('view');
-const nameInput = byId<HTMLInputElement>('name');
 const codeInput = byId<HTMLInputElement>('code');
-const status = byId('status');
+const statuses = document.querySelectorAll<HTMLElement>('[data-form] .status');
+const statusOf = (form: string) => document.querySelector<HTMLElement>(`[data-form="${form}"] .status`)!;
 const buttons = [byId<HTMLButtonElement>('create'), byId<HTMLButtonElement>('join')];
 
 let game: Game | null = null;
-let primary: string = PRIMARY_IDS[0]!;
 let panel = 'main';
 
 /** Shows one menu page, or none while playing. */
@@ -33,12 +33,10 @@ const home = () => (game ? 'pause' : 'main');
 
 for (const button of document.querySelectorAll<HTMLElement>('[data-open]')) button.addEventListener('click', () => show(button.dataset.open!));
 for (const button of document.querySelectorAll<HTMLElement>('[data-back]')) button.addEventListener('click', () => show(home()));
-for (const button of document.querySelectorAll<HTMLElement>('[data-weapon]')) {
-  button.addEventListener('click', () => {
-    primary = button.dataset.weapon!;
-    for (const other of document.querySelectorAll<HTMLElement>('[data-weapon]')) other.classList.toggle('picked', other === button);
-  });
-}
+const player = createPlayerFields(byId<HTMLTemplateElement>('playerFields'), document.querySelectorAll('[data-player-fields]'), {
+  name: localStorage.getItem('fps.name') ?? '',
+  weapon: PRIMARY_IDS[0]!,
+});
 
 createControlsPanel(byId('keyRows'), byId('keyNote'), byId('keyReset'));
 
@@ -61,8 +59,6 @@ for (const control of [sensitivity, volume, quality, frameLimit]) {
 }
 
 codeInput.value = location.pathname.match(/^\/r\/([A-Za-z2-9]{6})$/)?.[1]?.toUpperCase() ?? '';
-nameInput.value = localStorage.getItem('fps.name') ?? '';
-const playerName = () => nameInput.value.trim() || 'Player';
 
 // everything a match needs is fetched before joining, so nobody stands in a match while downloading
 const loading = (async () => {
@@ -102,16 +98,17 @@ void loading.then(async (assets) => {
   requestAnimationFrame(spin);
 });
 
-async function enter(connect: () => Promise<Link>, waiting: string): Promise<void> {
+async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting: string): Promise<void> {
   buttons.forEach((b) => (b.disabled = true));
+  statuses.forEach((other) => (other.textContent = ''));
   status.textContent = waiting;
-  localStorage.setItem('fps.name', playerName());
+  localStorage.setItem('fps.name', player.name());
   try {
     const assets = await loading;
     connecting = true;
     const link = await connect();
     backdrop = false;
-    game = await startGame({ link, name: playerName(), primary, assets, canvas });
+    game = await startGame({ link, name: player.name(), primary: player.weapon(), assets, canvas });
     status.textContent = '';
     show('pause');
   } catch (error) {
@@ -124,7 +121,7 @@ async function enter(connect: () => Promise<Link>, waiting: string): Promise<voi
 }
 
 byId('create').addEventListener('click', () =>
-  enter(async () => {
+  enter(statusOf('create'), async () => {
     const { code, link } = await hostRoom({ mapId: mapPicker.value, minutes: Number(byId<HTMLSelectElement>('minutes').value) });
     byId('room').textContent = `Room ${code}`;
     byId('invite').textContent = `${location.origin}/r/${code}`;
@@ -136,11 +133,12 @@ byId('create').addEventListener('click', () =>
 
 byId('join').addEventListener('click', () => {
   const code = codeInput.value.trim().toUpperCase();
+  const status = statusOf('join');
   if (!/^[A-Z2-9]{6}$/.test(code)) {
     status.textContent = 'Enter the 6 character room code.';
     return;
   }
-  void enter(() => joinRoom(code), 'Joining. Click Allow if your browser asks about your local network.').then(() => {
+  void enter(status, () => joinRoom(code), 'Joining. Click Allow if your browser asks about your local network.').then(() => {
     if (game) byId('room').textContent = `Room ${code}`;
   });
 });
