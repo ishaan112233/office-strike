@@ -2,6 +2,8 @@ export const TICK_HZ = 60;
 export const SNAPSHOT_EVERY_TICKS = 2;
 export const MAX_PLAYERS = 16;
 export const MAX_HEALTH = 100;
+/** health in a dead player's bag, given to whoever loots it */
+export const LOOT_HEALTH = 40;
 export const RESPAWN_SEC = 5;
 export const MATCH_SEC = 600;
 export const MAX_REWIND_MS = 100;

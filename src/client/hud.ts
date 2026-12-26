@@ -1,6 +1,7 @@
 import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
 import type { MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
 import { rank } from '../core/ranking';
+import { lootText } from './ui/lootText';
 import { createMinimap } from './ui/minimap';
 import { createResults } from './ui/results';
 
@@ -74,6 +75,10 @@ export function createHud(map: MapDef, weaponName: (id: string) => string) {
     events(events: MatchEvent[]): void {
       for (const e of events) {
         if (e.type === 'hit' && e.by === myId) flash(byId('hitmarker'));
+        if (e.type === 'loot' && e.by === myId) {
+          byId('banner').textContent = lootText(e.health);
+          flash(byId('banner'));
+        }
         if (e.type !== 'kill') continue;
         if (e.victim === myId) killedBy = nameOf(e.killer);
         const line = document.createElement('div');

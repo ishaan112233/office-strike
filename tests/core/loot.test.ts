@@ -63,6 +63,20 @@ describe('ammo and loot', () => {
     s.ticks(1, { use: true });
     expect(s.a().grenades).toEqual({ frag: 3, flash: 3 });
   });
+  it.each([[1, 100], [2, 80]])('looting after %i hits restores health to %i, never above full', (hits, healed) => {
+    const s = setup();
+    for (let i = 1; i <= hits; i++) {
+      s.match.applyInput('b', cmd({ seq: i * 2, yaw: Math.PI, pitch: aim, fire: true, viewTimeMs: s.match.snapshot().timeMs }));
+      s.ticks(9);
+      s.match.applyInput('b', cmd({ seq: i * 2 + 1, yaw: Math.PI, pitch: aim }));
+      s.ticks(1);
+    }
+    expect(s.a().health).toBe(100 - hits * 30);
+    killB(s);
+    s.ticks(400, { moveZ: 1 });
+    s.ticks(1, { use: true });
+    expect(s.a().health).toBe(healed);
+  });
   it('a bag disappears after a minute', () => {
     const s = setup();
     killB(s);

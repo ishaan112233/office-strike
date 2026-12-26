@@ -1,5 +1,5 @@
 import { stepBullet, type Projectile } from './ballistics';
-import { MATCH_SEC, MAX_HEALTH, MAX_REWIND_MS, RESPAWN_SEC } from './constants';
+import { LOOT_HEALTH, MATCH_SEC, MAX_HEALTH, MAX_REWIND_MS, RESPAWN_SEC } from './constants';
 import { createHistory } from './history';
 import { createBoxIndex } from './boxIndex';
 import { bodyPoints, clearLine, createGrenades, type Grenades } from './grenades';
@@ -14,7 +14,6 @@ const INPUT_QUEUE_MAX = 6;
 /** Above this backlog a player may use saved-up ticks to catch up. */
 const INPUT_BACKLOG = 2;
 const BULLET_LIFE_SEC = 3;
-const BAG_HEALTH = 40;
 const BAG_MAX_MAGS = 2;
 
 interface Player {
@@ -160,7 +159,7 @@ export function createMatch({ map, mover, weapons, grenades, durationSec = MATCH
 
   function dropBag(p: Player): void {
     const mags = p.loadout.map((w, slot) => Math.min(BAG_MAX_MAGS, Math.ceil((p.mags[slot]! + p.reserves[slot]!) / w.magSize)));
-    loot.drop({ pos: { ...p.body.pos }, mags, grenades: { ...p.grenades }, health: BAG_HEALTH }, timeMs);
+    loot.drop({ pos: { ...p.body.pos }, mags, grenades: { ...p.grenades }, health: LOOT_HEALTH }, timeMs);
   }
 
   function updatePlayer(p: Player, dt: number, events: MatchEvent[]): void {
