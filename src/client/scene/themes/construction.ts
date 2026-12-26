@@ -35,7 +35,7 @@ export const constructionTheme: Theme = {
   sky: 'afternoon',
   skyLight: { backdrop: 0.9, bounce: 0.75 },
   sun: { color: 0xffd9a0, strength: 3 },
-  fill: { color: 0xf0e2cc, strength: 1.5 },
+  fill: { color: 0xf0e2cc, strength: 1.7 },
   fog: { color: 0xd4bd98, near: 120, far: 600 },
   weather: 'dust',
   scenery,

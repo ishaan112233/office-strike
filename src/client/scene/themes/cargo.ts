@@ -34,7 +34,7 @@ export const cargoTheme: Theme = {
   sky: 'day',
   skyLight: { backdrop: 0.85, bounce: 0.7 },
   sun: { color: 0xfff1d6, strength: 2.6 },
-  fill: { color: 0xdbe4ee, strength: 1.5 },
+  fill: { color: 0xdbe4ee, strength: 1.7 },
   fog: { color: 0xb7cbdc, near: 200, far: 800 },
   weather: 'clear',
   scenery,
