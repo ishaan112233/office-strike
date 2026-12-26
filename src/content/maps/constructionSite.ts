@@ -64,4 +64,4 @@ for (const [x, z] of CRANES) {
 }
 b.spawns.push({ x: 0, y: 0, z: 20 }, { x: 0, y: 0, z: -20 }, { x: 4, y: 0, z: HALF - 8 }, { x: -4, y: 0, z: 8 - HALF });
 
-export const constructionSite: MapDef = { id: 'construction-site', name: 'Construction site', theme: 'construction', boxes: b.boxes, spawns: b.spawns, decor: b.decor, props: b.props };
+export const constructionSite: MapDef = { id: 'construction-site', name: 'Construction site', theme: 'construction', surface: 'gravel', boxes: b.boxes, spawns: b.spawns, decor: b.decor, props: b.props };

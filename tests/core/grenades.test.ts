@@ -32,6 +32,16 @@ function setup(map = flatMap, m = mover) {
 const lob = 0;
 
 describe('grenades', () => {
+  it('is heard when it hits something hard, and not while it rolls or rests', () => {
+    const s = setup();
+    s.ticks(1, { grenade: 'frag', pitch: lob });
+    s.ticks(230, { pitch: lob });
+    const bounces = s.events.flatMap((e) => (e.type === 'bounce' ? [e] : []));
+    expect(bounces.length).toBeGreaterThan(0);
+    expect(bounces.length).toBeLessThan(6); // one for each real knock, none for the tiny hops as it settles
+    expect(bounces[0]!.kind).toBe('frag');
+    expect(bounces[0]!.pos.y).toBeLessThan(0.1);
+  });
   it('flies, bounces and explodes after its fuse', () => {
     const s = setup();
     s.ticks(1, { grenade: 'frag', pitch: lob });

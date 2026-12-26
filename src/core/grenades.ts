@@ -29,6 +29,8 @@ interface Live { id: number; owner: PlayerId; def: GrenadeDef; pos: Vec3; vel: V
 const RESTITUTION = 0.45;
 const FRICTION = 0.7;
 const SKIN = 0.02;
+/** metres a second into a surface, below which a touch makes no sound: it is rolling or settling */
+const KNOCK_SPEED = 1.5;
 
 function firstHit(from: Vec3, to: Vec3, boxes: Box[]): { t: number; box: Box } | null {
   let best: { t: number; box: Box } | null = null;
@@ -94,10 +96,12 @@ export function createGrenades(boxes: Box[]) {
     throw(owner: PlayerId, def: GrenadeDef, from: Vec3, dir: Vec3): void {
       live.push({ id: nextId++, owner, def, pos: { ...from }, vel: launch(def, dir), fuse: def.fuseSec });
     },
-    /** Moves every grenade, and returns the ones whose fuse ran out. */
-    tick(dt: number): { owner: PlayerId; def: GrenadeDef; pos: Vec3 }[] {
+    /** Moves every grenade, and returns the ones whose fuse ran out. `knock` hears each hard bounce. */
+    tick(dt: number, knock?: (kind: string, pos: Vec3) => void): { owner: PlayerId; def: GrenadeDef; pos: Vec3 }[] {
       for (const g of live) {
-        move(g, near, dt);
+        const { x, y, z } = g.vel;
+        const n = move(g, near, dt);
+        if (n && -(x * n.x + y * n.y + z * n.z) > KNOCK_SPEED) knock?.(g.def.id, { ...g.pos });
         g.fuse -= dt;
       }
       const done = live.filter((g) => g.fuse <= 1e-9);

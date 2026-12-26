@@ -111,4 +111,4 @@ b.prop('truck-cargo', 4, -69, 1);
 for (let i = 0; i < (HALF * 2) ** 2 / 144; i++) b.decorate('grass', -HALF + b.random() * HALF * 2, 0, -HALF + b.random() * HALF * 2, 0.3 + b.random() * 0.5, b.random() * 6);
 b.spawns.push({ x: 0, y: 0, z: 18 }, { x: 0, y: 0, z: -18 }, { x: 5, y: 0, z: HALF - 8 }, { x: -5, y: 0, z: 8 - HALF });
 
-export const overgrownCity: MapDef = { id: 'overgrown-city', name: 'Overgrown city', theme: 'city', boxes: b.boxes, spawns: b.spawns, decor: b.decor, props: b.props };
+export const overgrownCity: MapDef = { id: 'overgrown-city', name: 'Overgrown city', theme: 'city', surface: 'concrete', boxes: b.boxes, spawns: b.spawns, decor: b.decor, props: b.props };

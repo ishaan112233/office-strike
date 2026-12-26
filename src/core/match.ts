@@ -130,7 +130,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
   }
 
   function burstGrenades(dt: number, events: MatchEvent[]): void {
-    for (const { owner, def, pos } of thrown.tick(dt)) {
+    for (const { owner, def, pos } of thrown.tick(dt, (kind, pos) => events.push({ type: 'bounce', kind, pos }))) {
       events.push({ type: 'explode', kind: def.id, pos });
       def.burst({
         pos,
