@@ -44,6 +44,14 @@ const crate = (x: number, z: number, size = 1.2, bottom = 0) => add('crate', x, 
 /** how far from a container's middle line a crate sits to touch its side */
 const BESIDE = WIDE / 2 + 0.62;
 const barrel = (x: number, z: number) => prop('barrel', x, z);
+/** Big crates up the side of a stack with no lower roof to climb from: ground, 1.8, 3.6, then the top. */
+function crateSteps(x: number, z: number, stepX: number, stepZ: number): void {
+  crate(x, z, 1.8);
+  crate(x, z, 1.8, 1.8);
+  crate(x + stepX, z + stepZ, 1.8);
+}
+/** how far from a container's middle line a big crate sits to touch its side */
+const AGAINST = WIDE / 2 + 0.92;
 
 const loose = seeded(31); // its own dice, so freight never moves the containers
 /** loose freight waiting to be lashed down */
@@ -51,7 +59,7 @@ const freight: ((x: number, z: number) => void)[] = [
   (x, z) => { for (let i = 0; i < 4; i++) prop('wooden-pallet', x, z, 0, i * 0.14); prop('barrel', x + 1.3, z); prop('barrel', x + 1.3, z + 0.7); },
   (x, z) => { prop('generator', x, z); prop('utility-box', x + 1.2, z, 1); prop('tyre', x - 1, z); },
   (x, z) => { prop('sandbags', x, z); prop('sandbags', x, z, 0, 0.34); },
-  (x, z) => { prop('dumpster', x, z, 1); prop('pipes', x + 1.6, z); },
+  (x, z) => { prop('dumpster', x, z, 1); },
 ];
 /** vehicles being shipped */
 const VEHICLES: PropId[] = ['car-sedan-white', 'truck-cargo', 'car-red', 'truck-farm', 'covered-car', 'car-wagon'];
@@ -60,12 +68,12 @@ const vehicle = (x: number, z: number, turn: number) => prop(VEHICLES[shipped++ 
 
 const layouts: ((x: number, z: number) => void)[] = [
   (x, z) => { container(x, z - 4, true); container(x, z + 4, true); crate(x + 2, z - 4 + BESIDE); },
-  (x, z) => { container(x - 4, z, false); container(x - 4, z, false, 1); container(x + 4, z + 1, false); crate(x + 4 + BESIDE, z + 3); },
+  (x, z) => { container(x - 4, z, false); container(x - 4, z, false, 1); container(x + 4, z + 1, false); crate(x + 4 + BESIDE, z + 3); crateSteps(x - 4 + AGAINST, z, 0, -1.85); },
   (x, z) => { container(x + 1.5, z, true); stairs(x - 4.9, z); crate(x + 9, z + 3, 1.2); },
   (x, z) => { container(x - 3, z - 3, true, 0, 6.1); container(x + 3, z + 3, false, 0, 6.1); crate(x - 3, z - 3 + BESIDE); barrel(x, z); barrel(x + 1, z + 0.3); },
   (x, z) => { crate(x, z, 1.8); crate(x + 1.9, z, 1.2); crate(x, z, 1, 1.8); crate(x - 5, z + 5); barrel(x + 6, z - 5); barrel(x + 6.9, z - 4.6); },
-  (x, z) => { container(x, z, false); container(x, z, false, 1); container(x + 2.5, z, false); crate(x + 2.5 + BESIDE, z); },
-  (x, z) => { container(x, z, true); container(x, z, true, 1); crate(x - 7.6, z); crate(x + 7.6, z + 1); },
+  (x, z) => { container(x, z, false); container(x, z, false, 1); container(x + 2.5, z, false); crate(x + 2.5 + BESIDE, z); crate(x + 2.5 - WIDE / 2 + 0.6, z + 3, 1.2, HIGH); },
+  (x, z) => { container(x, z, true); container(x, z, true, 1); crate(x - 7.6, z); crate(x + 7.6, z + 1); crateSteps(x + 3, z + AGAINST, -1.85, 0); },
 ];
 
 // deck and sides

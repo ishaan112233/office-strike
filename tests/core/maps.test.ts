@@ -9,6 +9,7 @@ import { PLAYER_RADIUS, MAX_PLAYERS } from '../../src/core/constants';
 import { cargoDeck } from '../../src/content/maps/cargoDeck';
 import { createMover } from '../../src/core/movement';
 import { cmd } from '../helpers';
+import { canReach } from '../reach';
 
 it('has a spawn for every player, none inside an object', () => {
   expect(cargoDeck.spawns.length).toBeGreaterThanOrEqual(MAX_PLAYERS);
@@ -41,6 +42,17 @@ it('gives many containers a crate step, so players can get on top', () => {
   );
   expect(tops.length).toBeGreaterThan(50);
   expect(reachable.length).toBeGreaterThan(30);
+});
+it('lets a player climb from the deck onto every upper container', () => {
+  const upper = cargoDeck.boxes.filter((b) => b.kind === 'container' && b.center.y > 2.6);
+  expect(upper.length).toBeGreaterThan(10);
+  const stuck = upper.filter((b) => !canReach(cargoDeck.boxes, { x: b.center.x, y: b.center.y + b.size.y / 2, z: b.center.z }));
+  expect(stuck.map((b) => b.center)).toEqual([]);
+});
+it('keeps the bins on the cargo deck, without the standing pipe parts', () => {
+  const models = (cargoDeck.props ?? []).map((p) => p.model);
+  expect(models).toContain('dumpster');
+  expect(models).not.toContain('pipes');
 });
 it.each([['cargo-deck', cargoDeck, 240], ['construction-site', constructionSite, 270], ['overgrown-city', overgrownCity, 270]] as const)('%s: 25%% shorter on each side', (_id, map, side) => {
   expect([map.boxes[0]!.size.x, map.boxes[0]!.size.z]).toEqual([side, side]);
