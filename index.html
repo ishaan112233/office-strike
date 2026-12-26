@@ -17,16 +17,15 @@
   [data-panel="play"] { width: 100%; }
   .forms { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
   .form { display: flex; flex-direction: column; gap: 10px; width: min(360px, 100%); box-sizing: border-box; padding: 12px 14px 14px; border-radius: 4px; background: rgba(10,15,20,.72); }
-  .form > .primary, .form > #create { margin-top: auto; }
-  .form .row button { padding: 10px 6px; font-size: 14px; letter-spacing: .06em; white-space: nowrap; }
-  [data-panel="play"] > [data-back] { width: min(360px, 100%); }
+  .form > .primary { margin-top: auto; }
+  [data-panel="play"] > .row { width: min(360px, 100%); } [data-panel="play"] > .row button { white-space: nowrap; }
+  [data-panel="play"] > .row > [data-back] { flex: 0 0 auto; min-width: 110px; }
   h3 { margin: 0; text-transform: uppercase; letter-spacing: .14em; font-size: 15px; color: #ffb321; }
   h2 { margin: 0 0 6px; text-transform: uppercase; letter-spacing: .14em; font-size: 16px; color: #ffb321; }
   input, button, select { font: inherit; color: inherit; border-radius: 3px; border: 1px solid #3a4a57; background: rgba(20,28,36,.85); padding: 10px 14px; }
   button { cursor: pointer; text-align: left; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; }
   button:hover:enabled { border-color: #ffb321; background: rgba(255,179,33,.16); }
   button.primary { background: #ffb321; border-color: #ffb321; color: #161000; }
-  button.picked { border-color: #ffb321; box-shadow: inset 3px 0 0 #ffb321; }
   button:disabled { opacity: .5; }
   .row { display: flex; gap: 8px; } .row > * { flex: 1; min-width: 0; }
   label { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -139,8 +138,6 @@
   </div>
   <template id="playerFields">
     <input data-player-name maxlength="16" placeholder="Your name" aria-label="Your name" />
-    <p class="hint">You carry every gun. Pick the one you start with.</p>
-    <div class="row"><button data-weapon="rifle">Assault rifle</button><button data-weapon="sniper">Sniper</button></div>
   </template>
   <div id="menu">
     <h1 class="brand">OFFICE <b>STRIKE</b></h1>
@@ -151,6 +148,7 @@
       <button data-open="controls">Controls</button>
       <button data-open="settings">Settings</button>
       <button data-open="credits">Credits</button>
+      <button data-fullscreen></button>
       <button id="exit" data-open="exit">Exit</button>
       <div id="loading"></div>
     </section>
@@ -168,13 +166,13 @@
           <h3>Create a room</h3>
           <div data-player-fields></div>
           <label>Map <select id="map"></select></label>
-          <label>Match length <select id="minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option></select></label>
+          <label>Match length <select id="minutes"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="20">20 minutes</option></select></label>
           <label>Bots <select id="bots"></select></label>
-          <button id="create">Create room</button>
+          <button id="create" class="primary">Create room</button>
           <div class="status" role="status"></div>
         </div>
       </div>
-      <button data-back>Back</button>
+      <div class="row"><button data-back>Back</button><button data-fullscreen></button></div>
     </section>
 
     <section data-panel="pause" hidden>
@@ -184,6 +182,7 @@
       <button data-open="controls">Controls</button>
       <button data-open="settings">Settings</button>
       <button data-open="credits">Credits</button>
+      <button data-fullscreen></button>
       <button id="leave">Leave match</button>
     </section>
 

@@ -3,6 +3,7 @@ import { EYE } from '../core/constants';
 import type { Body, MapDef, MatchEvent, PlayerSnapshot, Snapshot, Vec3 } from '../core/types';
 import type { Assets } from './scene/assets';
 import { createEffects } from './scene/effects';
+import { createGl, fitToCanvas } from './scene/gl';
 import { createArc } from './scene/arc';
 import { createLootBags } from './scene/lootBags';
 import { createGrenadeProps, createItemProps } from './scene/props';
@@ -30,13 +31,7 @@ export interface View {
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: Assets, look: Look, quality: 'high' | 'low') {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'high' });
-  renderer.setPixelRatio(quality === 'high' ? Math.min(devicePixelRatio, 1.5) : 0.75);
-  renderer.shadowMap.enabled = quality === 'high';
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.autoClear = false;
+  const renderer = createGl(canvas, quality);
 
   const world = createWorld(map, look, assets.props, quality === 'high');
   const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.08, 1200);
@@ -62,15 +57,6 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const vector = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
   /** my gun's muzzle, placed in the world */
   const myMuzzle = () => gun.muzzleOffset().applyQuaternion(camera.quaternion).add(camera.position);
-
-  function resize(): number {
-    const { clientWidth: w, clientHeight: h } = canvas;
-    const size = renderer.getSize(new THREE.Vector2());
-    if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
-    camera.aspect = w / Math.max(1, h);
-    camera.updateProjectionMatrix();
-    return camera.aspect;
-  }
 
   /** returns where the soldiers in sight stand; the others are not drawn at all */
   function syncSoldiers(players: PlayerSnapshot[], dt: number): Vec3[] {
@@ -132,7 +118,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
     },
     draw(view: View, players: PlayerSnapshot[], id: string, dt: number): void {
       myId = id;
-      const aspect = resize();
+      const aspect = fitToCanvas(renderer, camera);
       const eye = view.alive ? (view.me.crouched ? EYE.crouch : EYE.stand) : 0.5;
       const y = view.me.pos.y + eye;
       // ease the height, so stairs and crouching do not jolt the view
@@ -161,24 +147,8 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         renderer.render(gun.scene, gun.camera);
       }
     },
-    /** slow flight over the map, behind the main menu */
-    flyover(seconds: number, players: PlayerSnapshot[] = [], dt = 0.016): void {
-      resize();
-      const angle = seconds * 0.04;
-      camera.fov = 60;
-      camera.position.set(Math.sin(angle) * 62, 17, Math.cos(angle) * 62);
-      camera.lookAt(0, 3, 0);
-      camera.updateProjectionMatrix();
-      world.look(camera);
-      // shadows stay over the middle
-      world.follow(camera, dt, syncSoldiers(players, dt), lying, camera.position.clone().multiplyScalar(0.4));
-      renderer.clear();
-      renderer.render(world.scene, camera);
-    },
     dispose(): void {
       renderer.dispose();
-      // the shared pictures outlive this view, so drop its copies with the context
-      if (canvas.id === 'backdrop') renderer.forceContextLoss();
     },
   };
 }

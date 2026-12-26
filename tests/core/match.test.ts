@@ -147,10 +147,12 @@ describe('match', () => {
     }
     expect(-player(s.match, 'a').pos.z).toBeLessThan(6.4); // 2 s of walking plus a short burst
   });
-  it('ends once at 600 s', () => {
+  it('lasts 15 minutes when no length is chosen, and ends once', () => {
     const match = createMatch({ map: flatMap, mover, weapons, grenades, throwables, random: () => 0 });
     const events: MatchEvent[] = [];
-    for (let i = 0; i < 602; i++) events.push(...match.tick(1));
+    for (let i = 0; i < 899; i++) events.push(...match.tick(1));
+    expect(match.snapshot().remainingSec).toBeGreaterThan(0);
+    for (let i = 0; i < 3; i++) events.push(...match.tick(1));
     expect(events.filter((e) => e.type === 'matchEnd')).toHaveLength(1);
     expect(match.snapshot().remainingSec).toBe(0);
   });

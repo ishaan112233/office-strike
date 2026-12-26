@@ -29,12 +29,11 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   };
   const host = await open();
   await host.fill('[data-form="create"] [data-player-name]', 'Hana');
-  await host.click('[data-form="create"] [data-weapon="sniper"]');
   await host.selectOption('#bots', '');
   await host.click('#create');
   const code = await roomCode(host);
-  // the weapon picked on the Play screen is in hand at the start
-  await expect(host.locator('#weapon')).toHaveText('Sniper Rifle', { timeout: 150_000 });
+  // nobody picks a gun any more: the rifle is in hand at the start
+  await expect(host.locator('#weapon')).toHaveText('Assault Rifle', { timeout: 150_000 });
 
   const guest = await open();
   await guest.fill('[data-form="join"] [data-player-name]', 'Gus');
@@ -249,19 +248,18 @@ test('Join and Create room are two forms of their own, at either side of the scr
   const join = page.locator('[data-form="join"]');
   const create = page.locator('[data-form="create"]');
   // each form has everything it needs, so neither sends the player elsewhere
-  await expect(join.locator('[data-player-name], [data-weapon="sniper"], #code, #join')).toHaveCount(4);
-  await expect(create.locator('[data-player-name], [data-weapon="sniper"], #map, #minutes, #bots, #create')).toHaveCount(6);
+  await expect(join.locator('[data-player-name], #code, #join')).toHaveCount(3);
+  await expect(create.locator('[data-player-name], #map, #minutes, #bots, #create')).toHaveCount(5);
+  await expect(page.locator('[data-weapon]')).toHaveCount(0);
   await expect(page.locator('#join')).toHaveClass('primary');
-  await expect(page.locator('#create')).not.toHaveClass('primary');
+  await expect(page.locator('#create')).toHaveClass('primary');
+  await expect(page.locator('#minutes')).toHaveValue('15');
   await expect(page.locator('#minutes option')).toHaveText(['5 minutes', '10 minutes', '15 minutes', '20 minutes']);
-  // the name and gun are one choice, shown on both forms
+  // the name is one choice, shown on both forms
   await join.locator('[data-player-name]').fill('Hana');
   await expect(create.locator('[data-player-name]')).toHaveValue('Hana');
   await create.locator('[data-player-name]').fill('Gus');
   await expect(join.locator('[data-player-name]')).toHaveValue('Gus');
-  await create.locator('[data-weapon="sniper"]').click();
-  await expect(join.locator('[data-weapon="sniper"]')).toHaveClass('picked');
-  await expect(join.locator('[data-weapon="rifle"]')).not.toHaveClass('picked');
   // Join is at the left edge and Create at the right, with the scene open between them
   const box = async (target: typeof join) => (await target.boundingBox())!;
   let [left, right] = [await box(join), await box(create)];
@@ -278,4 +276,72 @@ test('Join and Create room are two forms of their own, at either side of the scr
   expect(left.y + left.height).toBeLessThan(right.y);
   await page.locator('[data-panel="play"] [data-back]').click();
   await expect(page.locator('[data-panel="main"]')).toBeVisible();
+});
+
+test('every menu screen can enter and exit fullscreen, and a match goes back into it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openPlay(page);
+  const full = () => page.evaluate(() => document.fullscreenElement !== null);
+  const button = (panel: string) => page.locator(`[data-panel="${panel}"] [data-fullscreen]`);
+  await button('play').click();
+  await expect(button('play')).toHaveText('Exit fullscreen');
+  expect(await full()).toBe(true);
+  await page.locator('[data-panel="play"] [data-back]').click();
+  await button('main').click();
+  await expect(button('main')).toHaveText('Enter fullscreen');
+  expect(await full()).toBe(false);
+
+  await page.click('[data-open="play"]');
+  await page.selectOption('#bots', '');
+  await page.click('#create');
+  await roomCode(page);
+  await button('pause').click();
+  await expect(button('pause')).toHaveText('Exit fullscreen');
+  await page.click('#resume');
+  await expect(page.locator('#menu')).toBeHidden();
+  // Esc takes the mouse and fullscreen together
+  await page.evaluate(() => { document.exitPointerLock(); return document.exitFullscreen(); });
+  await expect(button('pause')).toHaveText('Enter fullscreen');
+  await page.waitForTimeout(1500); // the browser will not give the mouse straight back
+  await page.click('#resume');
+  await expect.poll(full).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('view');
+  expect(errors).toEqual([]);
+});
+
+test('the map behind the menu is the one picked, and switching leaves nothing behind', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openPlay(page);
+  type Preview = { map?: string; geometries: number; textures: number };
+  const preview = () => page.evaluate(() => (window as unknown as { __preview?: () => Preview }).__preview?.());
+  const shows = async (id: string) => {
+    await expect.poll(async () => (await preview())?.map, { timeout: 300_000 }).toBe(id);
+    // wait for it to be drawn, so what it uploaded has been counted
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
+    return (await preview())!;
+  };
+  await shows('cargo-deck');
+  const round = async () => {
+    const counts: Preview[] = [];
+    for (const id of ['construction-site', 'overgrown-city', 'cargo-deck']) {
+      await page.selectOption('#map', id);
+      counts.push(await shows(id));
+    }
+    return counts;
+  };
+  const first = await round();
+  await round();
+  const third = await round();
+  // what is uploaded depends a little on which way the camera faces; a map left behind would add dozens
+  for (const [i, count] of third.entries()) {
+    expect(count.geometries).toBeLessThan(first[i]!.geometries + 20);
+    expect(count.textures).toBeLessThan(first[i]!.textures + 10);
+  }
+  // a quick run through the list ends on the last one picked
+  for (const id of ['construction-site', 'overgrown-city', 'cargo-deck', 'construction-site']) await page.selectOption('#map', id);
+  await shows('construction-site');
+  await expect(page.locator('canvas#backdrop')).toHaveCount(1);
+  expect(errors).toEqual([]);
 });

@@ -13,7 +13,7 @@ export const THROW_WAIT_SEC = 2;
 export const ITEM_WAIT_SEC = 1;
 /** most items one player can carry, of any mix */
 export const MAX_ITEMS = 5;
-export const MATCH_SEC = 600;
+export const MATCH_SEC = 900;
 export const MAX_REWIND_MS = 100;
 export const GRAVITY = 9.81;
 export const SPEED = { walk: 3, sprint: 9, crouch: 1.5 };
