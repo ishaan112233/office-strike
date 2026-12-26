@@ -1,5 +1,5 @@
 /** Firing gives a player away: everyone sees where they are for a while after their last shot. */
-import type { MatchEvent, PlayerId, PlayerSnapshot, Vec3 } from '../core/types';
+import type { MatchEvent, PlayerId, PlayerSnapshot } from '../core/types';
 
 export const REVEAL_SEC = 5;
 
@@ -13,8 +13,8 @@ export function createReveals() {
         else if (e.type === 'kill') until.delete(e.victim); // a new life starts hidden
       }
     },
-    /** where the players now given away stand. My own shots are not for me to see. */
-    shooters: (players: PlayerSnapshot[], myId: PlayerId, nowMs: number): Vec3[] =>
-      players.filter((p) => p.id !== myId && p.alive && nowMs < (until.get(p.id) ?? 0)).map((p) => p.pos),
+    /** the players now given away, as they are in `players`. My own shots are not for me to see. */
+    shooters: (players: PlayerSnapshot[], myId: PlayerId, nowMs: number): PlayerSnapshot[] =>
+      players.filter((p) => p.id !== myId && p.alive && nowMs < (until.get(p.id) ?? 0)),
   };
 }

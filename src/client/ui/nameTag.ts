@@ -6,8 +6,9 @@ import type { PlayerSnapshot, Vec3 } from '../../core/types';
 const OVER_HEAD_M = 0.25;
 /** kept at least this far from the top of the screen, in pixels */
 const TOP_PX = 40;
-const STYLE = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:2px 9px;border-radius:3px;' +
-  'background:rgba(10,15,20,.6);border-bottom:2px solid #ff3b2a;font-size:14px;letter-spacing:.04em';
+// small, so it does not cover the fight. The shadow is its own: the wider one of the screen blurs text this size
+const STYLE = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;padding:1px 5px;border-radius:2px;' +
+  'background:rgba(10,15,20,.6);border-bottom:1px solid #ff3b2a;font-size:7px;letter-spacing:.04em;text-shadow:0 0 1px #000';
 
 export const headSpot = (feet: Vec3, crouched: boolean): Vec3 =>
   ({ x: feet.x, y: feet.y + (crouched ? HEIGHT.crouch : HEIGHT.stand) + OVER_HEAD_M, z: feet.z });

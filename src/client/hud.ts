@@ -7,7 +7,7 @@ import type { Assets, GunId } from './scene/assets';
 import type { AmmoSign } from './ui/ammoSign';
 import { createInventory } from './ui/inventory';
 import { lootText } from './ui/lootText';
-import { createMinimap } from './ui/minimap';
+import { createMinimap, type Shooter } from './ui/minimap';
 import { createResults } from './ui/results';
 import { silhouette } from './ui/silhouette';
 
@@ -120,7 +120,7 @@ export function createHud(map: MapDef, assets: Assets) {
       byId('direction').style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
       flash(byId('direction'));
     },
-    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null; shooters: Vec3[] }): void {
+    frame(x: number, z: number, yaw: number, view: { scoped: boolean; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null; shooters: Shooter[] }): void {
       // why the gun will not fire, right where the player is looking
       const sign = byId('gunSign');
       sign.hidden = view.sign === null;

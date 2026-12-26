@@ -22,7 +22,7 @@ can rebind it), then what it does in `src/client/input.ts`. Saved keys live in t
 Renaming one: set `formerly` to the old id, so a key the player chose carries over.
 
 Players run by default (forward only) and walk while `walk` is held. Firing shows a player on everyone's
-minimap for `REVEAL_SEC` (`src/client/reveals.ts`). The name over an enemy comes from `aimTarget.ts`, which
+minimap, as a triangle pointing the way they face, for `REVEAL_SEC` (`src/client/reveals.ts`). The name over an enemy comes from `aimTarget.ts`, which
 uses the bullet hit shapes and walls, so it never shows a hidden player. Both are worked out on each
 player's own machine from what the host already sends.
 
