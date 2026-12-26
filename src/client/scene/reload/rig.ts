@@ -8,9 +8,14 @@ export interface Holding { arms: Arms; right: HandPose; left: HandPose }
 const STILL: MovePose = { move: [0, 0, 0], turn: [0, 0, 0], hidden: false };
 
 const triple = (v: THREE.Vector3): Triple => [v.x, v.y, v.z];
-const values = (h: HandPose): HandValues => ({ wrist: triple(h.wrist), fingers: triple(h.fingers), palm: triple(h.palm), curl: h.curl });
+const values = (h: HandPose): HandValues => ({
+  wrist: triple(h.wrist), fingers: triple(h.fingers), palm: triple(h.palm), curl: h.curl,
+  extra: h.extra, point: h.point?.map(triple), thumb: h.thumb?.map(triple),
+});
+const vector = (t: Triple) => new THREE.Vector3(...t);
 const pose = (h: HandValues): HandPose => ({
-  wrist: new THREE.Vector3(...h.wrist), fingers: new THREE.Vector3(...h.fingers), palm: new THREE.Vector3(...h.palm), curl: h.curl,
+  wrist: vector(h.wrist), fingers: vector(h.fingers), palm: vector(h.palm), curl: h.curl,
+  extra: h.extra, point: h.point?.map(vector), thumb: h.thumb?.map(vector), held: h.held,
 });
 
 /** `model` and `spares` must still be unmoved, so that their space is the gun's */

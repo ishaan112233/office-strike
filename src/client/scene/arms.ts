@@ -10,7 +10,18 @@ export interface HandPose {
   palm: THREE.Vector3;
   /** how far each finger joint closes, in radians */
   curl: number;
+  /** added to `curl` joint by joint: three each for the first, middle, ring and little finger */
+  extra?: readonly number[];
+  /** where the three parts of the first finger and of the thumb point, for a hand set on a gun */
+  point?: readonly THREE.Vector3[];
+  thumb?: readonly THREE.Vector3[];
+  /** how far `point` and `thumb` are followed, 0..1 */
+  held?: number;
 }
+
+/** the hands in the file are large for these guns; they shrink towards the knuckles, so poses keep their points of contact */
+const HAND_SIZE = 0.85;
+const FINGERS = ['point', 'middle', 'ring', 'pink'];
 
 const SIZE = 0.56; // shoulder to wrist, in metres
 const v = () => new THREE.Vector3();
@@ -32,6 +43,16 @@ const frame = (fingers: THREE.Vector3, palm: THREE.Vector3) => {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, v().crossVectors(z, x), z));
 };
 
+/** turns the three parts of one finger, knuckle first, to point where asked */
+function point(find: (part: string) => THREE.Object3D, finger: string, towards: readonly THREE.Vector3[] | undefined, much: number): void {
+  if (!towards || much <= 0) return;
+  towards.forEach((direction, i) => {
+    const bone = find(`${finger}${i + 1}`);
+    const now = worldPos(find(`${finger}${i + 2}`)).sub(worldPos(bone)).normalize();
+    turn(bone, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(now, direction.clone().normalize()), much));
+  });
+}
+
 /** hand and shoulder are given in the arms' own space, wherever the arms have been put since */
 function poseArm(root: THREE.Object3D, bones: THREE.Object3D[], side: 'L' | 'R', asked: HandPose, from: THREE.Vector3, body: THREE.Matrix4): void {
   const find = (part: string) => bones.find((b) => b.name.startsWith(`${side}_${part}`))!;
@@ -41,7 +62,12 @@ function poseArm(root: THREE.Object3D, bones: THREE.Object3D[], side: 'L' | 'R',
   root.updateWorldMatrix(true, true);
   const space = root.getWorldQuaternion(new THREE.Quaternion());
   const turned = (d: THREE.Vector3) => d.clone().applyQuaternion(space);
-  const hand: HandPose = { wrist: root.localToWorld(asked.wrist.clone()), fingers: turned(asked.fingers), palm: turned(asked.palm), curl: asked.curl };
+  const hand: HandPose = {
+    wrist: root.localToWorld(asked.wrist.clone()), fingers: turned(asked.fingers), palm: turned(asked.palm),
+    curl: asked.curl, extra: asked.extra, point: asked.point?.map(turned), thumb: asked.thumb?.map(turned), held: asked.held,
+  };
+  const knuckle = find('middle1');
+  hand.wrist.addScaledVector(hand.fingers.clone().normalize(), worldPos(knuckle).distanceTo(worldPos(wrist)) * (1 / HAND_SIZE - 1));
   const shoulder = root.localToWorld(from.clone().applyMatrix4(body));
 
   // move the whole shoulder into place, then solve the two bones
@@ -72,14 +98,19 @@ function poseArm(root: THREE.Object3D, bones: THREE.Object3D[], side: 'L' | 'R',
   const nowFingers = hand.fingers.clone().normalize();
   const nowPalm = hand.palm.clone().normalize();
   const hinge = v().crossVectors(nowFingers, nowPalm).normalize();
-  for (const finger of ['point', 'middle', 'ring', 'pink']) {
-    for (let joint = 1; joint <= 3; joint++) turn(find(`${finger}${joint}`), new THREE.Quaternion().setFromAxisAngle(hinge, hand.curl));
-  }
+  FINGERS.forEach((finger, f) => {
+    for (let joint = 1; joint <= 3; joint++) {
+      const angle = hand.curl + (hand.extra?.[f * 3 + joint - 1] ?? 0);
+      turn(find(`${finger}${joint}`), new THREE.Quaternion().setFromAxisAngle(hinge, angle));
+    }
+  });
   // the thumb lies along the grip instead of sticking out
   const base = find('thumb1');
   const lie = nowFingers.clone().addScaledVector(nowPalm, 0.45).normalize();
   const now = worldPos(find('thumb3')).sub(worldPos(base)).normalize();
   turn(base, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(now, lie), 0.7));
+  point(find, 'point', hand.point, hand.held ?? 1);
+  point(find, 'thumb', hand.thumb, hand.held ?? 1);
 }
 
 /**
@@ -98,6 +129,7 @@ export function createArms(model: THREE.Object3D, right: HandPose, left: HandPos
   const bone = (name: string) => bones.find((o) => o.name.startsWith(name))!;
   const length = () => worldPos(bone('R_arm')).distanceTo(worldPos(bone('R_elbow'))) + worldPos(bone('R_elbow')).distanceTo(worldPos(bone('R_wrist')));
   body.scale.setScalar(SIZE / length());
+  for (const side of ['L', 'R']) bone(`${side}_wrist`).scale.multiplyScalar(HAND_SIZE);
   body.rotation.y = Math.PI; // the source reaches towards +Z
   group.updateMatrixWorld(true);
   body.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.frustumCulled = false; });

@@ -1,30 +1,49 @@
 /** The arms and gun seen in first person. Drawn in its own scene, so it never pokes through walls. */
 import * as THREE from 'three';
+import { gripFor } from '../../content/grips';
+import type { Grip, HandGrip } from '../../content/grips/types';
 import { reloadFor } from '../../content/reloads';
+import type { Triple } from '../../content/reloads/types';
 import { createArms, type HandPose } from './arms';
 import type { Assets, GunId } from './assets';
 import { RUN_TURN_RAD, runsWithGunDown } from './pose';
 import { createReloadRig, type Holding, type ReloadRig } from './reload/rig';
 
-interface Hold { hip: [number, number, number]; aim: [number, number, number]; kick: number }
 /** a throwable, held up in the right hand */
-const ITEM_HOLD: Hold = { hip: [0.18, -0.17, -0.48], aim: [0.18, -0.17, -0.48], kick: 0 };
+const ITEM_HOLD = { hip: [0.18, -0.17, -0.48], aim: [0.18, -0.17, -0.48], kick: 0 } as const;
 /** items are drawn large in the world so they can be seen; this close to the eye they are not */
 const HELD_SCALE = 0.55;
-const HOLD: Record<GunId, Hold> = {
-  rifle: { hip: [0.17, -0.2, -0.46], aim: [0, -0.125, -0.56], kick: 0.05 },
-  sniper: { hip: [0.16, -0.18, -0.5], aim: [0, -0.11, -0.56], kick: 0.12 },
-  pistol: { hip: [0.13, -0.16, -0.44], aim: [0, -0.1, -0.4], kick: 0.07 },
-};
 const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-/** hands wrapped round the grip and under the front of the gun */
-function holding(model: THREE.Object3D, support: number, twoHandGrip: boolean): Holding {
-  const right: HandPose = { wrist: at(0.035, -0.035, 0.085), fingers: at(-0.15, -0.2, -1), palm: at(-1, 0, 0), curl: 0.75 };
-  const left: HandPose = twoHandGrip
-    ? { wrist: at(-0.04, -0.065, 0.075), fingers: at(0.55, 0.05, -1), palm: at(1, 0.35, 0), curl: 0.95 }
-    : { wrist: at(-0.055, -0.04, -support + 0.07), fingers: at(0.45, 0, -1), palm: at(0.3, 1, 0), curl: 0.6 };
+const vector = ([x, y, z]: Triple) => at(x, y, z);
+/** the left hand when the thing needs only one: below and behind the view */
+const AWAY: HandGrip = { wrist: [-0.3, -0.5, 0.12], fingers: [0.2, 0, -1], palm: [1, 0, 0], curl: 0.6 };
+
+/** a grip's plain numbers as a pose of the arms */
+function handPose(grip: HandGrip, support: number): HandPose {
+  const own = [grip.middle, grip.ring, grip.pink].flatMap((joints) => (joints ?? [grip.curl, grip.curl, grip.curl]).map((c) => c - grip.curl));
+  const wrist = vector(grip.wrist);
+  if (grip.atSupport) wrist.z -= support;
+  return {
+    wrist, fingers: vector(grip.fingers), palm: vector(grip.palm), curl: grip.curl, extra: [0, 0, 0, ...own],
+    point: grip.point?.map(vector), thumb: grip.thumb?.map(vector),
+  };
+}
+
+function holding(model: THREE.Object3D, grip: Grip, support: number): Holding {
+  const right = handPose(grip.right, support);
+  const left = handPose(grip.left ?? AWAY, support);
   return { arms: createArms(model, right, left), right, left };
+}
+
+/** a copy of a thing that is not a gun, put where its grip says it sits in the hand */
+function placed(source: THREE.Object3D, { object }: Grip): THREE.Object3D {
+  const model = source.clone();
+  if (!object) return model;
+  model.scale.multiplyScalar(object.size);
+  model.position.set(...object.at);
+  model.rotation.set(...object.turn);
+  return model;
 }
 
 /** the right hand under the item, the left one out of sight */
@@ -75,8 +94,13 @@ export function createViewModel(assets: Assets, high = true) {
     if (isGun(next)) {
       const gun = assets.guns[next];
       const model = shade(gun.model.clone());
-      const held = holding(assets.arms, gun.support, next === 'pistol');
+      const held = holding(assets.arms, gripFor(next), gun.support);
       return { objects: [model, held.arms.group], reload: createReloadRig(reloadFor(next), model, shade(gun.spares.clone()), held) };
+    }
+    const grenade = assets.grenades[next];
+    if (grenade) {
+      const grip = gripFor(next);
+      return { objects: [shade(placed(grenade, grip)), holding(assets.arms, grip, 0).arms.group], reload: null };
     }
     const source = assets.items[next];
     if (!source) return { objects: [], reload: null }; // nothing left to hold
@@ -128,7 +152,7 @@ export function createViewModel(assets: Assets, high = true) {
       bob += dt * (s.speed > 0.3 ? 4 + s.speed : 1.2);
       sinceShot += dt;
       const sway = (s.speed > 0.3 ? 0.004 + s.speed * 0.0016 : 0.0015) * (1 - aimed * 0.85);
-      const { hip, aim, kick: strength } = isGun(id!) ? HOLD[id] : ITEM_HOLD;
+      const { hip, aim, kick: strength } = isGun(id!) || id! in assets.grenades ? gripFor(id!) : ITEM_HOLD;
       const mix = (i: number) => hip[i]! + (aim[i]! - hip[i]!) * aimed;
       const [dx, dy, dz] = reloading?.move ?? [0, 0, 0];
       const [rx, ry, rz] = reloading?.turn ?? [0, 0, 0];
