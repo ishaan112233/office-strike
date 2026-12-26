@@ -24,6 +24,10 @@ Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus
 pose in `src/client/scene` (`assets.ts`, `viewModel.ts`). Add a map: a file in `src/content/maps` and a
 line in its `index.ts`.
 
+The menu shows the map picked in Create room. Its camera ring is worked out from the map's boxes
+(`src/client/preview/orbit.ts`), so a new map needs nothing extra. Any menu button with
+`data-fullscreen` enters and exits fullscreen (`src/client/ui/fullscreen.ts`).
+
 Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
 sound, a model or a plain block) and one entry in its `index.ts`. A model goes in `public/assets/models`.
 
