@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Box, MapDef } from '../../core/types';
 import { buildDecor } from './decor';
+import { createFill } from './fill';
 import type { Look } from './look';
 import type { Part } from './lod';
 import { mergeStatic } from './merge';
@@ -162,6 +163,8 @@ export function createWorld(map: MapDef, look: Look, models: Map<string, Part[]>
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
+  const fill = createFill(theme.fill, look.sunDirection);
+  if (fill) scene.add(fill);
 
   return {
     scene,

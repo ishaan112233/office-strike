@@ -10,6 +10,8 @@ export interface Theme {
   /** brightness of the sky picture, and of the light it throws back on surfaces */
   skyLight: { backdrop: number; bounce: number };
   sun: { color: number; strength: number };
+  /** light on the sides turned away from the sun; leave out under a soft sky */
+  fill?: { color: number; strength: number };
   fog: { color: number; near: number; far: number };
   weather: WeatherName;
   scenery(half: number, look: Look): Scenery;
