@@ -1,17 +1,14 @@
-/** Scope state: a key toggles it, the right mouse button holds it. */
+/** Scope state: on for exactly as long as any aim key or button is held down. */
 export function createAim() {
-  let toggled = false;
-  let held = false;
+  const held = new Set<string>();
   return {
-    active: () => toggled || held,
-    toggle(): void {
-      toggled = !toggled;
-    },
-    hold(down: boolean): void {
-      held = down;
+    active: () => held.size > 0,
+    hold(source: string, down: boolean): void {
+      if (down) held.add(source);
+      else held.delete(source);
     },
     reset(): void {
-      toggled = held = false;
+      held.clear();
     },
   };
 }

@@ -21,15 +21,13 @@ export function createInput(canvas: HTMLCanvasElement) {
   const locked = () => document.pointerLockElement === canvas;
   const release = () => { keys.clear(); firing = false; tossing = ''; aim.reset(); };
   const select = (next: number) => {
-    if (next !== slot) aim.reset();
     slot = next;
   };
 
   canvas.addEventListener('click', () => void canvas.requestPointerLock());
   addEventListener('keydown', (e) => {
     keys.add(e.code);
-    // a toggle, so a trackpad is free to look and tap-fire while scoped
-    if (e.code === 'KeyQ' && !e.repeat && locked()) aim.toggle();
+    if (e.code === 'KeyQ' && locked()) aim.hold(e.code, true);
     if (e.code === 'Digit1') select(0);
     if (e.code === 'Digit2') select(1);
     if (e.code === 'KeyR') reload = true;
@@ -43,6 +41,9 @@ export function createInput(canvas: HTMLCanvasElement) {
   });
   addEventListener('keyup', (e) => {
     keys.delete(e.code);
+    aim.hold(e.code, false);
+    // macOS sends no key-up for keys let go while Command is down, so let go of everything
+    if (e.key === 'Meta') release();
     if (tossing && GRENADE_KEYS[e.code] === tossing) {
       grenade = tossing;
       tossing = '';
@@ -54,11 +55,11 @@ export function createInput(canvas: HTMLCanvasElement) {
   addEventListener('mousedown', (e) => {
     if (!locked()) return;
     if (e.button === 0) firing = clicked = true;
-    if (e.button === 2) aim.hold(true);
+    if (e.button === 2) aim.hold('Mouse2', true);
   });
   addEventListener('mouseup', (e) => {
     if (e.button === 0) firing = false;
-    if (e.button === 2) aim.hold(false);
+    if (e.button === 2) aim.hold('Mouse2', false);
   });
   addEventListener('wheel', (e) => { if (locked() && e.deltaY) select(e.deltaY > 0 ? 1 : 0); });
   addEventListener('mousemove', (e) => {
@@ -78,7 +79,6 @@ export function createInput(canvas: HTMLCanvasElement) {
       pitch = 0;
       slot = 0; // a fresh spawn starts with the main gun
       tossing = ''; // a key held through death must not throw the new life's grenade
-      aim.reset();
     },
     held: (code: string) => keys.has(code),
     /** the grenade being aimed, or '' */

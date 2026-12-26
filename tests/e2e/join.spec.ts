@@ -56,13 +56,14 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
   await guest.waitForTimeout(600);
   await guest.mouse.up();
   await expect.poll(async () => (await player(host, 'Gus'))!.ammo, { timeout: 150_000 }).toBeLessThan(30);
-  // Q scopes and stays scoped; a quick tap still fires
+  // holding Q scopes, a quick tap still fires, and letting go leaves the scope
   const beforeTap = (await player(host, 'Gus'))!.ammo;
-  await guest.keyboard.press('KeyQ');
+  await guest.keyboard.down('KeyQ');
   await expect(guest.locator('#cross')).toBeHidden({ timeout: 150_000 });
   await guest.mouse.click(640, 360);
   await expect.poll(async () => (await player(host, 'Gus'))!.ammo, { timeout: 150_000 }).toBeLessThan(beforeTap);
-  await guest.keyboard.press('KeyQ');
+  await expect(guest.locator('#cross')).toBeHidden({ timeout: 150_000 });
+  await guest.keyboard.up('KeyQ');
   await expect(guest.locator('#cross')).toBeVisible({ timeout: 150_000 });
   await guest.keyboard.press('Digit2');
   await expect(guest.locator('#weapon')).toHaveText('Pistol', { timeout: 150_000 });
