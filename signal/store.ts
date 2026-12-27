@@ -23,7 +23,8 @@ export const MAX_PEERS = 16;
 export const UNUSED_ROOM_S = 60;
 // a guest socket cannot outlive the function (300 s), so an older entry missed its cleanup
 export const PEER_TTL_S = 330;
-export const HOST_GRACE_S = 30;
-/** Three missed pings. */
-export const HOST_TTL_S = 90;
+// long enough for a phone host to go to another app, send the room code and come back
+export const HOST_GRACE_S = 180;
+/** Six missed pings. */
+export const HOST_TTL_S = 180;
 export const LIMIT_WINDOW_S = 60;

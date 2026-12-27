@@ -2,10 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Office Strike</title>
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icons/icon-192.png" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<meta name="theme-color" content="#0d1217" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Office Strike" />
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1217; color: #eef3f7; font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0d1217; color: #eef3f7; font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
   #view, #backdrop { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   [hidden] { display: none !important; }
   #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: safe center; overflow: auto; padding: 0 clamp(24px, 7vw, 110px); background: linear-gradient(90deg, rgba(8,12,16,.92) 0%, rgba(8,12,16,.72) 36%, rgba(8,12,16,.1) 70%); z-index: 2; }
@@ -126,6 +134,7 @@
   #board table { width: 100%; border-collapse: collapse; } #board td, #board th { padding: 4px 10px; text-align: left; } #board tr.me { color: #ffb321; }
   @keyframes fade { 0% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; } }
 </style>
+<link rel="stylesheet" href="/src/styles/touch.css" />
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -156,6 +165,11 @@
   <template id="playerFields">
     <input data-player-name maxlength="16" placeholder="Your name" aria-label="Your name" />
   </template>
+  <div id="rotate">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18.5h2"/></svg>
+    <h2>Turn your phone sideways</h2>
+    <p class="hint">If it does not turn, switch off rotation lock.</p>
+  </div>
   <div id="menu">
     <h1 class="brand">OFFICE <b>STRIKE</b></h1>
     <p class="tag">LAN multiplayer · free for all</p>
@@ -165,8 +179,9 @@
       <button data-open="controls">Controls</button>
       <button data-open="settings">Settings</button>
       <button data-open="credits">Credits</button>
+      <button data-install hidden>Install app</button>
       <button data-fullscreen></button>
-      <button id="exit" data-open="exit">Exit</button>
+      <button id="exit" class="only-desktop" data-open="exit">Exit</button>
       <div id="loading"></div>
     </section>
 
@@ -175,7 +190,10 @@
         <div class="form" data-form="join">
           <h3>Join a room</h3>
           <div data-player-fields></div>
-          <input id="code" maxlength="6" placeholder="Room code" />
+          <div class="codeRow">
+            <input id="code" maxlength="6" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <button id="pasteCode" class="only-touch" type="button">Paste</button>
+          </div>
           <button id="join" class="primary">Join</button>
           <div class="status" role="status"></div>
         </div>
@@ -188,6 +206,7 @@
             <input id="minutes" type="range" min="5" max="20" step="5" value="15" />
           </div>
           <label>Bots <select id="bots"></select></label>
+          <p class="warn only-touch">Hosting on a phone: keep the screen on and the game open, or the match stops for everyone.</p>
           <button id="create" class="primary">Create room</button>
           <div class="status" role="status"></div>
         </div>
@@ -196,8 +215,12 @@
 
     <section data-panel="pause" hidden>
       <h2 id="room"></h2>
-      <div id="hostTip" hidden>Share this link: <b id="invite"></b><br />You are the host. Keep this tab visible.</div>
+      <div id="hostTip" hidden>Share this link: <b id="invite"></b><br />You are the host. <span class="only-desktop">Keep this tab visible.</span><span class="only-touch">Keep the screen on and the game open.</span></div>
+      <p id="roomNote" class="warn" hidden>This room has expired, so nobody new can join. Leave and create a new one.</p>
       <button id="resume" class="primary">Enter battle</button>
+      <button id="rejoin" class="primary" hidden>Rejoin</button>
+      <button id="share" class="only-touch" hidden>Share invite</button>
+      <button data-hud-editor>Customize HUD</button>
       <button data-open="controls">Controls</button>
       <button data-open="settings">Settings</button>
       <button data-open="credits">Credits</button>
@@ -207,20 +230,26 @@
 
     <section data-panel="controls" hidden>
       <h2>Controls</h2>
-      <p class="hint">Click a box to change a key. Keys are saved in this browser.</p>
-      <div class="keylist"><table class="keys"><thead><tr><th>Action</th><th>Key</th><th>Or</th></tr></thead><tbody id="keyRows"></tbody></table></div>
-      <div id="keyNote" role="status"></div>
-      <p class="hint">Mouse: look · Wheel: switch weapon · Esc: pause menu</p>
-      <div class="row"><button id="keyReset">Reset keys</button><button data-back>Back</button></div>
+      <p class="hint only-desktop">Click a box to change a key. Keys are saved in this browser.</p>
+      <div class="keylist only-desktop"><table class="keys"><thead><tr><th>Action</th><th>Key</th><th>Or</th></tr></thead><tbody id="keyRows"></tbody></table></div>
+      <div id="keyNote" class="only-desktop" role="status"></div>
+      <p class="hint only-desktop">Mouse: look · Wheel: switch weapon · Esc: pause menu</p>
+      <p class="hint only-touch">Left thumb moves: a small push walks, a full push forward runs. Drag anywhere else to look, also from the fire button. Hold a grenade to aim it and lift to throw. Tap a gun to take it.</p>
+      <label class="only-touch">Look sensitivity <input id="touchSensitivity" type="range" min="0.3" max="3" step="0.05" /></label>
+      <label class="only-touch">Aim button <select id="aimMode"><option value="tap">Tap on, tap off</option><option value="hold">Hold</option></select></label>
+      <button class="only-touch" data-hud-editor>Customize HUD</button>
+      <div class="row"><button id="keyReset" class="only-desktop">Reset keys</button><button data-back>Back</button></div>
     </section>
 
     <section data-panel="settings" hidden>
       <h2>Settings</h2>
-      <label>Mouse sensitivity <input id="sensitivity" type="range" min="0.2" max="3" step="0.05" /></label>
+      <label>Controls <select id="controlMode"><option value="auto">Automatic</option><option value="touch">Touch screen</option><option value="desktop">Keyboard and mouse</option></select></label>
+      <label class="only-desktop">Mouse sensitivity <input id="sensitivity" type="range" min="0.2" max="3" step="0.05" /></label>
       <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05" /></label>
-      <label>Graphics <select id="quality"><option value="high">High</option><option value="low">Low (older laptops)</option></select></label>
+      <label>Graphics <select id="quality"><option value="high">High</option><option value="low">Low (phones, older laptops)</option></select></label>
       <small>Graphics changes apply to the next match.</small>
-      <label>Frame limit <select id="frameLimit"><option value="0">Off (smoothest)</option><option value="60">60 fps (cooler laptop)</option></select></label>
+      <label>Frame limit <select id="frameLimit"><option value="0">Off (smoothest)</option><option value="60">60 fps (cooler device)</option></select></label>
+      <button data-hud-editor>Customize HUD</button>
       <button data-back>Back</button>
     </section>
 

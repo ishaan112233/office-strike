@@ -3,20 +3,17 @@ import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
 import type { MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } from '../core/types';
 import { kdRatio, rank } from '../core/ranking';
 import { hint } from './controls/keys';
-import type { Assets, GunId } from './scene/assets';
+import type { Assets } from './scene/assets';
 import { showsCrosshair, type AmmoSign } from './ui/ammoSign';
+import { hudPicture, inventoryParts } from './ui/hudPicture';
 import { createInventory } from './ui/inventory';
 import { createKillFeed } from './ui/killFeed';
 import { lootText } from './ui/lootText';
 import { createMinimap, type Shooter } from './ui/minimap';
 import { createResults } from './ui/results';
-import { silhouette } from './ui/silhouette';
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-
-/** the most room a picture takes in the inventory, in screen pixels */
-const ROOM = { slot: [200, 56], badge: [24, 30], feed: [35, 15] } as const;
 
 /** Restarts a CSS animation on an element. */
 function flash(el: HTMLElement): void {
@@ -25,7 +22,8 @@ function flash(el: HTMLElement): void {
   el.classList.add('show');
 }
 
-export function createHud(map: MapDef, assets: Assets) {
+/** `lootPrompt` is what to say by a bag: the key to press, or to tap */
+export function createHud(map: MapDef, assets: Assets, lootPrompt = () => `Press ${hint('loot')} to loot`) {
   let glare = { until: 0, strength: 0 };
   const names = new Map<string, string>();
   const minimap = createMinimap(byId<HTMLCanvasElement>('minimap'), map);
@@ -34,20 +32,9 @@ export function createHud(map: MapDef, assets: Assets) {
   let killedBy = '';
   let players: PlayerSnapshot[] = [];
   byId('hud').hidden = false;
-  const picture = (id: string, place: keyof typeof ROOM) => {
-    const model = assets.guns[id as GunId]?.model ?? assets.grenades[id] ?? assets.items[id];
-    const [width, height] = ROOM[place];
-    return model ? silhouette(model, width, height) : null;
-  };
+  const picture = hudPicture(assets);
   const feed = createKillFeed(byId('kills'), (id) => picture(id, 'feed'));
-  const inventory = createInventory(
-    {
-      root: byId('loadout'), slots: byId('slots'), rounds: byId('rounds'), ammo: byId('ammoValue'), reserve: byId('ammoMax'),
-      name: byId('weapon'), badge: byId('handBadge'), icon: byId('handIcon'), count: byId('handCount'),
-    },
-    weapons.all().map((w) => w.id),
-    picture,
-  );
+  const inventory = createInventory(inventoryParts(byId), weapons.all().map((w) => w.id), picture);
 
   const nameOf = (id: string) => names.get(id) ?? '?';
   const ranked = () => rank(players);
@@ -126,7 +113,7 @@ export function createHud(map: MapDef, assets: Assets) {
       if (view.sign) byId('gunSignText').textContent = view.sign === 'empty' ? 'No ammo' : 'Reloading';
       sign.style.setProperty('--done', String(view.reloadDone ?? 0));
       byId('loot').hidden = !view.loot;
-      if (view.loot) byId('loot').textContent = `Press ${hint('loot')} to loot`;
+      if (view.loot) byId('loot').textContent = lootPrompt();
       byId('scope').hidden = view.sight !== 'scope';
       byId('redDot').hidden = view.sight !== 'dot';
       byId('cross').hidden = !showsCrosshair(view.aiming, view.sign);

@@ -16,6 +16,8 @@ import { JoinError, type Link } from '../net/clientPeer';
 import { MAX_CMDS_PER_MSG } from '../protocol/messages';
 import { createAimTarget } from './aimTarget';
 import { createAudio } from './audio';
+import { hint } from './controls/keys';
+import type { PlayGate } from './device/playGate';
 import { createFrameGate } from './frameGate';
 import { createHud } from './hud';
 import { createInput } from './input';
@@ -30,6 +32,7 @@ import { createReloadClock } from './scene/reload/clock';
 import { cuesBetween } from './scene/reload/timeline';
 import { themeOf } from './scene/world';
 import { RESTING_FPS, settings } from './settings';
+import { bindTouchControls } from './touch/controls';
 import { ammoSign } from './ui/ammoSign';
 import { createNameTag } from './ui/nameTag';
 
@@ -39,9 +42,19 @@ const HOST_SILENT_MS = 5000;
 const SNAPSHOTS_KEPT = 30;
 const REDUNDANT_CMDS = Math.min(3, MAX_CMDS_PER_MSG);
 
-export interface GameOptions { link: Link; name: string; primary: string; assets: Assets; canvas: HTMLCanvasElement }
+export interface GameOptions {
+  link: Link;
+  name: string;
+  primary: string;
+  assets: Assets;
+  canvas: HTMLCanvasElement;
+  gate: PlayGate;
+  /** the host has gone quiet or closed the room */
+  onLost: () => void;
+  onOver: () => void;
+}
 
-export async function startGame({ link, name, primary, assets, canvas }: GameOptions) {
+export async function startGame({ link, name, primary, assets, canvas, gate, onLost, onOver }: GameOptions) {
   // the host says which map it is running, so wait for that before building anything
   const welcome = await new Promise<{ id: string; mapId: string }>((resolve, reject) => {
     link.onMessage((msg) => {
@@ -62,9 +75,12 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     link.close();
     throw error;
   });
-  const input = createInput(canvas, weapons.all().findIndex((w) => w.id === primary));
+  const input = createInput(canvas, weapons.all().findIndex((w) => w.id === primary), gate);
   const audio = createAudio(map.surface);
-  const hud = createHud(map, assets);
+  const hud = createHud(map, assets, () => (gate.touch() ? 'Tap to loot' : `Press ${hint('loot')} to loot`));
+  const touch = bindTouchControls({
+    layer: document.getElementById('touch')!, hud: document.getElementById('hud')!, input, gate, aimHold: () => settings.aimHold,
+  });
   const reveals = createReveals();
   const aimedAt = createAimTarget(near);
   const nameTag = createNameTag(document.getElementById('hud')!);
@@ -121,8 +137,11 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     else if (msg.t === 'snap') {
       if (performance.now() - heardAt > HOST_SILENT_MS) hud.notice('');
       heardAt = performance.now();
-      over = msg.snap.remainingSec === 0;
-      if (over && document.pointerLockElement) document.exitPointerLock(); // the results need the mouse
+      if (!over && msg.snap.remainingSec === 0) {
+        over = true;
+        gate.leave(); // the results need the mouse, and no screen buttons over them
+        onOver();
+      } else over = msg.snap.remainingSec === 0;
       if (msg.snap.timeMs <= (snaps.at(-1)?.timeMs ?? -1)) return; // late packet
       const before = mine();
       snaps = [...snaps, msg.snap].slice(-SNAPSHOTS_KEPT);
@@ -141,8 +160,9 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     }
   });
   link.onClose(() => {
-    document.exitPointerLock();
+    gate.leave();
     hud.notice('The host closed this room.');
+    if (!stopped) onLost();
   });
 
   const loop = createLoop(TICK_HZ, (dt) => {
@@ -165,7 +185,10 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   const ticker = setInterval(() => {
     const now = performance.now();
     loop.advance((now - last) / 1000);
-    if (now - heardAt > HOST_SILENT_MS) hud.notice('Lost connection to the host.');
+    if (now - heardAt > HOST_SILENT_MS) {
+      hud.notice('Lost connection to the host.');
+      if (!over) onLost();
+    }
     last = now;
   }, 1000 / 120);
 
@@ -174,7 +197,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   const frame = (now: number) => {
     if (stopped) return;
     // without the mouse the player is in a menu or reading the results
-    if (!due(now, input.locked() ? settings.frameLimit : RESTING_FPS)) return void requestAnimationFrame(frame);
+    if (!due(now, gate.playing() ? settings.frameLimit : RESTING_FPS)) return void requestAnimationFrame(frame);
     const dt = Math.min(0.1, Math.max(0.001, (now - drawn) / 1000));
     drawn = now;
     const look = input.look();
@@ -205,6 +228,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       // no name while dead or once the match is over
       nameTag(me.alive && !over ? aimedAt(eye, aimDir(look), players, myId, performance.now()) : null, renderer.camera);
       const sign = me.alive ? ammoSign({ gun: isGun(me.weapon), reloading: me.reloading, ammo: me.ammo, reserve: me.reserve }) : null;
+      touch.frame(me);
       hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, sight, sign, reloadDone, shooters: reveals.shooters(players, myId, performance.now()) });
     }
     requestAnimationFrame(frame);
@@ -216,9 +240,15 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
   }
 
   return {
-    locked: input.locked,
+    /** lets go of every key and finger, as when the phone is turned */
+    release(): void {
+      touch.drop();
+      input.release();
+    },
     stop(): void {
       stopped = true;
+      touch.dispose();
+      input.dispose();
       clearInterval(ticker);
       link.close();
       renderer.dispose();

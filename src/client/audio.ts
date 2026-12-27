@@ -45,11 +45,13 @@ export function createAudio(surface?: string) {
       synth = createSynth(context, bus);
       void player.decode(context);
     }
-    if (context.state === 'suspended') void context.resume();
+    // an iPhone calls it 'interrupted' after a phone call
+    if (context.state !== 'running') void context.resume();
     volume.gain.value = settings.volume;
     return context;
   }
-  addEventListener('pointerdown', () => ready());
+  // an iPhone lets sound start only once the finger has lifted
+  for (const type of ['pointerdown', 'touchend']) addEventListener(type, () => ready());
 
   const play = (sound: Sound, placing?: Parameters<typeof player.play>[3]): void => {
     if (ready()) player.play(context!, bus, sound, placing);

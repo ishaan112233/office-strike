@@ -4,14 +4,18 @@ import { PRIMARY_IDS } from '../content/weapons';
 import { JoinError } from '../net/clientPeer';
 import type { Link } from '../net/clientPeer';
 import { createControlsPanel } from './controls/panel';
+import { createTouchLifecycle, keepAwake } from './device/lifecycle';
+import { createPlayGate } from './device/playGate';
 import { startGame, type Game } from './game';
+import { createPhone } from './phone';
 import { createPlayerFields } from './playerFields';
 import { createMapPreview, type MapPreview } from './preview/mapPreview';
 import { loadAssets, type Assets } from './scene/assets';
 import { loadLook } from './scene/look';
 import { themeOf } from './scene/world';
+import { roomCodeIn } from './roomCode';
 import { hostRoom, joinRoom } from './session';
-import { saveSettings, settings } from './settings';
+import { deviceMode, saveSettings, settings } from './settings';
 import { createFullscreen } from './ui/fullscreen';
 import { createSlider } from './ui/slider';
 
@@ -22,6 +26,9 @@ const statuses = document.querySelectorAll<HTMLElement>('[data-form] .status');
 const statusOf = (form: string) => document.querySelector<HTMLElement>(`[data-form="${form}"] .status`)!;
 /** off while a room is being created or joined */
 const busy = [byId<HTMLButtonElement>('create'), byId<HTMLButtonElement>('join'), byId<HTMLSelectElement>('map')];
+const gate = createPlayGate(canvas, deviceMode);
+/** what a phone's screen is allowed to use for one texture */
+const PHONE_TEXTURE = 512;
 
 let game: Game | null = null;
 let panel = 'main';
@@ -59,18 +66,39 @@ sensitivity.value = String(settings.sensitivity);
 volume.value = String(settings.volume);
 quality.value = settings.quality;
 frameLimit.value = String(settings.frameLimit);
-for (const control of [sensitivity, volume, quality, frameLimit]) {
+const controls = byId<HTMLSelectElement>('controlMode');
+const touchSensitivity = byId<HTMLInputElement>('touchSensitivity');
+const aimMode = byId<HTMLSelectElement>('aimMode');
+controls.value = settings.controls;
+touchSensitivity.value = String(settings.touchSensitivity);
+aimMode.value = settings.aimHold ? 'hold' : 'tap';
+for (const control of [sensitivity, volume, quality, frameLimit, controls, touchSensitivity, aimMode]) {
   control.addEventListener('input', () => {
-    Object.assign(settings, { sensitivity: Number(sensitivity.value), volume: Number(volume.value), quality: quality.value, frameLimit: Number(frameLimit.value) });
+    Object.assign(settings, {
+      sensitivity: Number(sensitivity.value), volume: Number(volume.value), quality: quality.value, frameLimit: Number(frameLimit.value),
+      controls: controls.value, touchSensitivity: Number(touchSensitivity.value), aimHold: aimMode.value === 'hold',
+    });
     saveSettings();
   });
 }
+controls.addEventListener('input', () => phone.mode());
 
 codeInput.value = location.pathname.match(/^\/r\/([A-Za-z2-9]{6})$/)?.[1]?.toUpperCase() ?? '';
+// a whole invite link may be pasted: keep just its code
+codeInput.addEventListener('paste', (e) => {
+  e.preventDefault();
+  codeInput.value = roomCodeIn(e.clipboardData?.getData('text') ?? '');
+});
+byId('pasteCode').addEventListener('click', () => {
+  void navigator.clipboard.readText().then((text) => { codeInput.value = roomCodeIn(text); }, () => codeInput.focus());
+});
 
 // everything a match needs is fetched before joining, so nobody stands in a match while downloading
 const loading = (async () => {
-  const assets = await loadAssets((fraction) => (byId('loading').textContent = `Loading ${Math.round(fraction * 100)}%`));
+  const assets = await loadAssets(
+    (fraction) => (byId('loading').textContent = `Loading ${Math.round(fraction * 100)}%`),
+    gate.touch() ? PHONE_TEXTURE : undefined,
+  );
   byId('loading').textContent = 'Loading maps…';
   await Promise.all(PLAY_MAPS.map((m) => loadLook(themeOf(m).sky)));
   return assets;
@@ -89,6 +117,14 @@ void loading.then((assets) => {
 });
 mapPicker.addEventListener('change', () => preview?.show(maps.get(mapPicker.value)));
 
+const phone = createPhone({ gate, assets: loading, map: () => maps.get(mapPicker.value), inMatch: () => game !== null, show, home });
+let lifecycle: ReturnType<typeof createTouchLifecycle> | null = null;
+
+/** the way back in after a call or a switch of app has cost the connection */
+let joinedCode = '';
+const lost = () => { byId('rejoin').hidden = joinedCode === ''; };
+byId('rejoin').addEventListener('click', () => { location.href = `/r/${joinedCode}`; });
+
 async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting: string): Promise<void> {
   busy.forEach((b) => (b.disabled = true));
   statuses.forEach((other) => (other.textContent = ''));
@@ -101,7 +137,10 @@ async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting:
     preview?.stop();
     preview = null;
     // every gun is carried; the first is in hand at the start
-    game = await startGame({ link, name: player.name(), primary: PRIMARY_IDS[0]!, assets, canvas });
+    game = await startGame({ link, name: player.name(), primary: PRIMARY_IDS[0]!, assets, canvas, gate, onLost: lost, onOver: phone.closeEditor });
+    lifecycle = createTouchLifecycle(gate, game.release);
+    if (gate.touch()) keepAwake();
+    phone.apply();
     status.textContent = '';
     show('pause');
   } catch (error) {
@@ -118,8 +157,11 @@ async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting:
 byId('create').addEventListener('click', () =>
   enter(statusOf('create'), async () => {
     const minutes = Number(minutesPicker.value);
-    const { code, link } = await hostRoom({ mapId: mapPicker.value, minutes, bots: botPicker.value });
+    const { code, link } = await hostRoom({ mapId: mapPicker.value, minutes, bots: botPicker.value }, () => {
+      byId('roomNote').hidden = false;
+    });
     byId('room').textContent = `Room ${code}`;
+    byId('share').hidden = false;
     byId('invite').textContent = `${location.origin}/r/${code}`;
     byId('hostTip').hidden = false;
     addEventListener('beforeunload', (e) => e.preventDefault());
@@ -134,29 +176,48 @@ byId('join').addEventListener('click', () => {
     status.textContent = 'Enter the 6 character room code.';
     return;
   }
-  void enter(status, () => joinRoom(code), 'Joining. Click Allow if your browser asks about your local network.').then(() => {
-    if (game) byId('room').textContent = `Room ${code}`;
+  const waiting = gate.touch()
+    ? 'Joining. Use the host’s Wi-Fi, and tap Allow if asked about your local network.'
+    : 'Joining. Click Allow if your browser asks about your local network.';
+  void enter(status, () => joinRoom(code), waiting).then(() => {
+    if (!game) return;
+    joinedCode = code;
+    byId('room').textContent = `Room ${code}`;
   });
 });
 
 byId('resume').addEventListener('click', () => {
   show(null);
-  void canvas.requestPointerLock();
-  fullscreen.restore(); // after the mouse: this one needs the click more
+  gate.enter();
+  if (gate.touch()) lifecycle?.enter();
+  else fullscreen.restore(); // after the mouse: this one needs the click more
+});
+byId('share').addEventListener('click', () => {
+  const url = byId('invite').textContent!;
+  const copy = () => navigator.clipboard.writeText(url).then(() => { byId('share').textContent = 'Link copied'; });
+  const sharing = navigator.share?.({ title: 'Office Strike', url }) ?? copy();
+  void sharing.catch((error: unknown) => console.warn(error));
 });
 byId('again').addEventListener('click', () => { location.href = '/'; });
 byId('leave').addEventListener('click', () => {
-  // leaving the page ends the match; the host is asked to confirm first
+  // a thumb can brush a button, and iPhone does not ask before a page is left: so ask here
+  const button = byId('leave');
+  if (gate.touch() && !button.dataset.sure) {
+    button.dataset.sure = 'yes';
+    button.textContent = 'Tap again to leave';
+    setTimeout(() => { delete button.dataset.sure; button.textContent = 'Leave match'; }, 3000);
+    return;
+  }
+  // leaving the page ends the match; a computer asks the host to confirm first
   location.href = '/';
 });
 
-// Esc releases the mouse, which opens the pause menu
-document.addEventListener('pointerlockchange', () => {
-  if (!game) return;
-  show(document.pointerLockElement === canvas ? null : 'pause');
+// Esc releases the mouse, and on a touch screen the pause button does the same: the pause menu opens
+gate.onChange((playing) => {
+  if (game) show(playing ? null : 'pause');
 });
 canvas.addEventListener('click', () => {
-  if (!game) return;
+  if (!game || gate.touch()) return;
   fullscreen.restore();
   if (panel === 'pause') show(null);
 });

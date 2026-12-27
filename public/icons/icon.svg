@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#2b3a47"/><stop offset="1" stop-color="#0a0f14"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36a"/><stop offset="1" stop-color="#f29500"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- the mark stays inside the middle 80%, which a round or squircle mask never cuts -->
+  <g fill="none" stroke="url(#gold)" stroke-linecap="square">
+    <circle cx="256" cy="256" r="138" stroke-width="30"/>
+    <path d="M256 66v92M256 354v92M66 256h92M354 256h92" stroke-width="30"/>
+  </g>
+  <path d="M290 172l-82 100h46l-32 70 90-106h-50z" fill="#fff"/>
+</svg>

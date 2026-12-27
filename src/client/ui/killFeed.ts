@@ -4,8 +4,8 @@ import { heldName } from './heldName';
 /** how long a line stays up */
 const SHOWN_MS = 6000;
 
-/** `picture` draws a gun, grenade or item by its id, so a new one needs nothing here */
-export function createKillFeed(list: HTMLElement, picture: (id: string) => HTMLCanvasElement | null) {
+/** `picture` draws a gun, grenade or item by its id, so a new one needs nothing here. A `shownMs` of 0 keeps each line. */
+export function createKillFeed(list: HTMLElement, picture: (id: string) => HTMLCanvasElement | null, shownMs = SHOWN_MS) {
   // drawing one walks the whole model, so each is drawn once and then copied as an image
   const pictures = new Map<string, { src: string; width: string } | null>();
 
@@ -31,7 +31,7 @@ export function createKillFeed(list: HTMLElement, picture: (id: string) => HTMLC
       line.append(icon(weapon), `${killer}  ⌖  ${victim}`);
       if (mine) line.className = 'me';
       list.prepend(line);
-      setTimeout(() => line.remove(), SHOWN_MS);
+      if (shownMs > 0) setTimeout(() => line.remove(), shownMs);
     },
   };
 }

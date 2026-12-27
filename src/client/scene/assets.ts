@@ -8,6 +8,7 @@ import { prepareParts, type Part } from './lod';
 import { retargetClips } from './retarget';
 import type { SightLine } from './sights/aimPose';
 import { redDotSight } from './sights/redDot';
+import { capTextures } from './textureCap';
 
 interface GunShape {
   /** turn about the up axis that points the barrel to -Z */
@@ -105,7 +106,8 @@ function block({ block: shape }: ThrowableDef): THREE.Object3D {
   return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: shape!.color, roughness: 0.9 }));
 }
 
-export async function loadAssets(onProgress: (fraction: number) => void): Promise<Assets> {
+/** `maxTexture` shrinks larger pictures as each file arrives, to save a phone's memory */
+export async function loadAssets(onProgress: (fraction: number) => void, maxTexture?: number): Promise<Assets> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gunIds = Object.keys(GUNS) as GunId[];
   const propIds = Object.keys(PROPS);
@@ -116,7 +118,11 @@ export async function loadAssets(onProgress: (fraction: number) => void): Promis
   ];
   let done = 0;
   const loaded = await Promise.all(
-    files.map((f) => loader.loadAsync(`/assets/${f}.glb`).then((v) => { onProgress(++done / files.length); return v; })),
+    files.map((f) => loader.loadAsync(`/assets/${f}.glb`).then((v) => {
+      if (maxTexture) capTextures(v.scene, maxTexture);
+      onProgress(++done / files.length);
+      return v;
+    })),
   );
   const [soldier, animations, arms, frag, flash, ...rest] = loaded;
   const guns = Object.fromEntries(gunIds.map((id, i) => [id, prepareGun(rest[i]!.scene, GUNS[id])])) as Record<GunId, Gun>;

@@ -8,9 +8,11 @@ export interface HostNetworkOptions {
   createPeer: (config: RTCConfiguration) => RTCPeerConnection;
   onMessage: (id: string, raw: string) => void;
   onLeave: (id: string) => void;
+  /** the room service has forgotten the room, so nobody new can join */
+  onExpired?: () => void;
 }
 
-export function createHostNetwork({ signaling, createPeer, onMessage, onLeave }: HostNetworkOptions) {
+export function createHostNetwork({ signaling, createPeer, onMessage, onLeave, onExpired }: HostNetworkOptions) {
   interface Guest { peer: RTCPeerConnection; fast: RTCDataChannel; safe: RTCDataChannel; enqueue: ReturnType<typeof createQueue> }
   const guests = new Map<string, Guest>();
 
@@ -44,6 +46,7 @@ export function createHostNetwork({ signaling, createPeer, onMessage, onLeave }:
 
   signaling.onMessage((msg) => {
     if (msg.t === 'peer') add(msg.peerId);
+    if (msg.t === 'error' && msg.reason === 'not_found') onExpired?.();
     // A closed signaling socket does not end the match: only a lost data channel does.
     if (msg.t === 'signal') {
       const guest = guests.get(msg.from);

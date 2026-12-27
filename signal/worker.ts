@@ -10,7 +10,7 @@ interface Env {
 const MAX_SIGNAL_BYTES = 16_384;
 // a whole LAN shares one public address
 const MAX_WRONG_CODES_PER_MIN = 30;
-const HOST_GRACE_MS = 30_000;
+const HOST_GRACE_MS = 180_000;
 const MAX_ROOMS_PER_MIN = 10;
 const UNUSED_ROOM_MS = 60_000;
 

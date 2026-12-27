@@ -7,17 +7,25 @@ import type { InputCmd, PlayerSnapshot } from '../core/types';
 import { createAim } from './aim';
 import { grenadeAction, weaponAction } from './controls/actions';
 import { actionFor } from './controls/bindings';
+import type { PlayGate } from './device/playGate';
 import { createItemSelect } from './itemSelect';
 import { keys } from './controls/keys';
 import { settings } from './settings';
+import type { Steer } from './touch/stick';
 import { createWeaponSelect } from './weaponSelect';
 
 const SENSITIVITY = 0.0022;
+/** radians of turn for each screen point a finger moves */
+const TOUCH_SENSITIVITY = 0.005;
+/** turning is slower through a sight */
+const AIMED_TURN = 0.45;
 const MAX_PITCH = 1.55;
 const level = (pitch: number) => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
 
-export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
+export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: PlayGate) {
   const down = new Set<string>(); // the bound keys and mouse buttons held now
+  const touched = new Map<string, Set<string>>(); // actions held on the screen, and by which buttons
+  let stick: Steer | null = null;
   let yaw = 0;
   let pitch = 0;
   const recoil = createRecoil();
@@ -35,9 +43,8 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   let use = false;
   let jump = false;
   let clicked = false;
-  const locked = () => document.pointerLockElement === canvas;
-  const held = (action: string) => keys.all()[action]?.some((code) => down.has(code)) ?? false;
-  const release = () => { down.clear(); tossing = ''; winding = false; aim.reset(); };
+  const held = (action: string) => touched.has(action) || (keys.all()[action]?.some((code) => down.has(code)) ?? false);
+  const release = () => { down.clear(); touched.clear(); stick = null; tossing = ''; winding = false; aim.reset(); };
   const inHands = () => weapon.slot() === hands;
   const isGrenade = (id: string) => GRENADE_IDS.includes(id);
   /** sights are for guns */
@@ -67,28 +74,49 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   };
   /** Returns true when the game used the key, so the browser should not. */
   function press(code: string, repeat: boolean): boolean {
-    const action = locked() ? actionFor(keys.all(), code) : undefined;
+    const action = gate.playing() ? actionFor(keys.all(), code) : undefined;
     if (!action) return false;
     down.add(code);
     if (action === 'aim') aim.hold(code, true);
     if (!repeat) onPress[action]?.();
     return true;
   }
-  function letGo(code: string): void {
-    down.delete(code);
-    aim.hold(code, false);
-    if (tossing && actionFor(keys.all(), code) === grenadeAction(tossing) && !held(grenadeAction(tossing))) {
+  /** letting go is what throws whatever was being aimed */
+  function finishThrow(action: string): void {
+    if (tossing && action === grenadeAction(tossing) && !held(action)) {
       grenade = tossing;
       tossing = '';
     }
-    if (winding && actionFor(keys.all(), code) === 'fire' && !held('fire')) {
+    if (winding && action === 'fire' && !held('fire')) {
       if (isGrenade(item.current())) grenade = item.current();
       else toss = item.current();
       winding = false;
     }
   }
+  function letGo(code: string): void {
+    down.delete(code);
+    aim.hold(code, false);
+    const action = actionFor(keys.all(), code);
+    if (action) finishThrow(action);
+  }
 
-  canvas.addEventListener('click', () => void canvas.requestPointerLock());
+  /** takes a screen button's hold off an action; true when it was the last */
+  function lift(action: string, source: string): boolean {
+    const sources = touched.get(action);
+    if (!sources?.delete(source)) return false;
+    if (action === 'aim') aim.hold(`touch ${source}`, false);
+    if (sources.size === 0) touched.delete(action);
+    return true;
+  }
+
+  function rotate(dx: number, dy: number, radiansPerPoint: number): void {
+    const speed = radiansPerPoint * (sighting() ? AIMED_TURN : 1);
+    const own = recoil.counter({ yaw: -dx * speed, pitch: -dy * speed });
+    yaw += own.yaw;
+    pitch = level(pitch + own.pitch);
+  }
+
+  canvas.addEventListener('click', () => { if (!gate.touch()) gate.enter(); });
   addEventListener('keydown', (e) => {
     if (press(e.code, e.repeat)) e.preventDefault(); // or Tab and Space would press menu buttons
   });
@@ -98,34 +126,58 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
     if (e.key === 'Meta') release();
   });
   addEventListener('blur', release);
-  document.addEventListener('pointerlockchange', () => { if (!locked()) release(); });
+  const unsubscribe = gate.onChange((playing) => { if (!playing) release(); });
   addEventListener('contextmenu', (e) => e.preventDefault());
+  // on a touch screen a tap also makes mouse events, which must not fire the gun
   addEventListener('mousedown', (e) => {
-    if (press(`Mouse${e.button}`, false)) e.preventDefault(); // no middle button scrolling
+    if (!gate.touch() && press(`Mouse${e.button}`, false)) e.preventDefault(); // no middle button scrolling
   });
   addEventListener('mouseup', (e) => {
-    if (locked() && e.button > 2) e.preventDefault(); // side buttons would leave the page
-    letGo(`Mouse${e.button}`);
+    if (gate.playing() && e.button > 2) e.preventDefault(); // side buttons would leave the page
+    if (!gate.touch()) letGo(`Mouse${e.button}`);
   });
   addEventListener('wheel', (e) => {
-    if (!locked()) return;
+    if (!gate.playing()) return;
     e.preventDefault(); // a sideways swipe must not go back a page
     weapon.scroll(e.deltaX, e.deltaY, e.timeStamp);
     settle();
   }, { passive: false });
   addEventListener('mousemove', (e) => {
-    if (!locked()) return;
-    const speed = SENSITIVITY * settings.sensitivity * (sighting() ? 0.45 : 1);
-    const own = recoil.counter({ yaw: -e.movementX * speed, pitch: -e.movementY * speed });
-    yaw += own.yaw;
-    pitch = level(pitch + own.pitch);
+    if (gate.playing() && !gate.touch()) rotate(e.movementX, e.movementY, SENSITIVITY * settings.sensitivity);
   });
 
   const axis = (plus: string, minus: string) => Number(held(plus)) - Number(held(minus));
 
   return {
-    locked,
     look,
+    /** a screen button goes down; `source` tells two buttons for one action apart */
+    start(action: string, source: string): void {
+      if (!gate.playing()) return;
+      const sources = touched.get(action) ?? new Set<string>();
+      touched.set(action, sources.add(source));
+      if (action === 'aim') aim.hold(`touch ${source}`, true);
+      onPress[action]?.();
+    },
+    end(action: string, source: string): void {
+      if (lift(action, source)) finishThrow(action);
+    },
+    /** the finger was taken away, not lifted: nothing is thrown */
+    cancel(action: string, source: string): void {
+      if (!lift(action, source)) return;
+      if (tossing && action === grenadeAction(tossing)) tossing = '';
+      if (action === 'fire') winding = false;
+    },
+    /** where the thumb stick points, or null when it is let go */
+    stick(move: Steer | null): void {
+      stick = move;
+    },
+    /** a finger dragged this far across the screen */
+    turn(dx: number, dy: number): void {
+      if (gate.playing()) rotate(dx, dy, TOUCH_SENSITIVITY * settings.touchSensitivity);
+    },
+    /** lets go of everything, as when the phone is turned */
+    release,
+    dispose: unsubscribe,
     /** the host says a shot of mine has gone off */
     kick(weaponId: string): void {
       look(); // bring the last kick up to date first
@@ -154,6 +206,7 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
       winding = false;
       toss = '';
       gunsEmpty = false;
+      for (const [action, sources] of [...touched]) for (const source of [...sources]) lift(action, source); // aim and crouch do not stay on into a new life
     },
     held,
     /** the grenade being aimed, by its own key or from the hand, or '' */
@@ -167,9 +220,9 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
         viewTimeMs,
         yaw: view.yaw,
         pitch: view.pitch,
-        moveX: axis('right', 'left'),
-        moveZ: axis('forward', 'back'),
-        sprint: !held('walk'), // running is the normal pace
+        moveX: stick ? stick.moveX : axis('right', 'left'),
+        moveZ: stick ? stick.moveZ : axis('forward', 'back'),
+        sprint: stick ? stick.sprint : !held('walk'), // running is the normal pace
         crouch: held('crouch'),
         fire,
         aim: sighting(),
