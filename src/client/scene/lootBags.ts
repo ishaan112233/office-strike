@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '../../core/types';
 
-const SCALE = 1.4;
+/** the size of the box, the glow and the marker together, in one number */
+const SCALE = 0.84;
 /** more than can lie at once: a bag lasts a minute and a player dies at most every few seconds */
 const MOST = 256;
 const PULSES_PER_SEC = 1.2;

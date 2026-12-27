@@ -83,15 +83,16 @@
   #handBadge.waiting, #handBadge.out { opacity: .4; }
   #health { position: absolute; right: 0; bottom: calc(100% + 8px); width: 240px; display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.85); }
   .bar { flex: 1; height: 6px; background: rgba(0,0,0,.45); } #healthBar { height: 100%; background: rgba(255,255,255,.85); } #healthBar.low { background: rgba(255,83,64,.9); }
-  #topbar { top: 10px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); text-align: center; background: rgba(10,15,20,.4); }
   #clock { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
   #minimap { bottom: 14px; left: 14px; }
   #corner { top: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   #tally { display: flex; gap: 22px; font-size: 16px; }
-  #kills { text-align: right; white-space: pre; }
-  #kills div { background: rgba(10,15,20,.6); padding: 4px 10px; margin-bottom: 4px; border-radius: 3px; }
-  #kills div.me { border-right: 3px solid #ffb321; }
-  #kills img { vertical-align: middle; margin-right: 8px; }
+  /* kept small, to stay out of the way: half the size of the rest of the screen's text, with a tighter shadow to stay sharp */
+  #kills { text-align: right; white-space: pre; font-size: 7.5px; text-shadow: 0 1px 1px #000; }
+  #kills div { background: rgba(10,15,20,.4); padding: 2px 5px; margin-bottom: 2px; border-radius: 2px; }
+  #kills div.me { border-right: 2px solid #ffb321; }
+  #kills img { vertical-align: middle; margin-right: 4px; }
   #banner { top: 64%; width: 100%; text-align: center; font-size: 24px; color: #ffb321; opacity: 0; }
   #banner.show { animation: fade 2s ease-in; }
   #blind { inset: 0; background: #fff; opacity: 0; }

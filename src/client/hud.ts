@@ -16,7 +16,7 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 /** the most room a picture takes in the inventory, in screen pixels */
-const ROOM = { slot: [200, 56], badge: [24, 30], feed: [64, 24] } as const;
+const ROOM = { slot: [200, 56], badge: [24, 30], feed: [35, 15] } as const;
 
 /** Restarts a CSS animation on an element. */
 function flash(el: HTMLElement): void {
