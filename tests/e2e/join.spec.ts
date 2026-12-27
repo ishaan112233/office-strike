@@ -8,6 +8,11 @@ async function openPlay(page: Page, path = '/') {
   await page.goto(path);
   await page.click('[data-open="play"]');
 }
+/** Join is the tab that is open at first */
+async function openCreate(page: Page) {
+  await openPlay(page);
+  await page.click('#tabCreate');
+}
 const roomCode = async (host: Page) => {
   await expect(host.locator('#room')).toContainText('Room ', { timeout: 150_000 });
   return (await host.locator('#room').textContent())!.match(/Room ([A-Z2-9]{6})/)![1]!;
@@ -28,10 +33,16 @@ test('host creates a room, a guest joins by code and moves', async ({ browser })
     return page;
   };
   const host = await open();
+  await host.click('#tabCreate');
   await host.fill('[data-form="create"] [data-player-name]', 'Hana');
   await host.selectOption('#bots', '');
   await host.click('#create');
   const code = await roomCode(host);
+  // the host can copy the invite link from the pause menu
+  await host.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await host.click('#share');
+  await expect(host.locator('#share')).toHaveText('Link copied');
+  expect(await host.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/r/${code}$`));
   // nobody picks a gun any more: the rifle is in hand at the start
   await expect(host.locator('#weapon')).toHaveText('Assault Rifle', { timeout: 150_000 });
 
@@ -109,7 +120,7 @@ test('a reload is shown until the gun can fire again, and a gun with nothing lef
       start.apply(this, args);
     };
   });
-  await openPlay(page);
+  await openCreate(page);
   await page.fill('[data-form="create"] [data-player-name]', 'Hana');
   await page.selectOption('#bots', '');
   await page.click('#create');
@@ -164,7 +175,7 @@ test('a guest can still join after the host loses the room service for a moment'
     const server = ws.connectToServer();
     drop = () => { void server.close(); void ws.close(); };
   });
-  await openPlay(host);
+  await openCreate(host);
   await host.selectOption('#bots', '');
   await host.click('#create');
   const code = await roomCode(host);
@@ -182,7 +193,7 @@ test('bots keep the room at 10, and make way for a guest', async ({ browser }) =
   const host = await (await browser.newContext()).newPage();
   const errors: string[] = [];
   host.on('pageerror', (e) => errors.push(e.message));
-  await openPlay(host);
+  await openCreate(host);
   await expect(host.locator('#bots option')).toHaveText(['Medium', 'High', 'No bots']);
   await expect(host.locator('#bots')).toHaveValue('medium');
   await host.selectOption('#bots', 'high');
@@ -252,18 +263,33 @@ test('a changed key is shown, saved, and still there after a reload', async ({ p
   await expect(box('fire')).toHaveText('Left click');
 });
 
-test('Join and Create room are two forms of their own, at either side of the screen', async ({ page }) => {
+test('Join and Create room are two tabs of one panel, with Join open first', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await openPlay(page);
+  await openPlay(page, '/r/abc234');
   const join = page.locator('[data-form="join"]');
   const create = page.locator('[data-form="create"]');
+  const tab = (name: string) => page.getByRole('tab', { name });
+  // an invite link lands on Join with its code filled in
+  await expect(tab('Join room')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#code')).toHaveValue('ABC234');
+  await expect(join).toBeVisible();
+  await expect(create).toBeHidden();
   // each form has everything it needs, so neither sends the player elsewhere
   await expect(join.locator('[data-player-name], #code, #join')).toHaveCount(3);
   await expect(create.locator('[data-player-name], #map, #minutes, #bots, #create')).toHaveCount(5);
   await expect(page.locator('[data-weapon]')).toHaveCount(0);
   await expect(page.locator('#join')).toHaveClass('primary');
   await expect(page.locator('#create')).toHaveClass('primary');
-  await expect(page.locator('#minutes')).toHaveValue('15');
+  // one panel at the left edge, the same size on both tabs
+  const box = async (target: string) => (await page.locator(target).boundingBox())!;
+  const before = await box('.tabbed');
+  expect(before.x).toBeLessThan(150);
+  await tab('Create room').click();
+  await expect(create).toBeVisible();
+  await expect(join).toBeHidden();
+  expect(await box('.tabbed')).toEqual(before);
+  await expect(page.locator('#create')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('[data-panel="play"] [data-back]')).toBeInViewport({ ratio: 1 });
   // the match length is a slider over 5, 10, 15 and 20, worked by the arrow keys or the pointer
   const minutes = page.locator('#minutes');
   const chosen = page.locator('#minutesChosen');
@@ -276,39 +302,23 @@ test('Join and Create room are two forms of their own, at either side of the scr
   const track = (await minutes.boundingBox())!;
   await page.mouse.click(track.x + track.width * 0.65, track.y + track.height / 2);
   await expect(chosen).toHaveText('15 minutes'); // snaps to the nearest step
-  // the name is one choice, shown on both forms
-  await join.locator('[data-player-name]').fill('Hana');
-  await expect(create.locator('[data-player-name]')).toHaveValue('Hana');
+  // the name is one choice, shown on both forms, and what was typed stays through a change of tab
   await create.locator('[data-player-name]').fill('Gus');
+  await tab('Join room').click();
   await expect(join.locator('[data-player-name]')).toHaveValue('Gus');
-  // Join is at the left edge and Create at the right, with the scene open between them
-  const box = async (target: typeof join) => (await target.boundingBox())!;
-  let [left, right] = [await box(join), await box(create)];
-  expect(left.x).toBeLessThan(150);
-  expect(right.x + right.width).toBeGreaterThan(1280 - 150);
-  expect(right.x - (left.x + left.width)).toBeGreaterThan(300);
-  expect(Math.abs(left.width - right.width)).toBeLessThan(2);
-  await expect(page.locator('#join')).toBeInViewport({ ratio: 1 });
-  await expect(page.locator('#create')).toBeInViewport({ ratio: 1 });
-  await expect(page.locator('[data-panel="play"] [data-back]')).toBeInViewport({ ratio: 1 });
-  // Back and fullscreen sit at the bottom middle, under both forms
-  const dock = page.locator('.dock');
-  for (const height of [720, 560]) {
-    await page.setViewportSize({ width: 1280, height });
-    const [under, low] = [await box(dock), Math.max((await box(join)).y + (await box(join)).height, (await box(create)).y + (await box(create)).height)];
-    expect(Math.abs(under.x + under.width / 2 - 640)).toBeLessThan(2);
-    expect(under.y).toBeGreaterThanOrEqual(low);
-    expect(height - (under.y + under.height)).toBeLessThan(2);
-  }
-  // narrow: one above the other, Join first, the buttons after both, and all can be scrolled to
-  await page.setViewportSize({ width: 520, height: 720 });
-  [left, right] = [await box(join), await box(create)];
-  expect(left.y + left.height).toBeLessThan(right.y);
-  expect((await box(dock)).y).toBeGreaterThanOrEqual(right.y + right.height);
-  await dock.scrollIntoViewIfNeeded();
-  for (const button of await dock.locator('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#code')).toHaveValue('ABC234');
+  // the keyboard: arrows move along the tabs, and Tab goes from the chosen one into its form
+  await tab('Join room').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Create room')).toBeFocused();
+  await expect(create).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Join room')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(join.locator('[data-player-name]')).toBeFocused();
+  // Back returns to the menu
   await page.locator('[data-panel="play"] [data-back]').click();
-  await expect(page.locator('[data-panel="main"]')).toBeVisible();
+  await expect(page.locator('section[data-panel="main"]')).toBeVisible();
 });
 
 test('every menu screen can enter and exit fullscreen, and a match goes back into it', async ({ page }) => {
@@ -326,6 +336,7 @@ test('every menu screen can enter and exit fullscreen, and a match goes back int
   expect(await full()).toBe(false);
 
   await page.click('[data-open="play"]');
+  await page.click('#tabCreate');
   await page.selectOption('#bots', '');
   await page.click('#create');
   await roomCode(page);
@@ -346,7 +357,7 @@ test('every menu screen can enter and exit fullscreen, and a match goes back int
 test('the map behind the menu is the one picked, and switching leaves nothing behind', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await openPlay(page);
+  await openCreate(page);
   type Preview = { map?: string; geometries: number; textures: number };
   const preview = () => page.evaluate(() => (window as unknown as { __preview?: () => Preview }).__preview?.());
   const shows = async (id: string) => {

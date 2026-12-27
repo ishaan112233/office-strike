@@ -2,6 +2,7 @@
  * The "install as app" popup for phone browsers. Installed, the game opens full screen with no tabs or
  * address bar. On a room link it is a small banner, so it never stands between a player and Join.
  */
+import { copyText } from '../ui/copyText';
 import { installPlatform, browserFacts, type InstallPlatform } from './platform';
 import { STEPS } from './steps';
 
@@ -25,10 +26,8 @@ export function createInstallSheet(openers: Iterable<HTMLElement>, roomCode: str
   let compact = false;
 
   function copy(text: string, button: HTMLButtonElement): void {
-    void navigator.clipboard.writeText(text).then(
-      () => { button.textContent = 'Copied'; },
-      () => { button.textContent = text; }, // shown, to be copied by hand
-    );
+    // where nothing can be copied, the text itself is shown, to be copied by hand
+    void copyText(text).then((copied) => { button.textContent = copied ? 'Copied' : text; });
   }
 
   function render(): void {

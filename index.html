@@ -21,11 +21,7 @@
   .brand b { color: #ffb321; }
   .tag { margin: 0 0 22px; color: #9fb0bd; letter-spacing: .28em; text-transform: uppercase; font-size: 12px; }
   section { display: flex; flex-direction: column; gap: 10px; width: min(380px, 90vw); }
-  /* Join at the left edge, Create at the right, the scene between them; Join goes on top when they do not fit side by side */
-  section[data-panel="play"] { width: 100%; }
-  .forms { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-  .form { display: flex; flex-direction: column; gap: 10px; width: min(360px, 100%); box-sizing: border-box; padding: 12px 14px 14px; border-radius: 4px; background: rgba(10,15,20,.72); }
-  .form > .primary { margin-top: auto; }
+  .form { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; padding: 12px 14px 14px; }
   .slider { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
   .slider output { color: #ffb321; font-weight: 700; }
   .slider input { appearance: none; width: 100%; height: 24px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -40,12 +36,12 @@
   .dock button { flex: 1; text-align: center; white-space: nowrap; }
   #menu:has(.dock:not([hidden])) { justify-content: flex-start; }
   #menu:has(.dock:not([hidden])) .brand { margin-top: auto; }
-  h3 { margin: 0; text-transform: uppercase; letter-spacing: .14em; font-size: 15px; color: #ffb321; }
   h2 { margin: 0 0 6px; text-transform: uppercase; letter-spacing: .14em; font-size: 16px; color: #ffb321; }
   input, button, select { font: inherit; color: inherit; border-radius: 3px; border: 1px solid #3a4a57; background: rgba(20,28,36,.85); padding: 10px 14px; }
   button { cursor: pointer; text-align: left; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; }
   button:hover:enabled { border-color: #ffb321; background: rgba(255,179,33,.16); }
   button.primary { background: #ffb321; border-color: #ffb321; color: #161000; }
+  button.outline { border-color: #ffb321; box-shadow: inset 0 0 0 1px #ffb321; color: #ffb321; }
   button:disabled { opacity: .5; }
   .row { display: flex; gap: 8px; } .row > * { flex: 1; min-width: 0; }
   label { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
@@ -136,6 +132,8 @@
   #board table { width: 100%; border-collapse: collapse; } #board td, #board th { padding: 4px 10px; text-align: left; } #board tr.me { color: #ffb321; }
   @keyframes fade { 0% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; } }
 </style>
+<link rel="stylesheet" href="/src/styles/tabs.css" />
+<link rel="stylesheet" href="/src/styles/corners.css" />
 <link rel="stylesheet" href="/src/styles/touch.css" />
 </head>
 <body>
@@ -179,7 +177,7 @@
     <section data-panel="main">
       <button class="primary" data-open="play">Play</button>
       <button data-open="controls">Controls</button>
-      <button data-open="settings">Settings</button>
+      <button class="only-desktop" data-open="settings">Settings</button>
       <button data-open="credits">Credits</button>
       <button data-install hidden>Install app</button>
       <button data-fullscreen></button>
@@ -188,29 +186,33 @@
     </section>
 
     <section data-panel="play" hidden>
-      <div class="forms">
-        <div class="form" data-form="join">
-          <h3>Join a room</h3>
-          <div data-player-fields></div>
-          <div class="codeRow">
-            <input id="code" maxlength="6" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-            <button id="pasteCode" class="only-touch" type="button">Paste</button>
-          </div>
-          <button id="join" class="primary">Join</button>
-          <div class="status" role="status"></div>
+      <div class="tabbed">
+        <div id="playTabs" class="tabs" role="tablist" aria-label="Play">
+          <button type="button" role="tab" id="tabJoin" aria-controls="joinPanel" aria-selected="true">Join room</button>
+          <button type="button" role="tab" id="tabCreate" aria-controls="createPanel" aria-selected="false">Create room</button>
         </div>
-        <div class="form" data-form="create">
-          <h3>Create a room</h3>
-          <div data-player-fields></div>
-          <label>Map <select id="map"></select></label>
-          <div class="slider">
-            <label for="minutes">Match length</label><output id="minutesChosen" for="minutes"></output>
-            <input id="minutes" type="range" min="5" max="20" step="5" value="15" />
+        <div class="tabpanels">
+          <div class="form" data-form="join" id="joinPanel" role="tabpanel" aria-labelledby="tabJoin">
+            <div data-player-fields></div>
+            <div class="codeRow">
+              <input id="code" maxlength="6" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+              <button id="pasteCode" class="only-touch" type="button">Paste</button>
+            </div>
+            <button id="join" class="primary">Join</button>
+            <div class="status" role="status"></div>
           </div>
-          <label>Bots <select id="bots"></select></label>
-          <p class="warn only-touch">Hosting: keep this screen on, or the match stops.</p>
-          <button id="create" class="primary">Create room</button>
-          <div class="status" role="status"></div>
+          <div class="form" data-form="create" id="createPanel" role="tabpanel" aria-labelledby="tabCreate" data-off>
+            <div data-player-fields></div>
+            <label>Map <select id="map"></select></label>
+            <div class="slider">
+              <label for="minutes">Match length</label><output id="minutesChosen" for="minutes"></output>
+              <input id="minutes" type="range" min="5" max="20" step="5" value="15" />
+            </div>
+            <label>Bots <select id="bots"></select></label>
+            <p class="warn only-touch">Hosting: keep this screen on, or the match stops.</p>
+            <button id="create" class="primary">Create room</button>
+            <div class="status" role="status"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -221,13 +223,11 @@
       <p id="roomNote" class="warn" hidden>This room has expired, so nobody new can join. Leave and create a new one.</p>
       <button id="resume" class="primary">Enter battle</button>
       <button id="rejoin" class="primary" hidden>Rejoin</button>
-      <button id="share" class="only-touch" hidden>Share invite</button>
+      <button id="share" class="outline" hidden>Share invite</button>
       <button data-hud-editor>Customize HUD</button>
       <button data-open="controls">Controls</button>
       <button data-open="settings">Settings</button>
-      <button data-open="credits">Credits</button>
       <button data-fullscreen></button>
-      <button id="leave">Leave match</button>
     </section>
 
     <section data-panel="controls" hidden>
@@ -271,6 +271,12 @@
     </section>
 
     <div class="dock" data-panel="play" hidden><button data-back>Back</button><button data-fullscreen></button></div>
+    <div class="corner topRight only-touch" data-panel="main" hidden>
+      <button class="iconButton" data-open="settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.96 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.04H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.96a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.13 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.04 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.04H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.97z"/></svg>
+      </button>
+    </div>
+    <div class="corner bottomRight" data-panel="pause" hidden><button id="leave">Leave match</button></div>
   </div>
   <script type="module" src="/src/client/menu.ts"></script>
 </body>

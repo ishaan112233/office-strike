@@ -1,0 +1,14 @@
+/* A page's own buttons in a corner of the screen, apart from the rest, clear of the notch and home bar. */
+.corner { position: fixed; display: flex; gap: 8px; }
+.corner.bottomRight { right: calc(16px + var(--safe-r, 0px)); bottom: calc(16px + var(--safe-b, 0px)); }
+.corner.topRight { right: calc(12px + var(--safe-r, 0px)); top: calc(10px + var(--safe-t, 0px)); }
+#menu .iconButton { display: grid; place-items: center; width: 46px; height: 46px; padding: 11px; }
+.iconButton svg { width: 100%; height: 100%; }
+/* a narrow window: the page can be scrolled clear of the button below it */
+@media (max-width: 640px) {
+  #menu:has(.bottomRight:not([hidden])) { padding-bottom: 72px; }
+}
+/* and the invite banner along the top reaches the corner, so the button moves below it */
+@media (max-width: 720px) {
+  body:has(#install.compact:not([hidden])) .corner.topRight { top: calc(64px + var(--safe-t, 0px)); }
+}

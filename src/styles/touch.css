@@ -67,6 +67,10 @@ body.touch #board :is(td, th) { padding: 0 8px; line-height: 1.45; }
 
 /* ---- menus ---- */
 body.touch #menu { padding: 0 calc(20px + var(--safe-r)) 0 calc(20px + var(--safe-l)); overscroll-behavior: contain; }
+/* on a phone the play panel and its title sit in the middle */
+body.touch #menu section[data-panel="play"] { align-self: center; width: min(400px, 100%); }
+body.touch .tabbed { width: 100%; }
+body.touch #menu:has([data-panel="play"]:not([hidden])) :is(.brand, .tag) { text-align: center; }
 body.touch :is(input, select) { font-size: 16px; } /* smaller text makes iPhone zoom in on the box */
 .codeRow { display: flex; gap: 8px; } .codeRow input { flex: 1; min-width: 0; }
 .warn { margin: 0; color: #ffd98a; font-size: 12px; }
@@ -74,18 +78,17 @@ body.touch input[type="range"] { accent-color: #ffb321; }
 @media (max-height: 520px) {
   body.touch .brand { font-size: 28px; margin: 6px 0 0; }
   body.touch .tag { margin: 0 0 8px; font-size: 9px; }
-  /* the two forms need the whole height, so their page gives up the title to keep Back on screen */
+  /* the form needs the height, so its page gives up the title to keep Back on screen */
   body.touch #menu:has([data-panel="play"]:not([hidden])) :is(.brand, .tag) { display: none; }
-  body.touch .forms { margin-top: calc(6px + var(--safe-t)); }
+  body.touch #menu section[data-panel="play"] { margin-top: auto; padding-top: calc(6px + var(--safe-t)); }
   body.touch .slider input { height: 18px; }
   body.touch :is(input, button, select) { padding: 7px 12px; }
   body.touch section { gap: 6px; }
   body.touch section[data-panel="main"] { display: grid; grid-template-columns: 1fr 1fr; width: min(440px, 90vw); }
   body.touch section[data-panel="pause"] { display: grid; grid-template-columns: 1fr 1fr; width: min(440px, 90vw); }
   body.touch section[data-panel="pause"] > :is(h2, #hostTip, #resume, .warn, #roomNote) { grid-column: 1 / -1; }
-  body.touch .forms { flex-wrap: nowrap; }
-  body.touch .form { gap: 4px; padding: 7px 10px 8px; width: min(340px, 48%); }
-  body.touch h3 { font-size: 13px; }
+  body.touch .form { gap: 5px; padding: 8px 12px; }
+  body.touch .tabs > button { padding-block: 8px; }
   body.touch .dock { padding: 4px 0; }
   body.touch #menu section[data-panel="play"] { padding-bottom: 0; }
   body.touch #menu section { flex-shrink: 0; padding-bottom: 8px; }
@@ -95,10 +98,6 @@ body.touch input[type="range"] { accent-color: #ffb321; }
   body.touch #results tr:is(.gold, .silver, .bronze) { font-size: 15px; }
   body.touch #results img { width: 26px; height: 26px; }
 }
-@media (orientation: portrait) {
-  body.touch section[data-panel="play"] .forms { flex-wrap: wrap; }
-  body.touch section[data-panel="play"] .form { width: 100%; }
-}
 
 /* ---- turn the phone ---- */
 #rotate { position: fixed; inset: 0; z-index: 4; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: #0a0f14; }
@@ -107,6 +106,8 @@ body.touch input[type="range"] { accent-color: #ffb321; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: flex; } }
 
 /* ---- install popup ---- */
+/* it belongs to the home menu: over another page it would cover the fields and tabs */
+body:has(#menu section[data-panel="main"][hidden]) #install { display: none; }
 #install { position: fixed; z-index: 5; left: 50%; bottom: calc(8px + var(--safe-b)); translate: -50% 0; width: min(440px, calc(100vw - 16px)); max-height: calc(100% - 16px); overflow: auto; box-sizing: border-box; padding: 12px 14px; border-radius: 10px; border-top: 3px solid #ffb321; background: #121b23; box-shadow: 0 8px 40px rgba(0,0,0,.6); }
 .installHead { display: flex; gap: 12px; align-items: center; }
 .installHead img { width: 44px; height: 44px; border-radius: 10px; }

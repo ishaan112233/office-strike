@@ -44,7 +44,8 @@ line in its `index.ts`.
 
 The menu shows the map picked in Create room. Its camera ring is worked out from the map's boxes
 (`src/client/preview/orbit.ts`), so a new map needs nothing extra. Any menu button with
-`data-fullscreen` enters and exits fullscreen (`src/client/ui/fullscreen.ts`).
+`data-fullscreen` enters and exits fullscreen (`src/client/ui/fullscreen.ts`). Join and Create room are tabs of one
+panel: a new tab is one button and one panel in `index.html` (`src/client/ui/tabs.ts`).
 
 Throws: `throwSpeed` (and a grenade's `fuseSec`) is in each thing's own file, and `THROW_GRAVITY`
 (`src/core/constants.ts`) is how hard thrown things fall: raise both together to make them quicker without

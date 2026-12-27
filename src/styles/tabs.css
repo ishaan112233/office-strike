@@ -1,0 +1,10 @@
+/* A panel with tabs. The tab panels share one grid cell, so the panel keeps its size from tab to tab. */
+.tabbed { width: min(360px, 100%); overflow: hidden; border-radius: 4px; background: rgba(10,15,20,.72); }
+.tabs { display: flex; border-bottom: 1px solid #3a4a57; }
+.tabs > button[role="tab"] { flex: 1; text-align: center; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: rgba(0,0,0,.4); color: #9fb0bd; }
+.tabs > button[role="tab"]:hover:enabled { background: rgba(255,255,255,.08); color: #eef3f7; }
+.tabs > button[role="tab"][aria-selected="true"] { border-bottom-color: #ffb321; background: rgba(255,179,33,.18); color: #ffb321; }
+.tabs > button[role="tab"]:focus-visible { outline: 2px solid #eef3f7; outline-offset: -5px; }
+.tabpanels { display: grid; }
+.tabpanels > * { grid-area: 1 / 1; min-width: 0; }
+.tabpanels > [data-off] { visibility: hidden; }

@@ -4,6 +4,7 @@ import { PRIMARY_IDS } from '../content/weapons';
 import { JoinError } from '../net/clientPeer';
 import type { Link } from '../net/clientPeer';
 import { createControlsPanel } from './controls/panel';
+import { createCopyButton } from './ui/copyButton';
 import { createTouchLifecycle, keepAwake } from './device/lifecycle';
 import { createPlayGate } from './device/playGate';
 import { startGame, type Game } from './game';
@@ -19,6 +20,7 @@ import { hostRoom, joinRoom } from './session';
 import { deviceMode, saveSettings, settings } from './settings';
 import { createFullscreen } from './ui/fullscreen';
 import { createSlider } from './ui/slider';
+import { createTabs } from './ui/tabs';
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = byId<HTMLCanvasElement>('view');
@@ -46,6 +48,7 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-open]')) butt
 for (const button of document.querySelectorAll<HTMLElement>('[data-back]')) button.addEventListener('click', () => show(home()));
 const player = createPlayerFields(byId<HTMLTemplateElement>('playerFields'), document.querySelectorAll('[data-player-fields]'), localStorage.getItem('fps.name') ?? '');
 const fullscreen = createFullscreen(document.querySelectorAll<HTMLElement>('[data-fullscreen]'));
+createTabs(byId('playTabs'));
 
 createControlsPanel(byId('keyRows'), byId('keyNote'), byId('keyReset'));
 
@@ -197,12 +200,7 @@ byId('resume').addEventListener('click', () => {
   if (gate.touch()) lifecycle?.enter();
   else fullscreen.restore(); // after the mouse: this one needs the click more
 });
-byId('share').addEventListener('click', () => {
-  const url = byId('invite').textContent!;
-  const copy = () => navigator.clipboard.writeText(url).then(() => { byId('share').textContent = 'Link copied'; });
-  const sharing = navigator.share?.({ title: 'Office Strike', url }) ?? copy();
-  void sharing.catch((error: unknown) => console.warn(error));
-});
+createCopyButton(byId('share'), () => byId('invite').textContent!);
 byId('again').addEventListener('click', () => { location.href = '/'; });
 byId('leave').addEventListener('click', () => {
   // a thumb can brush a button, and iPhone does not ask before a page is left: so ask here
