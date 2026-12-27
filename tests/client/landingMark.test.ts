@@ -4,7 +4,7 @@ import { createLandingMark } from '../../src/client/scene/landingMark';
 
 const shown = (scene: THREE.Scene) => scene.children.filter((o) => o.visible);
 
-it('marks only where a throw will end, with no line on the way there', () => {
+it('marks only the spot where a throw will end', () => {
   const scene = new THREE.Scene();
   const mark = createLandingMark(scene);
   expect(shown(scene)).toHaveLength(0);

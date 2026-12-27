@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { weapons } from '../content/weapons';
 import { EYE } from '../core/constants';
 import type { Body, MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } from '../core/types';
+import type { Aim } from '../core/grenades';
 import type { Assets } from './scene/assets';
 import { createEffects } from './scene/effects';
 import { createGl, fitToCanvas } from './scene/gl';
 import { createLandingMark } from './scene/landingMark';
+import { createThrowArc } from './scene/throwArc';
 import { createLootBags } from './scene/lootBags';
 import { createGrenadeProps, createItemProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
@@ -31,8 +33,8 @@ export interface View {
   alive: boolean;
   /** 0..1 while climbing */
   climb: number | null;
-  /** where the grenade or item being aimed would end up */
-  toss?: Vec3 | null;
+  /** the grenade or item being aimed: how it will fly, and where it will end up */
+  toss?: Aim | null;
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: Assets, look: Look, quality: 'high' | 'low') {
@@ -49,6 +51,9 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const scopeBlur = createScopeBlur(renderer);
   const effects = createEffects(world.scene);
   const landing = createLandingMark(world.scene);
+  /** drawn last, over the hands */
+  const overlay = new THREE.Scene();
+  const arc = createThrowArc(overlay);
   const syncGrenades = createGrenadeProps(world.scene, assets.grenades);
   const syncBags = createLootBags(world.scene);
   const syncItems = createItemProps(world.scene, assets.items);
@@ -149,7 +154,8 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         flashAtMuzzle = false;
       }
       effects.update(dt);
-      landing.show(view.toss ?? null);
+      landing.show(view.toss?.end ?? null);
+      arc.show(view.toss?.flight ?? null, camera);
       renderer.clear();
       renderer.render(world.scene, camera);
       if (scoped) scopeBlur.draw(SCOPE_RADIUS);
@@ -157,6 +163,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         renderer.clearDepth();
         renderer.render(gun.scene, gun.camera);
       }
+      if (view.alive && view.toss) renderer.render(overlay, camera);
       if (!view.alive || !sight) return null;
       return scoped || gun.sighted() ? sight.kind : null;
     },

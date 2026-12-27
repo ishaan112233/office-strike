@@ -76,15 +76,30 @@ export function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): Vec3 
 
 export const launch = (def: { throwSpeed: number }, dir: Vec3): Vec3 => ({ x: dir.x * def.throwSpeed, y: dir.y * def.throwSpeed, z: dir.z * def.throwSpeed });
 
-/** Where a grenade thrown now would fly until its fuse runs out. The last point is where it goes off. */
-export function predictPath(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt = 1 / TICK_HZ): Vec3[] {
+/** What an aimed throw shows: the flight up to where it first lands, and where it will end up. */
+export interface Aim {
+  flight: Vec3[];
+  end: Vec3;
+}
+
+/** the whole flight until the fuse runs out, and which point of it first touched something (-1: none) */
+function fly(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt: number): { path: Vec3[]; touch: number } {
   const g = { pos: { ...from }, vel: launch(def, dir) };
   const path = [g.pos];
+  let touch = -1;
   for (let t = 0; t < def.fuseSec - 1e-9; t += dt) {
-    move(g, near, dt);
+    if (move(g, near, dt) && touch < 0) touch = path.length;
     path.push({ ...g.pos });
   }
-  return path;
+  return { path, touch };
+}
+
+/** Where a grenade thrown now would fly until its fuse runs out. The last point is where it goes off. */
+export const predictPath = (def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt = 1 / TICK_HZ): Vec3[] => fly(def, from, dir, near, dt).path;
+
+export function predictAim(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near): Aim {
+  const { path, touch } = fly(def, from, dir, near, 1 / TICK_HZ);
+  return { flight: touch < 0 ? path : path.slice(0, touch + 1), end: path.at(-1)! };
 }
 
 export function createGrenades(boxes: Box[]) {
