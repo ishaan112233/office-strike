@@ -58,8 +58,15 @@ export interface WeaponDef {
   id: string;
   muzzleSpeed: number;
   dragK: number;
+  /** what one body hit takes, at its strongest */
   damage: number;
+  /** a head hit takes this many times as much */
   headMultiplier: number;
+  /**
+   * For a gun that loses strength with distance: full up to `fromM` metres, then falling in a straight line
+   * to `minDamage` at `toM`, and never below it. Without it the gun hits as hard at any distance.
+   */
+  falloff?: { fromM: number; toM: number; minDamage: number };
   fireIntervalSec: number;
   magSize: number;
   reserve: number; // spare rounds at spawn
@@ -105,7 +112,7 @@ export interface ItemSnapshot extends ThrownSnapshot { lying: boolean }
 export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[]; grenades: ThrownSnapshot[]; thrown: ItemSnapshot[]; bags: { id: number; pos: Vec3 }[] }
 
 export type MatchEvent =
-  | { type: 'kill'; killer: PlayerId; victim: PlayerId }
+  | { type: 'kill'; killer: PlayerId; victim: PlayerId; /** id of the gun, grenade or item that did it */ weapon: string }
   | { type: 'hit'; by: PlayerId; on: PlayerId; damage: number }
   | { type: 'respawn'; id: PlayerId }
   | { type: 'shot'; by: PlayerId; weapon: string; pos: Vec3 }

@@ -35,7 +35,7 @@ describe('who shows on the minimap', () => {
     const reveals = createReveals();
     reveals.events([shot('a')], 0);
     expect(reveals.shooters([at('a', 1, false)], 'me', 10)).toEqual([]);
-    reveals.events([{ type: 'kill', killer: 'me', victim: 'a' }], 20);
+    reveals.events([{ type: 'kill', killer: 'me', victim: 'a', weapon: 'rifle' }], 20);
     expect(reveals.shooters([at('a', 1)], 'me', 30)).toEqual([]);
   });
 });

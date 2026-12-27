@@ -1,7 +1,7 @@
 import type { WeaponDef } from '../../core/types';
 
 export const rifle: WeaponDef = {
-  id: 'rifle', name: 'Assault Rifle', automatic: true, muzzleSpeed: 880, dragK: 0.0008, damage: 30, headMultiplier: 3,
+  id: 'rifle', name: 'Assault Rifle', automatic: true, muzzleSpeed: 880, dragK: 0.0008, damage: 30, headMultiplier: 4,
   fireIntervalSec: 0.1, magSize: 30, reserve: 90, reloadSec: 2.5,
   zeroM: 100, sight: { kind: 'dot', fov: 58 },
   recoil: {

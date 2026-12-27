@@ -68,11 +68,11 @@ it('reloads on request', () => {
   s.ticks(160);
   expect([s.me().ammo, s.me().reloading]).toEqual([30, false]);
 });
-it('a sniper body shot does 80 damage', () => {
+it('a sniper body shot at 20 m kills', () => {
   const s = setup('sniper');
   s.ticks(1, { fire: true, pitch: aim });
   s.ticks(5, { pitch: aim });
-  expect(s.b().health).toBe(20);
+  expect(s.b().alive).toBe(false);
 });
 it('reports the shot, and where the bullet hit a player or the world', () => {
   const s = setup();

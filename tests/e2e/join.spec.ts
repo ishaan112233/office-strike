@@ -192,6 +192,11 @@ test('bots keep the room at 10, and make way for a guest', async ({ browser }) =
   const bots = async () => (await names()).filter((n) => n.startsWith('BOT ')).length;
   await expect.poll(bots, { timeout: 150_000 }).toBe(9);
   expect((await names()).length).toBe(10);
+  // bots fight each other: each line of the kill list leads with a picture of the gun or grenade
+  const kill = host.locator('#kills div').first();
+  await expect(kill.locator('img:first-child')).toHaveAttribute('alt', /Rifle|Pistol|grenade/, { timeout: 300_000 });
+  await expect(kill).toHaveText(/BOT \w+\s+⌖\s+.+/);
+  await host.screenshot({ path: 'test-results/kill-list.png' });
 
   const guest = await (await browser.newContext()).newPage();
   await openPlay(guest, `/r/${code}`);

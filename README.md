@@ -30,7 +30,9 @@ player's own machine from what the host already sends.
 Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus its model and hold
 pose in `src/client/scene` (`assets.ts`, `viewModel.ts`).
 
-Tune a gun in its own file in `src/content/weapons`. `recoil.pattern` is the kick of each shot in degrees
+Tune a gun in its own file in `src/content/weapons`. `damage` is one body hit (arms and legs count as
+body), `headMultiplier` how many times that a head hit takes, and an optional `falloff` makes the gun weaker
+with distance, never below `minDamage` (`src/core/damage.ts`). `recoil.pattern` is the kick of each shot in degrees
 as [up, right], `repeatFrom` where a long spray loops, `vary` the random share, and `holdSec`,
 `recoverRate` and `resetSec` how the view settles. `zeroM` is the distance at which the bullet meets the
 sight line. `sight` is `dot`, `scope` or `iron`, with how far it zooms. How much aiming cuts recoil is one
@@ -43,6 +45,12 @@ line in its `index.ts`.
 The menu shows the map picked in Create room. Its camera ring is worked out from the map's boxes
 (`src/client/preview/orbit.ts`), so a new map needs nothing extra. Any menu button with
 `data-fullscreen` enters and exits fullscreen (`src/client/ui/fullscreen.ts`).
+
+Throws: `throwSpeed` (and a grenade's `fuseSec`) is in each thing's own file, and `THROW_GRAVITY`
+(`src/core/constants.ts`) is how hard thrown things fall: raise both together to make them quicker without
+carrying farther. While a throw is aimed only the spot where it will end is marked
+(`src/client/scene/landingMark.ts`). The kill list draws the gun or grenade from its model, so a new one needs
+no icon.
 
 Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
 sound, a model or a plain block) and one entry in its `index.ts`. A model goes in `public/assets/models`.

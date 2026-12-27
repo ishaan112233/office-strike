@@ -2,6 +2,7 @@ import { stepBullet, zeroPitch, type Projectile } from './ballistics';
 import { ITEM_WAIT_SEC, LOOT_HEALTH, MATCH_SEC, MAX_HEALTH, MAX_ITEMS, MAX_REWIND_MS, RESPAWN_SEC, THROW_WAIT_SEC } from './constants';
 import { createHistory } from './history';
 import { createBoxIndex } from './boxIndex';
+import { bulletDamage } from './damage';
 import { bodyPoints, clearLine, createGrenades, type Grenades } from './grenades';
 import { handKinds } from './hand';
 import { faceNormal, segmentBox, segmentPlayer } from './hit';
@@ -125,7 +126,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
     for (const { owner, def, pos, target } of items.step(dt, timeMs, targets)) {
       events.push({ type: 'thump', kind: def.id, pos });
       const victim = target ? players.get(target) : undefined;
-      if (victim?.alive) damage(victim, owner, def.damage, events);
+      if (victim?.alive) damage(victim, owner, def.damage, def.id, events);
     }
   }
 
@@ -141,7 +142,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
         clear: (from, to) => clearLine(from, to, near(from, to)),
         damage: (id, amount) => {
           const target = players.get(id);
-          if (target?.alive && amount > 0) damage(target, owner, amount, events);
+          if (target?.alive && amount > 0) damage(target, owner, amount, def.id, events);
         },
         flash: (id, seconds, strength) => events.push({ type: 'flash', id, seconds, strength }),
       });
@@ -254,7 +255,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
     if (bag) pickUp(p, bag, events);
   }
 
-  function damage(target: Player, by: PlayerId, amount: number, events: MatchEvent[]): void {
+  function damage(target: Player, by: PlayerId, amount: number, weapon: string, events: MatchEvent[]): void {
     target.health = Math.max(0, target.health - amount);
     events.push({ type: 'hit', by, on: target.id, damage: amount });
     if (target.health > 0) return;
@@ -264,7 +265,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
     dropBag(target);
     const killer = players.get(by);
     if (killer && killer !== target) killer.kills++; // blowing yourself up earns nothing
-    events.push({ type: 'kill', killer: by, victim: target.id });
+    events.push({ type: 'kill', killer: by, victim: target.id, weapon });
   }
 
   const between = (a: Vec3, b: Vec3, t: number): Vec3 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
@@ -297,7 +298,8 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
       const pos = between(b.pos, next.pos, nearest);
       if (victim) {
         report(pos, 'player');
-        damage(victim.player, b.owner, b.weapon.damage * (victim.head ? b.weapon.headMultiplier : 1), events);
+        const flown = Math.hypot(pos.x - b.from.x, pos.y - b.from.y, pos.z - b.from.z);
+        damage(victim.player, b.owner, bulletDamage(b.weapon, flown, victim.head), b.weapon.id, events);
       } else report(pos, 'world', faceNormal(pos, wall!));
       return false;
     }

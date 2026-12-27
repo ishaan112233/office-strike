@@ -6,6 +6,7 @@ import { hint } from './controls/keys';
 import type { Assets, GunId } from './scene/assets';
 import { showsCrosshair, type AmmoSign } from './ui/ammoSign';
 import { createInventory } from './ui/inventory';
+import { createKillFeed } from './ui/killFeed';
 import { lootText } from './ui/lootText';
 import { createMinimap, type Shooter } from './ui/minimap';
 import { createResults } from './ui/results';
@@ -15,7 +16,7 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 /** the most room a picture takes in the inventory, in screen pixels */
-const ROOM = { slot: [200, 56], badge: [24, 30] } as const;
+const ROOM = { slot: [200, 56], badge: [24, 30], feed: [64, 24] } as const;
 
 /** Restarts a CSS animation on an element. */
 function flash(el: HTMLElement): void {
@@ -33,18 +34,19 @@ export function createHud(map: MapDef, assets: Assets) {
   let killedBy = '';
   let players: PlayerSnapshot[] = [];
   byId('hud').hidden = false;
-  byId('kills').replaceChildren();
+  const picture = (id: string, place: keyof typeof ROOM) => {
+    const model = assets.guns[id as GunId]?.model ?? assets.grenades[id] ?? assets.items[id];
+    const [width, height] = ROOM[place];
+    return model ? silhouette(model, width, height) : null;
+  };
+  const feed = createKillFeed(byId('kills'), (id) => picture(id, 'feed'));
   const inventory = createInventory(
     {
       root: byId('loadout'), slots: byId('slots'), rounds: byId('rounds'), ammo: byId('ammoValue'), reserve: byId('ammoMax'),
       name: byId('weapon'), badge: byId('handBadge'), icon: byId('handIcon'), count: byId('handCount'),
     },
     weapons.all().map((w) => w.id),
-    (id, place) => {
-      const model = assets.guns[id as GunId]?.model ?? assets.grenades[id] ?? assets.items[id];
-      const [width, height] = ROOM[place];
-      return model ? silhouette(model, width, height) : null;
-    },
+    picture,
   );
 
   const nameOf = (id: string) => names.get(id) ?? '?';
@@ -101,15 +103,11 @@ export function createHud(map: MapDef, assets: Assets) {
         }
         if (e.type !== 'kill') continue;
         if (e.victim === myId) killedBy = nameOf(e.killer);
-        const line = document.createElement('div');
-        line.textContent = `${nameOf(e.killer)}  ⌖  ${nameOf(e.victim)}`;
+        feed.add(e.weapon, nameOf(e.killer), nameOf(e.victim), e.killer === myId);
         if (e.killer === myId) {
-          line.className = 'me';
           byId('banner').textContent = `You killed ${nameOf(e.victim)}`;
           flash(byId('banner'));
         }
-        byId('kills').prepend(line);
-        setTimeout(() => line.remove(), 6000);
       }
     },
     /** red glow and an arrow towards where the shot came from */

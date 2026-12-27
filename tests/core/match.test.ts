@@ -58,16 +58,16 @@ describe('match', () => {
     shoot(s, aimAt(1.0), 1);
     expect(player(s.match, 'b').alive).toBe(false);
     expect(player(s.match, 'a').kills).toBe(1);
-    expect(s.events).toContainEqual({ type: 'kill', killer: 'a', victim: 'b' });
+    expect(s.events).toContainEqual({ type: 'kill', killer: 'a', victim: 'b', weapon: 'rifle' });
   });
-  it('kills with 2 head hits', () => {
+  it('kills with 1 head hit', () => {
     const s = setup();
-    shoot(s, aimAt(1.62), 2);
+    shoot(s, aimAt(1.62), 1);
     expect(player(s.match, 'b').alive).toBe(false);
   });
   it('respawns after 5 s with full health', () => {
     const s = setup();
-    shoot(s, aimAt(1.62), 2);
+    shoot(s, aimAt(1.62), 1);
     s.ticks(4 * 60);
     expect(player(s.match, 'b').alive).toBe(false);
     s.ticks(70);
