@@ -1,7 +1,8 @@
 /**
- * The way an aimed grenade or item will fly, as one soft line: in from the bottom right, as if from the
- * throwing shoulder, and ending exactly where it first lands. It is laid out as the screen sees it, so
- * it looks the same through any lens, and is drawn after the hands so they never hide it.
+ * Where an aimed grenade or item is going, as one soft line: in from the right edge, over a hump on the
+ * right half of the screen, and down onto the spot where it first lands. Only that end is the real
+ * flight's. The way there is a curve on the screen, so it looks the same at every angle and through any
+ * lens or window. It is drawn after the hands, and nothing hides it.
  */
 import * as THREE from 'three';
 import type { Vec3 } from '../../core/types';
@@ -16,12 +17,15 @@ export const ACROSS = SIDE.length;
 const HALF_WIDTH = 0.018;
 /** how much the far end narrows, for depth */
 const TAPER = 0.45;
-/** how far from its true place the line starts on screen: right, and down past the bottom edge */
-const SHOULDER = { x: 0.75, y: -1.1 };
-/** how far the line swells upwards on its way, so that it comes down onto the spot */
-const LIFT = 0.16;
-/** metres ahead that nearer points are drawn at, so the start does not blow up at the eye */
-const NEAR = 1;
+/** where the line comes in, as the screen sees it (-1..1 each way): the right edge, a bit below the middle */
+const START = { x: 0.94, y: -0.38 };
+/** how high the hump stands; it goes higher only when the spot itself is higher */
+const TOP = 0.1;
+/** the curve's two handles: where the first stands, and how far right of the spot the second does */
+const RISE_X = 0.86;
+const FALL_X = 0.22;
+/** metres ahead the line is drawn: nothing hides it, so any distance looks the same */
+const AHEAD = 1;
 
 /** a flat strip of `SAMPLES` cross-sections; only the places of its corners change */
 function strip(): THREE.BufferGeometry {
@@ -54,33 +58,32 @@ export function createThrowArc(scene: THREE.Scene) {
   line.visible = false;
   scene.add(line);
   const places = line.geometry.getAttribute('position') as THREE.BufferAttribute;
-  /** the middle of the line on screen (-1..1 each way), and how far ahead each point is */
-  const spine = Array.from({ length: SAMPLES }, () => ({ x: 0, y: 0, depth: 0 }));
+  /** the middle of the line on screen */
+  const spine = Array.from({ length: SAMPLES }, () => ({ x: 0, y: 0 }));
   const point = new THREE.Vector3();
 
   return {
     show(flight: Vec3[] | null, camera: THREE.PerspectiveCamera): void {
-      line.visible = !!flight && flight.length > 1;
-      if (!flight || flight.length < 2) return;
+      const spot = flight?.at(-1);
+      line.visible = !!spot;
+      if (!spot) return;
       camera.updateMatrixWorld();
       line.matrix.copy(camera.matrixWorld);
       line.matrixWorldNeedsUpdate = true;
       // half the width and the height of what is seen at one metre
       const wide = 1 / camera.projectionMatrix.elements[0]!;
       const tall = 1 / camera.projectionMatrix.elements[5]!;
+      point.set(spot.x, spot.y, spot.z).applyMatrix4(camera.matrixWorldInverse);
+      const ahead = Math.max(camera.near, -point.z);
+      const end = { x: point.x / (ahead * wide), y: point.y / (ahead * tall) };
+      // a cubic curve whose two handles share one height, chosen so that its middle reaches the top
+      const lift = (Math.max(TOP, end.y) - (START.y + end.y) / 8) / 0.75;
       for (let i = 0; i < SAMPLES; i++) {
         const u = i / (SAMPLES - 1);
-        const at = u * (flight.length - 1);
-        const j = Math.min(Math.floor(at), flight.length - 2);
-        const a = flight[j]!;
-        const b = flight[j + 1]!;
-        const t = at - j;
-        point.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t).applyMatrix4(camera.matrixWorldInverse);
+        const v = 1 - u;
         const s = spine[i]!;
-        s.depth = Math.max(NEAR, -point.z);
-        // at u = 1 nothing is left of either shift, and the line is on the real spot
-        s.x = point.x / (s.depth * wide) + SHOULDER.x * (1 - u) ** 1.5;
-        s.y = point.y / (s.depth * tall) + SHOULDER.y * (1 - u) ** 2 + LIFT * Math.sin(Math.PI * u);
+        s.x = v ** 3 * START.x + 3 * v * v * u * RISE_X + 3 * v * u * u * (end.x + FALL_X) + u ** 3 * end.x;
+        s.y = v ** 3 * START.y + 3 * v * u * lift + u ** 3 * end.y;
       }
       const aspect = wide / tall;
       for (let i = 0; i < SAMPLES; i++) {
@@ -95,7 +98,7 @@ export function createThrowArc(scene: THREE.Scene) {
           // square to the line, as measured on screen
           const x = s.x - ((dy / long) * half * SIDE[k]!) / aspect;
           const y = s.y + (dx / long) * half * SIDE[k]!;
-          places.setXYZ(i * ACROSS + k, x * s.depth * wide, y * s.depth * tall, -s.depth);
+          places.setXYZ(i * ACROSS + k, x * AHEAD * wide, y * AHEAD * tall, -AHEAD);
         }
       }
       places.needsUpdate = true;

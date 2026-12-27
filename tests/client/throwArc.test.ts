@@ -3,9 +3,10 @@ import { expect, it } from 'vitest';
 import { ACROSS, createThrowArc } from '../../src/client/scene/throwArc';
 
 /** a player at the origin, eyes 1.6 m up, looking along -z */
-function looking(fov = 75) {
-  const camera = new THREE.PerspectiveCamera(fov, 16 / 10, 0.08, 1200);
+function looking(fov = 75, aspect = 16 / 10, pitch = 0) {
+  const camera = new THREE.PerspectiveCamera(fov, aspect, 0.08, 1200);
   camera.position.set(0, 1.6, 0);
+  camera.rotation.set(pitch, 0, 0);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   return camera;
@@ -46,27 +47,45 @@ it('draws nothing until a throw is aimed, and then one line in one draw call', (
   expect(mesh.visible).toBe(false);
 });
 
-it('comes in from the bottom right and runs down the right side of the screen, through any lens', () => {
-  for (const fov of [75, 30]) {
-    const { arc, spine } = setup();
-    const camera = looking(fov);
-    arc.show(flight, camera);
-    const line = spine(camera);
-    expect(line[0]!.screen.x).toBeGreaterThan(0.5);
-    expect(line[0]!.screen.y).toBeLessThan(-0.95);
-    expect(line[Math.floor(line.length / 2)]!.screen.x).toBeGreaterThan(0.25);
-    for (const p of line.slice(0, -1)) expect(p.screen.x).toBeGreaterThan(0);
+/** a flat desktop window, a squarer one, and a phone held sideways */
+const WINDOWS = [16 / 10, 4 / 3, 19.5 / 9];
+
+it('comes in at the right edge below the middle, and humps over the right half, in any window', () => {
+  for (const aspect of WINDOWS) {
+    for (const fov of [75, 30]) {
+      const { arc, spine } = setup();
+      const camera = looking(fov, aspect);
+      arc.show(flight, camera);
+      const line = spine(camera).map((p) => p.screen);
+      expect(line[0]!.x).toBeCloseTo(0.94, 2);
+      expect(line[0]!.y).toBeCloseTo(-0.38, 2);
+      const top = line.reduce((high, p) => (p.y > high.y ? p : high));
+      expect(top.y).toBeGreaterThan(0.05);
+      expect(top.y).toBeLessThan(0.2);
+      expect(top.x).toBeGreaterThan(0.35);
+      expect(top.x).toBeLessThan(0.65);
+      for (const p of line.slice(0, -1)) expect(p.x).toBeGreaterThan(0);
+    }
   }
 });
 
-it('ends exactly where the throw first lands', () => {
-  const { arc, spine } = setup();
-  const camera = looking();
-  arc.show(flight, camera);
-  const end = spine(camera).at(-1)!.world;
-  expect(end.x).toBeCloseTo(0, 3);
-  expect(end.y).toBeCloseTo(flight.at(-1)!.y, 3);
-  expect(end.z).toBeCloseTo(-20, 3);
+it('comes down onto the very spot where the throw first lands, at any angle and in any window', () => {
+  const spot = flight.at(-1)!;
+  // looking steeply down, level, and lobbing high
+  for (const pitch of [-1.2, -0.3, 0, 0.2, 0.45, 0.9]) {
+    for (const aspect of WINDOWS) {
+      const { arc, spine } = setup();
+      const camera = looking(75, aspect, pitch);
+      arc.show(flight, camera);
+      const line = spine(camera).map((p) => p.screen);
+      const [before, end] = [line.at(-2)!, line.at(-1)!];
+      const seen = new THREE.Vector3(spot.x, spot.y, spot.z).project(camera);
+      expect(end.x).toBeCloseTo(seen.x, 4);
+      expect(end.y).toBeCloseTo(seen.y, 4);
+      expect(before.y).toBeGreaterThan(end.y);
+      expect(before.x).toBeGreaterThan(end.x);
+    }
+  }
 });
 
 it('is unbroken and see-through, with a soft edge, and is never hidden', () => {
@@ -88,16 +107,4 @@ it('is unbroken and see-through, with a soft edge, and is never hidden', () => {
   expect(alpha.slice(0, ACROSS).at(-1)).toBe(0);
   expect(mesh.material.transparent).toBe(true);
   expect(mesh.material.depthTest).toBe(false);
-});
-
-it('rises over the landing spot and comes down onto it, even for a flat throw', () => {
-  const { arc, spine } = setup();
-  const camera = looking();
-  // no higher than the eye at any point: seen from the eye it only ever falls
-  const flat = Array.from({ length: 30 }, (_, i) => ({ x: 0, y: 1.6 * (1 - (i / 29) ** 2), z: -(14 * i) / 29 }));
-  arc.show(flat, camera);
-  const line = spine(camera).map((p) => p.screen);
-  const [before, end] = [line.at(-2)!, line.at(-1)!];
-  expect(Math.max(...line.map((p) => p.y)) - end.y).toBeGreaterThan(0.08);
-  expect(before.y - end.y).toBeGreaterThan(Math.abs(before.x - end.x) * camera.aspect); // more down than sideways
 });

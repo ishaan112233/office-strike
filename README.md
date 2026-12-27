@@ -48,9 +48,10 @@ The menu shows the map picked in Create room. Its camera ring is worked out from
 
 Throws: `throwSpeed` (and a grenade's `fuseSec`) is in each thing's own file, and `THROW_GRAVITY`
 (`src/core/constants.ts`) is how hard thrown things fall: raise both together to make them quicker without
-carrying farther. While a throw is aimed, a line runs from the right shoulder to where the thing first
-lands (`src/client/scene/throwArc.ts`; its look and start point are the numbers at the top), and a mark
-shows where it will end up after bouncing (`src/client/scene/landingMark.ts`). The kill list draws the gun
+carrying farther. While a throw is aimed, a line comes in from the right edge and down onto the spot where
+the thing first lands (`src/client/scene/throwArc.ts`; its shape and look are the numbers at the top; only
+the end of the line is the real flight), and a mark shows where it will end up after bouncing
+(`src/client/scene/landingMark.ts`). The kill list draws the gun
 or grenade from its model, so a new one needs no icon.
 
 Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
