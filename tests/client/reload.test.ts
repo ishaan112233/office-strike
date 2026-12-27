@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createReloadClock } from '../../src/client/scene/reload/clock';
 import { cuesBetween, sampleHand, sampleMove, type HandValues } from '../../src/client/scene/reload/timeline';
-import { ammoSign } from '../../src/client/ui/ammoSign';
+import { ammoSign, showsCrosshair } from '../../src/client/ui/ammoSign';
 import { DEFAULT_RELOAD, reloadFor, reloadSounds } from '../../src/content/reloads';
 import type { MoveKey } from '../../src/content/reloads/types';
 import { weapons } from '../../src/content/weapons';
@@ -146,5 +146,16 @@ describe('the sign by the crosshair', () => {
   it('says nothing with rounds in the gun, or with no gun in hand', () => {
     expect(ammoSign({ gun: true, reloading: false, ammo: 3, reserve: 0 })).toBeNull();
     expect(ammoSign({ gun: false, reloading: false, ammo: 0, reserve: 0 })).toBeNull();
+  });
+});
+
+describe('the crosshair', () => {
+  it('makes way for the reload ring, and is back as soon as the gun is loaded', () => {
+    expect(showsCrosshair(false, 'reloading')).toBe(false);
+    expect(showsCrosshair(false, null)).toBe(true);
+  });
+  it('stays with an empty gun, and is hidden while aiming down a sight', () => {
+    expect(showsCrosshair(false, 'empty')).toBe(true);
+    expect(showsCrosshair(true, null)).toBe(false);
   });
 });

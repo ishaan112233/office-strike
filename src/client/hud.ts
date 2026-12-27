@@ -4,7 +4,7 @@ import type { MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } fro
 import { kdRatio, rank } from '../core/ranking';
 import { hint } from './controls/keys';
 import type { Assets, GunId } from './scene/assets';
-import type { AmmoSign } from './ui/ammoSign';
+import { showsCrosshair, type AmmoSign } from './ui/ammoSign';
 import { createInventory } from './ui/inventory';
 import { lootText } from './ui/lootText';
 import { createMinimap, type Shooter } from './ui/minimap';
@@ -131,7 +131,7 @@ export function createHud(map: MapDef, assets: Assets) {
       if (view.loot) byId('loot').textContent = `Press ${hint('loot')} to loot`;
       byId('scope').hidden = view.sight !== 'scope';
       byId('redDot').hidden = view.sight !== 'dot';
-      byId('cross').hidden = view.aiming;
+      byId('cross').hidden = !showsCrosshair(view.aiming, view.sign);
       byId('cross').style.setProperty('--gap', `${6 + view.speed * 2.5}px`);
       minimap(x, z, yaw, view.shooters);
     },

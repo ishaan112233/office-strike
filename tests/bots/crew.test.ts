@@ -36,7 +36,8 @@ describe('filling the room', () => {
     return { host, sent, hello, players, bots };
   };
 
-  it('holds 15 from the start, and a person takes the place of a bot', () => {
+  it('holds 10 from the start, and a person takes the place of a bot', () => {
+    expect(BOT_FILL).toBe(10);
     const r = room();
     expect(r.players()).toHaveLength(BOT_FILL);
     r.hello('a');
@@ -48,6 +49,13 @@ describe('filling the room', () => {
     expect(r.bots()).toHaveLength(BOT_FILL);
     r.host.leave('stranger');
     expect(r.bots()).toHaveLength(BOT_FILL);
+  });
+
+  it('lets more than ten people play, with no bots among them', () => {
+    const r = room();
+    for (let i = 0; i < 12; i++) r.hello(`p${i}`);
+    expect(r.players()).toHaveLength(12);
+    expect(r.bots()).toHaveLength(0);
   });
 
   it('never keeps a person out: 16 people fit, and only then is it full', () => {
@@ -134,6 +142,6 @@ describe('a match of bots', () => {
     const events = m.run(45);
     expect(events.filter((e) => e.type === 'kill').length).toBeGreaterThan(5);
     const moved = m.players().filter((p, i) => Math.hypot(p.pos.x - start[i]!.x, p.pos.z - start[i]!.z) > 5);
-    expect(moved.length).toBeGreaterThan(10);
+    expect(moved.length).toBeGreaterThan(BOT_FILL * 0.6);
   });
 });

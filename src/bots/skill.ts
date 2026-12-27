@@ -7,6 +7,12 @@ export interface Skill {
   viewDistance: number;
   fovDeg: number;
   hearDistance: number;
+  /** shoots and throws only at enemies this close, in metres; past it, it closes in first. Infinity is no limit */
+  fireRange: number;
+  /** how many times farther than that a bot that started with a scoped gun shoots with it */
+  scopeReach: number;
+  /** for this long after being hit it shoots back at whoever did it, however far off */
+  answerSec: number;
   /** fastest the view turns, radians per second */
   turnRate: number;
   /** aim error when a target is first taken up, and what it settles to, in radians */

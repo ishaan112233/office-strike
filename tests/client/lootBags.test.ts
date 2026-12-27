@@ -30,16 +30,19 @@ describe('loot boxes', () => {
     sync([], 1);
     expect(part('bag-box').count).toBe(0);
   });
-  it('is twice the old size, and sits on the ground', () => {
+  it('is 1.4 times the first size, and sits on the ground', () => {
     const { sync, place } = setup();
     sync([bag(1, 5)], 0);
     const { size, box, at } = place('bag-box');
     expect(at.x).toBe(5);
-    expect(size.x).toBeCloseTo(1.1);
-    expect(size.z).toBeCloseTo(0.84);
-    expect(size.y).toBeCloseTo(0.68);
+    expect(size.x).toBeCloseTo(0.77);
+    expect(size.z).toBeCloseTo(0.588);
+    expect(size.y).toBeCloseTo(0.476);
     expect(box.min.y).toBeCloseTo(0);
-    expect(place('bag-marker').size.y).toBeCloseTo(0.36);
+    expect(place('bag-marker').size.y).toBeCloseTo(0.252);
+    // the glow shrinks with the box, or it would swallow it
+    expect(place('bag-glow').size.x).toBeCloseTo(1.82, 1);
+    expect(place('bag-glow').size.y).toBeCloseTo(1.54, 1);
   });
   it('bounces the marker up and down, always clear of the box', () => {
     const { sync, place } = setup();
@@ -47,8 +50,10 @@ describe('loot boxes', () => {
       sync([bag(1)], i / 30);
       return place('bag-marker').box.min.y;
     });
-    expect(Math.min(...heights)).toBeGreaterThan(0.75);
-    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.3);
+    expect(Math.min(...heights)).toBeGreaterThan(0.52); // the box is 0.48 tall
+    expect(Math.min(...heights)).toBeLessThan(0.65); // and the marker does not float off it
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.2);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.3);
   });
   it('pulses the glow of the box and of the ground', () => {
     const { sync, part } = setup();

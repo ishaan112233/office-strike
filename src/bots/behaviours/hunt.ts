@@ -29,6 +29,7 @@ export function hunt(): Behaviour {
   function grenade(s: Situation, at: Lead): Plan['lob'] {
     const contact = at.id ? s.memory.contacts.get(at.id) : undefined;
     if (!contact || s.now - contact.seenAt < 0.6) return undefined;
+    if (distance(s.me.pos, contact.pos) > s.skill.fireRange) return undefined;
     const sighting = `${contact.id}:${contact.seenAt}`;
     if (considered === sighting) return undefined;
     considered = sighting;

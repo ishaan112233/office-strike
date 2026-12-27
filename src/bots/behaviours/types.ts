@@ -16,6 +16,8 @@ export interface Situation {
   memory: Memory;
   random: () => number;
   weapons: WeaponDef[];
+  /** started with the scoped gun, so this one takes long shots */
+  marksman: boolean;
   /** gun slots it has found to be out of rounds */
   empty: ReadonlySet<number>;
   /** nothing left to walk */

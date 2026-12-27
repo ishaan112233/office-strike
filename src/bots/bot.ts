@@ -43,6 +43,7 @@ const SIGHTS_FROM_M = 12;
 export function createBot({ id, skill, primary, kit, random }: { id: PlayerId; skill: Skill; primary: string; kit: Kit; random: () => number }) {
   const { weapons } = kit;
   const home = Math.max(0, weapons.findIndex((w) => w.id === primary));
+  const marksman = weapons[home]?.sight.kind === 'scope';
   const memory = createMemory();
   const aim = createAim(skill, random);
   const recoil = createRecoil(random);
@@ -129,7 +130,7 @@ export function createBot({ id, skill, primary, kit, random }: { id: PlayerId; s
       look(memory, me, snap, now, { skill, clear: kit.clear, noticeable: kit.noticeable });
       noteAmmo(me);
       const situation: Situation = {
-        me, snap, now, skill, memory, random, weapons, empty, places: kit.places,
+        me, snap, now, skill, memory, random, weapons, marksman, empty, places: kit.places,
         idle: walker.idle(),
         straight: (to) => kit.planner.grid.straight(me.pos, to),
       };

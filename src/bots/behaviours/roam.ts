@@ -48,7 +48,8 @@ export function roam(): Behaviour {
       const arrived = goal && distance(s.me.pos, goal) < 2;
       if (arrived && high) watchUntil = s.now + 4 + s.random() * 5;
       if (!goal || arrived || s.now - pickedAt > GOAL_SEC || (s.idle && s.now - pickedAt > 1)) pick(s);
-      return { goTo: goal!, slot: gunFor(s, 30), reload: halfEmpty(s) };
+      // the gun for a fight at this range, never the scoped one just because the close radius is small
+      return { goTo: goal!, slot: gunFor(s, Math.min(30, s.skill.fireRange)), reload: halfEmpty(s) };
     },
   };
 }

@@ -6,14 +6,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '../../core/types';
 
-const SCALE = 2;
+const SCALE = 1.4;
 /** more than can lie at once: a bag lasts a minute and a player dies at most every few seconds */
 const MOST = 256;
 const PULSES_PER_SEC = 1.2;
 const BOUNCES_PER_SEC = 1.4;
-/** the marker's height at the bottom of a bounce, and how high it goes from there, in metres */
-const MARKER_LOW = 1.05;
-const MARKER_BOUNCE = 0.4;
+/** the marker's height at the bottom of a bounce, and how high it goes from there, before `SCALE` */
+const MARKER_LOW = 0.525 * SCALE;
+const MARKER_BOUNCE = 0.2 * SCALE;
 const AMBER = 0xffc43d;
 
 /** one colour over a whole shape, or a shade per corner from where the corner is */
@@ -41,10 +41,11 @@ function boxShape(): THREE.BufferGeometry {
 function glowShape(): THREE.BufferGeometry {
   const amber = new THREE.Color(AMBER);
   const fade = (strength: number) => amber.clone().multiplyScalar(Math.max(0, strength));
-  const pool = paint(new THREE.RingGeometry(0.001, 1.3, 24, 4).rotateX(-Math.PI / 2).translate(0, 0.03, 0), (x, _y, z) => fade(0.55 * (1 - Math.hypot(x, z) / 1.3)));
-  const tall = 2.2;
-  const column = paint(new THREE.CylinderGeometry(0.62, 0.72, tall, 20, 4, true).translate(0, tall / 2, 0), (_x, y) => fade(0.1 * (1 - y / tall) ** 2));
-  return mergeGeometries([pool, column]);
+  const reach = 0.65;
+  const pool = paint(new THREE.RingGeometry(0.001, reach, 24, 4).rotateX(-Math.PI / 2).translate(0, 0.015, 0), (x, _y, z) => fade(0.55 * (1 - Math.hypot(x, z) / reach)));
+  const tall = 1.1;
+  const column = paint(new THREE.CylinderGeometry(0.31, 0.36, tall, 20, 4, true).translate(0, tall / 2, 0), (_x, y) => fade(0.1 * (1 - y / tall) ** 2));
+  return mergeGeometries([pool, column]).scale(SCALE, SCALE, SCALE);
 }
 
 export function createLootBags(scene: THREE.Scene) {

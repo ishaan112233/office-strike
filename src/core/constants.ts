@@ -2,7 +2,7 @@ export const TICK_HZ = 60;
 export const SNAPSHOT_EVERY_TICKS = 2;
 export const MAX_PLAYERS = 16;
 /** with bots on, they fill the match up to this many; a person joining takes a bot's place */
-export const BOT_FILL = 15;
+export const BOT_FILL = 10;
 export const MAX_HEALTH = 100;
 /** health in a dead player's bag, given to whoever loots it */
 export const LOOT_HEALTH = 40;

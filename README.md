@@ -12,8 +12,9 @@ npm run e2e                       # needs: npx playwright install chromium
 Layout: `src/core` game rules (no DOM or network), `src/content` weapons and maps,
 `src/net` WebRTC, `src/host` host game, `src/bots` bot players, `src/client` screen and controls, `signal` room codes.
 
-Bots: with a difficulty chosen in Create room, the match is kept at 15 players (`BOT_FILL` in
-`src/core/constants.ts`) and a person who joins takes a bot's place. A bot gets the same snapshot as a
+Bots: with a difficulty chosen in Create room, the match is kept at 10 players (`BOT_FILL` in
+`src/core/constants.ts`) and a person who joins takes a bot's place. More than 10 people can still join, up
+to `MAX_PLAYERS`. A bot gets the same snapshot as a
 person and sends the same input, so the game rules do not know which is which. Its walk map is built from
 the map's collision boxes, so a new map needs nothing extra.
 
@@ -50,11 +51,14 @@ These funny items are switched off for now: `FUNNY_ITEMS` in that `index.ts` bri
 The inventory at the bottom of the screen needs nothing for a new gun, grenade or item: it makes a slot for
 each weapon and draws its picture from the model (`src/client/ui/silhouette.ts`).
 
-Add a bot difficulty: a file in `src/content/difficulties` (reaction time, aim error, tactics) and two lines
+Add a bot difficulty: a file in `src/content/difficulties` (firing range, reaction time, aim error, tactics) and two lines
 in its `index.ts`. It appears on the Create room form. Teach bots something new: a file in
 `src/bots/behaviours` (`urge` says how much it wants to act, `act` says what to do) and one entry in its
 `index.ts`. A new grenade is thrown by bots as it is; list it in `src/bots/grenadeSense.ts` to give it its
 own throwing range or to make bots run from it.
+
+`fireRange` is how close an enemy must be before a bot shoots; a bot that starts with a scoped gun shoots
+`scopeReach` times as far with it (3 in 10 bots, see `crew.ts`). Past that the bot walks up, and for `answerSec` after being hit it shoots back from any distance.
 
 Give a gun its own reload: a file in `src/content/reloads` and one entry in its `index.ts`. It is plain
 data (`types.ts`): where the gun, its parts and both hands are at moments from 0 to 1, and which sounds

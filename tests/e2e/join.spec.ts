@@ -119,6 +119,8 @@ test('a reload is shown until the gun can fire again, and a gun with nothing lef
   await expect(page.locator('#menu')).toBeHidden();
   const sign = page.locator('#gunSignText');
   await expect(sign).toBeHidden();
+  const cross = page.locator('#cross');
+  await expect(cross).toBeVisible();
 
   // one round gone, then reload by key
   await page.mouse.down();
@@ -135,8 +137,10 @@ test('a reload is shown until the gun can fire again, and a gun with nothing lef
   await page.evaluate(() => (window as unknown as { __heard: number[] }).__heard.splice(0));
   await page.keyboard.press('KeyR');
   await expect(sign).toHaveText('Reloading', { timeout: 150_000 });
+  await expect(cross).toBeHidden(); // the ring is where the crosshair would be
   await page.screenshot({ path: 'test-results/reloading.png' });
   await expect(sign).toBeHidden({ timeout: 150_000 });
+  await expect(cross).toBeVisible();
   await expect(page.locator('#ammoValue')).toHaveText('30');
   // magazine out, magazine in, handle back, handle forward: four different recordings
   const heard = await page.evaluate(() => (window as unknown as { __heard: number[] }).__heard);
@@ -147,6 +151,7 @@ test('a reload is shown until the gun can fire again, and a gun with nothing lef
   await page.mouse.down();
   await expect(sign).toHaveText('No ammo', { timeout: 300_000 });
   await expect(page.locator('#ammoValue')).toHaveText('0');
+  await expect(cross).toBeVisible(); // the word sits below it
   await page.screenshot({ path: 'test-results/no-ammo.png' });
   await page.mouse.up();
   expect(errors).toEqual([]);
@@ -173,7 +178,7 @@ test('a guest can still join after the host loses the room service for a moment'
   await expect(guest.locator('#healthValue')).toHaveText('100', { timeout: 150_000 });
 });
 
-test('bots keep the room at 15, and make way for a guest', async ({ browser }) => {
+test('bots keep the room at 10, and make way for a guest', async ({ browser }) => {
   const host = await (await browser.newContext()).newPage();
   const errors: string[] = [];
   host.on('pageerror', (e) => errors.push(e.message));
@@ -185,16 +190,16 @@ test('bots keep the room at 15, and make way for a guest', async ({ browser }) =
   const code = await roomCode(host);
   const names = async () => (await state(host))?.snap?.players.map((p) => p.name) ?? [];
   const bots = async () => (await names()).filter((n) => n.startsWith('BOT ')).length;
-  await expect.poll(bots, { timeout: 150_000 }).toBe(14);
-  expect((await names()).length).toBe(15);
+  await expect.poll(bots, { timeout: 150_000 }).toBe(9);
+  expect((await names()).length).toBe(10);
 
   const guest = await (await browser.newContext()).newPage();
   await openPlay(guest, `/r/${code}`);
   await guest.click('#join');
-  await expect.poll(bots, { timeout: 150_000 }).toBe(13);
-  expect((await names()).length).toBe(15);
+  await expect.poll(bots, { timeout: 150_000 }).toBe(8);
+  expect((await names()).length).toBe(10);
   await guest.close();
-  await expect.poll(bots, { timeout: 150_000 }).toBe(14);
+  await expect.poll(bots, { timeout: 150_000 }).toBe(9);
   expect(errors).toEqual([]);
 });
 
