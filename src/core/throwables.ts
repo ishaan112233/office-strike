@@ -5,7 +5,7 @@
 import { createArena } from './arena';
 import { createBoxIndex, type Near } from './boxIndex';
 import { TICK_HZ } from './constants';
-import { launch, move } from './grenades';
+import { launch, move, type Aim } from './grenades';
 import { segmentPlayer } from './hit';
 import type { Box, ItemSnapshot, PlayerId, Vec3 } from './types';
 
@@ -46,17 +46,19 @@ const UP_ENOUGH = 0.5;
 /** items are not round: each bounce takes this much of the speed, so they stop near where they land */
 const BOUNCE_KEEPS = 0.5;
 
-/** Where an item thrown now would fly, up to the first thing it touches. */
-export function predictThrow(def: ThrowableDef, from: Vec3, dir: Vec3, near: Near, dt = 1 / TICK_HZ): Vec3[] {
+/** Where an item thrown now would fly, up to the first thing it touches, and which way that faces. */
+export function aimThrow(def: ThrowableDef, from: Vec3, dir: Vec3, near: Near, dt = 1 / TICK_HZ): Aim {
   const flying = { pos: { ...from }, vel: launch(def, dir) };
   const path = [flying.pos];
   for (let t = 0; t < MAX_FLIGHT_SEC; t += dt) {
-    const touched = move(flying, near, dt);
+    const face = move(flying, near, dt);
     path.push({ ...flying.pos });
-    if (touched) break;
+    if (face) return { flight: path, face };
   }
-  return path;
+  return { flight: path, face: null };
 }
+
+export const predictThrow = (...throwing: Parameters<typeof aimThrow>): Vec3[] => aimThrow(...throwing).flight;
 
 export function createItems(boxes: Box[]) {
   let items: Item[] = [];

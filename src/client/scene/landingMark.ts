@@ -1,53 +1,87 @@
 /**
- * Where an aimed grenade or item will end up: a ring on the spot, and a dot over it that stays the same
- * size on screen, so the spot can still be picked out at the far end of a long throw.
+ * Where an aimed grenade or item lands: one glowing circle on the floor or wall, at the end of the arc.
+ * It is as big to the eye far away as near. A circle flat on the floor is a thin line from a standing
+ * eye, so where it would be seen too edge-on it leans towards the eye, just enough to read as a circle.
+ * A throw that goes off in the air has the circle facing the thrower. Nothing hides it, so it cannot
+ * sink into the floor or flicker.
  */
 import * as THREE from 'three';
+import type { Aim } from '../../core/grenades';
 import type { Vec3 } from '../../core/types';
 
-const COLOUR = [0xff, 0xd2, 0x3f] as const;
-/** the dot's width, as a share of the distance to it: about 2% of the screen's height */
-const DOT = 0.03;
-const PIXELS = 32;
+/** radius in metres: so much for each metre from the eye, kept between the two */
+const RADIUS = { perMetre: 0.045, least: 0.45, most: 2 };
+/** the least of its round that the eye is ever shown: 1 is face on, 0 is edge on */
+const ROUND = 0.4;
+/** metres off the surface */
+const LIFT = 0.04;
+const BRIGHT = 0xffe58a;
+const WARM = 0xffa61a;
+/** an edge that shows against a pale floor */
+const DARK = 0x201800;
+const SEGMENTS = 48;
+const UP = new THREE.Vector3(0, 1, 0);
 
-/** a filled centre with a dark edge, so it shows against a bright sky as well as a dark floor */
-function dotPicture(): THREE.DataTexture {
-  const data = new Uint8Array(PIXELS * PIXELS * 4);
-  for (let y = 0; y < PIXELS; y++) {
-    for (let x = 0; x < PIXELS; x++) {
-      const r = Math.hypot(x + 0.5 - PIXELS / 2, y + 0.5 - PIXELS / 2) / (PIXELS / 2);
-      if (r > 0.95) continue;
-      data.set(r > 0.6 ? [20, 16, 0, 220] : [...COLOUR, 255], (y * PIXELS + x) * 4);
+/** the circle from the middle out: [share of the radius, colour, how solid] */
+const RINGS: [number, number, number][] = [
+  [0, WARM, 0.25], [0.58, WARM, 0.25], // the middle
+  [0.66, BRIGHT, 0.85], [0.96, BRIGHT, 0.85], // the ring, as see-through as the arc
+  [1.02, DARK, 0.6], [1.08, WARM, 0.4], [1.4, WARM, 0], // its edge, and the glow around it
+];
+
+/** a flat disc that joins each ring to the next */
+function disc(): THREE.BufferGeometry {
+  const places: number[] = [];
+  const colours: number[] = [];
+  const index: number[] = [];
+  for (const [i, [radius, hex, solid]] of RINGS.entries()) {
+    const colour = new THREE.Color(hex);
+    for (let k = 0; k < SEGMENTS; k++) {
+      const turn = (k / SEGMENTS) * Math.PI * 2;
+      places.push(Math.cos(turn) * radius, 0, Math.sin(turn) * radius);
+      colours.push(colour.r, colour.g, colour.b, solid);
+      if (i === 0) continue;
+      const a = (i - 1) * SEGMENTS + k;
+      const b = (i - 1) * SEGMENTS + ((k + 1) % SEGMENTS);
+      index.push(a, b, a + SEGMENTS, b, b + SEGMENTS, a + SEGMENTS);
     }
   }
-  const picture = new THREE.DataTexture(data, PIXELS, PIXELS);
-  picture.colorSpace = THREE.SRGBColorSpace;
-  picture.magFilter = THREE.LinearFilter;
-  picture.needsUpdate = true;
-  return picture;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 4));
+  geometry.setIndex(index);
+  return geometry;
 }
 
 export function createLandingMark(scene: THREE.Scene) {
-  // both show even behind cover, and are never faded by the weather
-  const through = { transparent: true, depthTest: false, depthWrite: false, fog: false };
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.75, 1.05, 40).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ ...through, color: 0xffd23f, opacity: 0.85, side: THREE.DoubleSide }),
-  );
-  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ ...through, map: dotPicture(), sizeAttenuation: false }));
-  dot.scale.setScalar(DOT);
-  for (const part of [ring, dot]) {
-    part.renderOrder = 10;
-    part.visible = false;
-    scene.add(part);
-  }
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
+  const mark = new THREE.Mesh(disc(), material);
+  mark.renderOrder = 10;
+  mark.visible = false;
+  scene.add(mark);
+  const normal = new THREE.Vector3();
+  const toEye = new THREE.Vector3();
+  const lean = new THREE.Vector3();
 
   return {
-    show(at: Vec3 | null): void {
-      for (const part of [ring, dot]) {
-        part.visible = !!at;
-        if (at) part.position.set(at.x, at.y + 0.04, at.z);
+    show(toss: Aim | null, eye: Vec3): void {
+      const spot = toss?.flight.at(-1);
+      mark.visible = !!spot;
+      if (!toss || !spot) return;
+      toEye.set(eye.x - spot.x, eye.y - spot.y, eye.z - spot.z);
+      const away = toEye.length();
+      toEye.normalize();
+      const { face } = toss;
+      if (face) normal.set(face.x, face.y, face.z);
+      else normal.copy(toEye);
+      const seen = normal.dot(toEye);
+      if (seen < ROUND) {
+        lean.copy(normal).addScaledVector(toEye, -seen).normalize();
+        normal.copy(toEye).multiplyScalar(ROUND).addScaledVector(lean, Math.sqrt(1 - ROUND * ROUND)).normalize();
       }
+      mark.position.set(spot.x, spot.y, spot.z).addScaledVector(normal, LIFT);
+      mark.quaternion.setFromUnitVectors(UP, normal);
+      mark.scale.setScalar(THREE.MathUtils.clamp(away * RADIUS.perMetre, RADIUS.least, RADIUS.most));
     },
   };
 }

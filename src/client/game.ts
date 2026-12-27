@@ -7,7 +7,7 @@ import { aimDir } from '../core/aim';
 import { createBoxIndex } from '../core/boxIndex';
 import { bodyPoints, predictAim } from '../core/grenades';
 import { createLoop } from '../core/loop';
-import { predictThrow } from '../core/throwables';
+import { aimThrow } from '../core/throwables';
 import { reloadFor } from '../content/reloads';
 import { inReach } from '../core/loot';
 import { createMover } from '../core/movement';
@@ -194,11 +194,11 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const toss = kind && me.grenades[kind] && !me.throwWait ? predictAim(grenades.get(kind), eye, aimDir(look), near) : null;
       const wound = me.alive && !body.climb ? input.winding() : '';
       // a thrown item stops at what it hits, so its flight ends where it ends up
-      const flick = wound && me.items.includes(wound) && !me.itemWait ? predictThrow(throwables.get(wound), eye, aimDir(look), near) : null;
+      const flick = wound && me.items.includes(wound) && !me.itemWait ? aimThrow(throwables.get(wound), eye, aimDir(look), near) : null;
       const reloadDone = me.alive ? reload.progress(performance.now()) : null;
       if (reloadDone !== null) for (const sound of cuesBetween(reloadFor(me.weapon).sounds, reloadHeard, reloadDone)) audio.foley(sound);
       reloadHeard = reloadDone ?? -1;
-      const view = { toss: toss ?? (flick && { flight: flick, end: flick.at(-1)! }), me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon, aiming, speed, reload: reloadDone, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
+      const view = { toss: toss ?? flick, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon, aiming, speed, reload: reloadDone, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
       const sight = renderer.draw(view, players, myId, dt);

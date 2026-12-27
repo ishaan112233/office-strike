@@ -154,7 +154,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         flashAtMuzzle = false;
       }
       effects.update(dt);
-      landing.show(view.toss?.end ?? null);
+      landing.show(view.toss ?? null, camera.position);
       arc.show(view.toss?.flight ?? null, camera);
       renderer.clear();
       renderer.render(world.scene, camera);

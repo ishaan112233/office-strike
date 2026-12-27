@@ -50,9 +50,10 @@ Throws: `throwSpeed` (and a grenade's `fuseSec`) is in each thing's own file, an
 (`src/core/constants.ts`) is how hard thrown things fall: raise both together to make them quicker without
 carrying farther. While a throw is aimed, an arc runs from the right shoulder to the spot where the thing
 first lands (`src/client/scene/throwArc.ts`; the shoulder, bow and width are the numbers at the top; only
-the end of the arc is the real flight), and a mark shows where it will end up after bouncing
-(`src/client/scene/landingMark.ts`). The kill list draws the gun
-or grenade from its model, so a new one needs no icon.
+the end of the arc is the real flight), and a circle lies on the floor or wall there
+(`src/client/scene/landingMark.ts`; its size and glow are at the top). A grenade may still bounce on from
+the circle before it goes off. The kill list draws the gun or grenade from its model, so a new one needs
+no icon.
 
 Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
 sound, a model or a plain block) and one entry in its `index.ts`. A model goes in `public/assets/models`.

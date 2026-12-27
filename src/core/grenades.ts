@@ -76,30 +76,32 @@ export function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): Vec3 
 
 export const launch = (def: { throwSpeed: number }, dir: Vec3): Vec3 => ({ x: dir.x * def.throwSpeed, y: dir.y * def.throwSpeed, z: dir.z * def.throwSpeed });
 
-/** What an aimed throw shows: the flight up to where it first lands, and where it will end up. */
+/** What an aimed throw shows: the flight up to where it first lands, and the surface it lands on. */
 export interface Aim {
   flight: Vec3[];
-  end: Vec3;
+  /** which way that surface faces; null: nothing is touched, so it ends in the air */
+  face: Vec3 | null;
 }
 
-/** the whole flight until the fuse runs out, and which point of it first touched something (-1: none) */
-function fly(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt: number): { path: Vec3[]; touch: number } {
+/** the whole flight until the fuse runs out, and where in it something was first touched */
+function fly(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt: number): { path: Vec3[]; first: { at: number; face: Vec3 } | null } {
   const g = { pos: { ...from }, vel: launch(def, dir) };
   const path = [g.pos];
-  let touch = -1;
+  let first: { at: number; face: Vec3 } | null = null;
   for (let t = 0; t < def.fuseSec - 1e-9; t += dt) {
-    if (move(g, near, dt) && touch < 0) touch = path.length;
+    const face = move(g, near, dt);
+    if (face) first ??= { at: path.length, face };
     path.push({ ...g.pos });
   }
-  return { path, touch };
+  return { path, first };
 }
 
 /** Where a grenade thrown now would fly until its fuse runs out. The last point is where it goes off. */
 export const predictPath = (def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt = 1 / TICK_HZ): Vec3[] => fly(def, from, dir, near, dt).path;
 
 export function predictAim(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near): Aim {
-  const { path, touch } = fly(def, from, dir, near, 1 / TICK_HZ);
-  return { flight: touch < 0 ? path : path.slice(0, touch + 1), end: path.at(-1)! };
+  const { path, first } = fly(def, from, dir, near, 1 / TICK_HZ);
+  return first ? { flight: path.slice(0, first.at + 1), face: first.face } : { flight: path, face: null };
 }
 
 export function createGrenades(boxes: Box[]) {
