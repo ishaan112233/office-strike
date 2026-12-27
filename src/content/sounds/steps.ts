@@ -2,8 +2,8 @@
 import { takes, type Pace, type Sound } from './types';
 
 const ground = (name: string): Record<Pace, Sound> => ({
-  walk: { files: takes(`steps/${name}-walk`, 5), gain: 0.4 },
-  run: { files: takes(`steps/${name}-run`, 6), gain: 0.65 },
+  walk: { files: takes(`steps/${name}-walk`, 5), gain: 0.2 },
+  run: { files: takes(`steps/${name}-run`, 6), gain: 0.325 },
 });
 
 export const DEFAULT_SURFACE = 'concrete';

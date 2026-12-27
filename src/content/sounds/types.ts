@@ -8,7 +8,7 @@ export interface Sound {
 }
 export interface GunSound {
   near: Sound;
-  /** recorded from far off: duller, with the echo of the open air */
+  /** recorded from far off: duller, with a trace of the open air's echo */
   far: Sound;
 }
 export type Pace = 'walk' | 'run';

@@ -39,7 +39,8 @@ Changes made: simplified, textures resized and re-compressed, rescaled and re-ce
 
 ### Sounds
 
-Each file is cut from the recordings below, then filtered and layered. The low thud in steps, shots and
+Each file is cut from the recordings below, then filtered and layered, with most of the echo after
+each sound taken out. The low thud in steps, shots and
 reloads, the open-air tail and the throw's whoosh are made in code, mixed into the same files.
 Recordings from Freesound were taken as its 128 kbit/s previews; each sound's own page said CC0 on 2026-12-26.
 
