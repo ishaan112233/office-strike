@@ -9,7 +9,7 @@ const LOOKING_AWAY = 0.25;
 const FAINTEST = 0.15; // anything weaker is not worth showing
 
 export const flash: GrenadeDef = {
-  id: 'flash', name: 'Flash grenade', perLife: 3, fuseSec: 1.8, throwSpeed: 17,
+  id: 'flash', name: 'Flash grenade', perLife: 3, fuseSec: 1.95, throwSpeed: 23.8,
   burst({ pos, owner, players, clear, flash: blind }) {
     for (const p of players) {
       const to = { x: pos.x - p.eye.x, y: pos.y - p.eye.y, z: pos.z - p.eye.z };

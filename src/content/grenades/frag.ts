@@ -4,7 +4,7 @@ const RADIUS = 10.5;
 const DAMAGE = 110;
 
 export const frag: GrenadeDef = {
-  id: 'frag', name: 'Damage grenade', perLife: 3, fuseSec: 2.5, throwSpeed: 17,
+  id: 'frag', name: 'Damage grenade', perLife: 3, fuseSec: 2.7, throwSpeed: 23.8,
   burst({ pos, players, clear, damage }) {
     for (const p of players) {
       const distance = Math.hypot(p.chest.x - pos.x, p.chest.y - pos.y, p.chest.z - pos.z);

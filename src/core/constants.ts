@@ -16,6 +16,8 @@ export const MAX_ITEMS = 5;
 export const MATCH_SEC = 900;
 export const MAX_REWIND_MS = 100;
 export const GRAVITY = 9.81;
+/** thrown things fall harder than that: they cross the air faster without carrying too far */
+export const THROW_GRAVITY = 1.31 * GRAVITY;
 export const SPEED = { walk: 3, sprint: 9, crouch: 1.5 };
 /** what is left of sprint speed while the player also fires or aims; 1 is no slow-down. With both, the slower one counts */
 export const SPRINT_SLOW = { fire: 1, aim: 0.4 };

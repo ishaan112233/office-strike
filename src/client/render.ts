@@ -5,7 +5,7 @@ import type { Body, MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3
 import type { Assets } from './scene/assets';
 import { createEffects } from './scene/effects';
 import { createGl, fitToCanvas } from './scene/gl';
-import { createArc } from './scene/arc';
+import { createLandingMark } from './scene/landingMark';
 import { createLootBags } from './scene/lootBags';
 import { createGrenadeProps, createItemProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
@@ -31,8 +31,8 @@ export interface View {
   alive: boolean;
   /** 0..1 while climbing */
   climb: number | null;
-  /** where the grenade or item being aimed would fly */
-  toss?: Vec3[] | null;
+  /** where the grenade or item being aimed would end up */
+  toss?: Vec3 | null;
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: Assets, look: Look, quality: 'high' | 'low') {
@@ -48,7 +48,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   }
   const scopeBlur = createScopeBlur(renderer);
   const effects = createEffects(world.scene);
-  const arc = createArc(world.scene);
+  const landing = createLandingMark(world.scene);
   const syncGrenades = createGrenadeProps(world.scene, assets.grenades);
   const syncBags = createLootBags(world.scene);
   const syncItems = createItemProps(world.scene, assets.items);
@@ -149,7 +149,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         flashAtMuzzle = false;
       }
       effects.update(dt);
-      arc.show(view.toss ?? null, view.yaw);
+      landing.show(view.toss ?? null);
       renderer.clear();
       renderer.render(world.scene, camera);
       if (scoped) scopeBlur.draw(SCOPE_RADIUS);

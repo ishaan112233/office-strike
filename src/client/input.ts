@@ -27,11 +27,11 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number) {
   const item = createItemSelect();
   const weapon = createWeaponSelect(hands + 1, startSlot, (slot) => slot !== hands || item.current() !== '');
   let gunsEmpty = false;
-  let winding = false; // fire held with a grenade or item in hand: the aim line shows, letting go throws
+  let winding = false; // fire held with a grenade or item in hand: the landing mark shows, letting go throws
   let toss = ''; // the item thrown now
   let reload = false;
   let grenade = '';
-  let tossing = ''; // a grenade key held down: the aim line shows, letting go throws
+  let tossing = ''; // a grenade key held down: the landing mark shows, letting go throws
   let use = false;
   let jump = false;
   let clicked = false;

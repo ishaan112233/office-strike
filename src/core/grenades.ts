@@ -1,6 +1,6 @@
 /** Thrown grenades: flight under gravity, bouncing off the map, and going off after a fuse. */
 import { createBoxIndex, type Near } from './boxIndex';
-import { EYE, GRAVITY, HEIGHT, TICK_HZ } from './constants';
+import { EYE, HEIGHT, THROW_GRAVITY, TICK_HZ } from './constants';
 import { faceNormal, segmentBox } from './hit';
 import type { Box, PlayerId, Vec3 } from './types';
 
@@ -53,10 +53,10 @@ export function bodyPoints(feet: Vec3, crouched: boolean): { eye: Vec3; chest: V
 
 /**
  * One step of flight, with a bounce if something is in the way. Returns the face it bounced off, if any.
- * Shared by grenades, thrown items and their aim lines.
+ * Shared by grenades, thrown items and their landing marks.
  */
 export function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): Vec3 | null {
-  g.vel.y -= GRAVITY * dt;
+  g.vel.y -= THROW_GRAVITY * dt;
   const to = { x: g.pos.x + g.vel.x * dt, y: g.pos.y + g.vel.y * dt, z: g.pos.z + g.vel.z * dt };
   const hit = firstHit(g.pos, to, near(g.pos, to));
   if (!hit) {

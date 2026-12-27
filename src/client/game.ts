@@ -52,7 +52,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
     link.send({ t: 'hello', name, primary });
   });
   const map = maps.get(welcome.mapId);
-  const near = createBoxIndex(map.boxes); // for the grenade aim line
+  const near = createBoxIndex(map.boxes); // for finding where an aimed throw ends up
   // already downloaded by the menu; if anything here fails, leave the room rather than stand there
   const { mover, renderer } = await (async () => {
     const mover = await createMover(map);
@@ -197,7 +197,7 @@ export async function startGame({ link, name, primary, assets, canvas }: GameOpt
       const reloadDone = me.alive ? reload.progress(performance.now()) : null;
       if (reloadDone !== null) for (const sound of cuesBetween(reloadFor(me.weapon).sounds, reloadHeard, reloadDone)) audio.foley(sound);
       reloadHeard = reloadDone ?? -1;
-      const view = { toss: toss ?? flick, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon, aiming, speed, reload: reloadDone, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
+      const view = { toss: (toss ?? flick)?.at(-1) ?? null, me: body, yaw: look.yaw, pitch: look.pitch, weapon: me.weapon, aiming, speed, reload: reloadDone, alive: me.alive, climb: me.alive ? (body.climb?.t ?? null) : null };
       renderer.props(snaps.at(-1)!);
       const loot = me.alive && snaps.at(-1)!.bags.some((b) => inReach(body!.pos, b.pos));
       const sight = renderer.draw(view, players, myId, dt);
