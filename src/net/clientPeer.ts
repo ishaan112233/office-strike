@@ -10,7 +10,7 @@ const TEXT: Record<JoinCode, string> = {
   closed: 'The host closed this room.',
   busy: 'Too many tries. Wait one minute.',
   unreachable: 'Could not reach the game service. Please try again.',
-  other_network: "You are not on the host's network.",
+  other_network: 'Could not reach the host. Use the same Wi-Fi, and allow local network access if asked.',
 };
 export class JoinError extends Error {
   constructor(readonly code: JoinCode) {

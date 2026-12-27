@@ -59,6 +59,8 @@
   table.keys button.waiting { border-color: #ffb321; background: rgba(255,179,33,.3); }
   .hint { margin: 0; color: #9fb0bd; font-size: 13px; } #keyNote { min-height: 20px; color: #ffd98a; font-size: 13px; }
   .status, #loading { min-height: 20px; color: #ffd98a; }
+  #reloadNotice { position: fixed; z-index: 7; left: 50%; top: 50%; translate: -50% -50%; display: flex; flex-direction: column; gap: 10px; width: min(360px, 90vw); box-sizing: border-box; padding: 14px 16px; border-radius: 8px; border-top: 3px solid #ffb321; background: #121b23; text-align: center; }
+  #reloadNotice p { margin: 0; } #reloadNotice button { text-align: center; }
   #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000; font-weight: 600; z-index: 1; }
   #hud > * { position: absolute; }
   .panel { background: rgba(10,15,20,.55); border-radius: 4px; padding: 8px 14px; }
@@ -206,7 +208,7 @@
             <input id="minutes" type="range" min="5" max="20" step="5" value="15" />
           </div>
           <label>Bots <select id="bots"></select></label>
-          <p class="warn only-touch">Hosting on a phone: keep the screen on and the game open, or the match stops for everyone.</p>
+          <p class="warn only-touch">Hosting: keep this screen on, or the match stops.</p>
           <button id="create" class="primary">Create room</button>
           <div class="status" role="status"></div>
         </div>

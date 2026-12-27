@@ -69,8 +69,9 @@ export function bindTouchControls({ layer, hud, input, gate, aimHold }: TouchOpt
 
   /** the stick's middle goes where the thumb lands, and home again when it lifts */
   function stickGrip(e: PointerEvent): Grip {
-    const radius = stick.offsetWidth / 2;
     const home = stick.getBoundingClientRect();
+    const radius = home.width / 2; // as drawn, whatever size the player chose
+    const drawn = home.width / stick.offsetWidth || 1;
     const [x, y] = [e.clientX, e.clientY];
     // transform, not translate: the layout uses translate to hold a part the player has moved
     stick.style.transform = `translate(${x - (home.left + home.width / 2)}px, ${y - (home.top + home.height / 2)}px)`;
@@ -86,7 +87,7 @@ export function bindTouchControls({ layer, hud, input, gate, aimHold }: TouchOpt
         const [dx, dy] = [to.clientX - x, to.clientY - y];
         const move = steer(dx, dy, radius);
         const pull = Math.min(1, radius / Math.max(1, Math.hypot(dx, dy)));
-        knob.style.translate = `${dx * pull}px ${dy * pull}px`;
+        knob.style.translate = `${(dx * pull) / drawn}px ${(dy * pull) / drawn}px`; // the knob grows with the stick
         stick.classList.toggle('run', move.sprint);
         input.stick(move);
       },

@@ -20,7 +20,7 @@ function setup() {
 it('reports another network after 10 s, using no relay servers', async () => {
   const s = setup();
   await vi.advanceTimersByTimeAsync(10_000);
-  expect(await s.result).toMatchObject({ code: 'other_network', message: "You are not on the host's network." });
+  expect(await s.result).toMatchObject({ code: 'other_network', message: 'Could not reach the host. Use the same Wi-Fi, and allow local network access if asked.' });
   expect(s.configs[0]).toEqual({ iceServers: [] });
   expect(s.signaling.close).toHaveBeenCalled();
 });

@@ -98,6 +98,26 @@ then run the asset step below.
 Two laptops on one Wi-Fi (not tested yet): `npm run signal -- --ip 0.0.0.0`, then both open
 `http://<host-laptop-ip>:8787`.
 
+## Phones
+
+A touch screen gets on-screen controls and a landscape layout (`src/styles/touch.css`); Settings > Controls
+overrides the guess. Keys and screen buttons drive the same actions in `src/client/input.ts`, so the host and
+the game rules do not know which a player uses. Whether the game is being played is asked of one switch,
+`src/client/device/playGate.ts`: pointer lock on a computer, a plain on/off on a phone (iPhone has no pointer
+lock). Never call pointer lock anywhere else.
+
+- New button: one entry in `src/client/touch/buttons.ts`, its drawing in `icons.ts`, its spot in `touch.css`.
+- New movable HUD part: one entry in `src/client/hudLayout/items.ts`. Players' layouts are kept in the browser
+  (`fps.hud`), as shares of the safe screen, so they survive another screen size.
+- Install popup: `src/client/install` (`platform.ts` names the browser, `steps.ts` what to tell its user).
+  The installed app opens at the front page, so a room code is copied and pasted.
+- Phones load model textures at half size (`PHONE_TEXTURE` in `menu.ts`): iPhone closes a tab that uses
+  too much memory. A new model needs nothing.
+- A phone host must keep the game open. The room waits 3 minutes for a host who steps away to share the code.
+
+Test on a real phone before trusting a change: the browser tests emulate the screen and fingers, not the
+phone's memory, speed, notch or install steps.
+
 ## Keeping assets small
 
 Run this after you add or change a model or an animation, then commit the files it rewrote:

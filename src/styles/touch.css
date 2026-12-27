@@ -41,7 +41,11 @@ body.touch #view { touch-action: none; -webkit-touch-callout: none; }
 body.touch #hud { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 body.touch :is(.slot, #handBadge, #tally, #loot, #board) { pointer-events: auto; touch-action: none; }
 body.touch #minimap { width: calc(26 * var(--u)); height: calc(26 * var(--u)); top: calc(2.5 * var(--u) + var(--safe-t)); left: calc(3 * var(--u) + var(--safe-l)); bottom: auto; }
-body.touch #loadout { bottom: calc(5px + var(--safe-b)); }
+body.touch #loadout { bottom: calc(11px + var(--safe-b)); }
+/* on a narrow phone the guns move over, clear of the throw buttons */
+@media (max-width: 720px) { body.touch #loadout { left: 46%; } }
+/* behind a menu these only add clutter */
+body.touch:not(.playing, .editing) :is(#loadout, #minimap) { visibility: hidden; }
 body.touch #slots { gap: 6px; }
 body.touch .slot { width: 52px; height: 36px; margin-bottom: 12px; }
 body.touch .slot canvas { max-width: calc(100% - 8px); max-height: calc(100% - 6px); width: auto; }
@@ -66,19 +70,24 @@ body.touch #menu { padding: 0 calc(20px + var(--safe-r)) 0 calc(20px + var(--saf
 body.touch :is(input, select) { font-size: 16px; } /* smaller text makes iPhone zoom in on the box */
 .codeRow { display: flex; gap: 8px; } .codeRow input { flex: 1; min-width: 0; }
 .warn { margin: 0; color: #ffd98a; font-size: 12px; }
+body.touch input[type="range"] { accent-color: #ffb321; }
 @media (max-height: 520px) {
   body.touch .brand { font-size: 28px; margin: 6px 0 0; }
   body.touch .tag { margin: 0 0 8px; font-size: 9px; }
+  /* the two forms need the whole height, so their page gives up the title to keep Back on screen */
+  body.touch #menu:has([data-panel="play"]:not([hidden])) :is(.brand, .tag) { display: none; }
+  body.touch .forms { margin-top: calc(6px + var(--safe-t)); }
+  body.touch .slider input { height: 18px; }
   body.touch :is(input, button, select) { padding: 7px 12px; }
   body.touch section { gap: 6px; }
   body.touch section[data-panel="main"] { display: grid; grid-template-columns: 1fr 1fr; width: min(440px, 90vw); }
   body.touch section[data-panel="pause"] { display: grid; grid-template-columns: 1fr 1fr; width: min(440px, 90vw); }
   body.touch section[data-panel="pause"] > :is(h2, #hostTip, #resume, .warn, #roomNote) { grid-column: 1 / -1; }
   body.touch .forms { flex-wrap: nowrap; }
-  body.touch .form { gap: 5px; padding: 8px 10px 10px; width: min(340px, 48%); }
+  body.touch .form { gap: 4px; padding: 7px 10px 8px; width: min(340px, 48%); }
   body.touch h3 { font-size: 13px; }
-  body.touch section[data-panel="play"] .dock { padding: 6px 0; }
-  body.touch .dock { padding: 8px 0 6px; }
+  body.touch .dock { padding: 4px 0; }
+  body.touch #menu section[data-panel="play"] { padding-bottom: 0; }
   body.touch #menu section { flex-shrink: 0; padding-bottom: 8px; }
   body.touch #results { justify-content: flex-start; padding: 8px calc(16px + var(--safe-r)) 16px calc(16px + var(--safe-l)); gap: 6px; }
   body.touch #results h1 { font-size: 22px; }
@@ -105,18 +114,18 @@ body.touch :is(input, select) { font-size: 16px; } /* smaller text makes iPhone 
 .installBody { display: flex; flex-direction: column; gap: 6px; }
 .installBody ol { margin: 8px 0 4px; padding-left: 22px; font-size: 14px; }
 .installBody:empty { display: none; }
-#install .row { margin-top: 8px; } #install button { padding: 7px 10px; text-align: center; font-size: 13px; }
+#install .row { margin-top: 8px; } #install button { padding: 7px 10px; text-align: center; font-size: 13px; white-space: nowrap; }
 #install.compact { top: calc(6px + var(--safe-t)); bottom: auto; display: flex; align-items: center; gap: 10px; width: min(560px, calc(100vw - 16px)); padding: 6px 10px; }
 #install.compact .installHead { flex: 1; min-width: 0; } #install.compact .installHead img { width: 32px; height: 32px; } #install.compact .installHead p { display: none; }
-#install.compact .row { margin: 0; }
+#install.compact .row { margin: 0; flex-shrink: 0; }
 
 /* ---- HUD editor ---- */
 #hudEditor { position: fixed; z-index: 6; left: 50%; top: 50%; translate: -50% -50%; width: min(320px, 70vw); max-height: calc(100% - 16px); overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; border-radius: 8px; border-top: 3px solid #ffb321; background: rgba(10,15,20,.95); font-size: 13px; }
 #hudEditor h2 { margin: 0; font-size: 13px; }
 #hudEditor .hint { min-height: 18px; }
-#hudEditor label { display: grid; grid-template-columns: 92px 1fr 36px; gap: 8px; align-items: center; }
+#hudEditor label { display: grid; grid-template-columns: 92px 1fr 42px; gap: 8px; align-items: center; }
 #hudEditor label:has([type="checkbox"]) { display: flex; justify-content: space-between; }
-#hudEditor input[type="range"] { width: 100%; min-width: 0; touch-action: none; }
+#hudEditor input[type="range"] { width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; background: none; accent-color: #ffb321; touch-action: none; }
 #hudEditor output { text-align: right; color: #ffb321; font-variant-numeric: tabular-nums; }
 #hudEditor button { text-align: center; padding: 6px 10px; }
 #hudEditor.away { opacity: .1; pointer-events: none; }

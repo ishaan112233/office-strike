@@ -14,6 +14,7 @@ import { loadAssets, type Assets } from './scene/assets';
 import { loadLook } from './scene/look';
 import { themeOf } from './scene/world';
 import { roomCodeIn } from './roomCode';
+import { showReloadNotice, watchGraphics } from './ui/reloadNotice';
 import { hostRoom, joinRoom } from './session';
 import { deviceMode, saveSettings, settings } from './settings';
 import { createFullscreen } from './ui/fullscreen';
@@ -103,7 +104,11 @@ const loading = (async () => {
   await Promise.all(PLAY_MAPS.map((m) => loadLook(themeOf(m).sky)));
   return assets;
 })();
-loading.catch(() => (byId('loading').textContent = 'Could not load the game files. Please reload the page.'));
+loading.catch(() => {
+  byId('loading').textContent = '';
+  showReloadNotice('Could not load the game files.');
+});
+watchGraphics(canvas);
 
 // the picked map turns slowly behind the menu until you join
 let preview: MapPreview | null = null;
