@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { ACROSS, createThrowArc } from '../../src/client/scene/throwArc';
 
 /** a player at the origin, eyes 1.6 m up, looking along -z */
-function looking(fov = 75, aspect = 16 / 10, pitch = 0) {
+function looking(fov = 78, aspect = 16 / 10, pitch = 0) {
   const camera = new THREE.PerspectiveCamera(fov, aspect, 0.08, 1200);
   camera.position.set(0, 1.6, 0);
   camera.rotation.set(pitch, 0, 0);
@@ -11,11 +11,12 @@ function looking(fov = 75, aspect = 16 / 10, pitch = 0) {
   camera.updateMatrixWorld();
   return camera;
 }
-/** a throw from the eye that goes up and comes down 20 m ahead */
-const flight = Array.from({ length: 60 }, (_, i) => {
-  const u = i / 59;
-  return { x: 0, y: 1.6 + 3 * u - 4.6 * u * u, z: -20 * u };
-});
+/** a throw that first lands on the floor `metres` ahead; the line needs only where it lands */
+const landingAt = (metres: number) => [{ x: 0, y: 1.6, z: 0 }, { x: 0, y: 0, z: -metres }];
+/** a flat desktop window, a squarer one, a phone held sideways and a very wide screen */
+const WINDOWS = [16 / 10, 4 / 3, 19.5 / 9, 21 / 9];
+/** aimed, and where that throw lands: down, level, raised, lobbed */
+const THROWS: [number, number][] = [[-0.5, 3], [0, 12], [0.2, 23], [0.45, 37]];
 
 function setup() {
   const scene = new THREE.Scene();
@@ -26,71 +27,116 @@ function setup() {
     const at = mesh.geometry.getAttribute('position');
     return Array.from({ length: at.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrix));
   };
-  /** the middle of the line along its length, in the world and on screen (-1..1 each way) */
+  /** the middle of the line along its length: in the world, on screen (-1..1 each way), and its half width there */
   const spine = (camera: THREE.PerspectiveCamera) => {
     const all = vertices();
     return Array.from({ length: all.length / ACROSS }, (_, i) => {
-      const world = all.slice(i * ACROSS, (i + 1) * ACROSS).reduce((sum, v) => sum.add(v), new THREE.Vector3()).divideScalar(ACROSS);
-      return { world, screen: world.clone().project(camera) };
+      const section = all.slice(i * ACROSS, (i + 1) * ACROSS);
+      const world = section.reduce((sum, v) => sum.add(v), new THREE.Vector3()).divideScalar(ACROSS);
+      const [a, b] = [section[0]!.clone().project(camera), section.at(-1)!.clone().project(camera)];
+      return { world, screen: world.clone().project(camera), half: Math.hypot((a.x - b.x) * camera.aspect, a.y - b.y) / 2 };
     });
   };
-  return { scene, arc, mesh, vertices, spine };
+  /** the height at which the line comes over the right edge of the screen */
+  const entry = (line: { screen: THREE.Vector3 }[]) => {
+    const i = line.findIndex((p) => p.screen.x <= 1);
+    const [a, b] = [line[i - 1]!.screen, line[i]!.screen];
+    return a.y + ((b.y - a.y) * (a.x - 1)) / (a.x - b.x);
+  };
+  /** what of the line can be seen */
+  const onScreen = (line: { screen: THREE.Vector3 }[]) => line.map((p) => p.screen).filter((p) => Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1);
+  return { scene, arc, mesh, vertices, spine, entry, onScreen };
 }
 
 it('draws nothing until a throw is aimed, and then one line in one draw call', () => {
   const { scene, arc, mesh } = setup();
   expect(mesh.visible).toBe(false);
-  arc.show(flight, looking());
+  arc.show(landingAt(12), looking());
   expect(mesh.visible).toBe(true);
   expect(scene.children).toHaveLength(1);
   arc.show(null, looking());
   expect(mesh.visible).toBe(false);
 });
 
-/** a flat desktop window, a squarer one, and a phone held sideways */
-const WINDOWS = [16 / 10, 4 / 3, 19.5 / 9];
-
-it('comes in at the right edge below the middle, and humps over the right half, in any window', () => {
+it('leaves from the right shoulder, out of sight, and comes in over the right edge a bit below the middle', () => {
   for (const aspect of WINDOWS) {
-    for (const fov of [75, 30]) {
-      const { arc, spine } = setup();
-      const camera = looking(fov, aspect);
-      arc.show(flight, camera);
-      const line = spine(camera).map((p) => p.screen);
-      expect(line[0]!.x).toBeCloseTo(0.94, 2);
-      expect(line[0]!.y).toBeCloseTo(-0.38, 2);
-      const top = line.reduce((high, p) => (p.y > high.y ? p : high));
-      expect(top.y).toBeGreaterThan(0.05);
-      expect(top.y).toBeLessThan(0.2);
-      expect(top.x).toBeGreaterThan(0.35);
-      expect(top.x).toBeLessThan(0.65);
-      for (const p of line.slice(0, -1)) expect(p.x).toBeGreaterThan(0);
+    for (const [pitch, metres] of THROWS) {
+      const { arc, spine, entry } = setup();
+      const camera = looking(78, aspect, pitch);
+      arc.show(landingAt(metres), camera);
+      const line = spine(camera);
+      // its first point is as close as the lens can see, to the right of the eye and below it, and off screen
+      const start = line[0]!.world.clone().applyMatrix4(camera.matrixWorldInverse);
+      expect(-start.z).toBeLessThan(0.2);
+      expect(start.x).toBeGreaterThan(0.1);
+      expect(start.y).toBeLessThan(0);
+      expect(line[0]!.screen.x).toBeGreaterThan(1.1);
+      expect(entry(line)).toBeGreaterThan(-0.55);
+      expect(entry(line)).toBeLessThan(-0.15);
     }
   }
 });
 
-it('comes down onto the very spot where the throw first lands, at any angle and in any window', () => {
-  const spot = flight.at(-1)!;
-  // looking steeply down, level, and lobbing high
-  for (const pitch of [-1.2, -0.3, 0, 0.2, 0.45, 0.9]) {
+it('is one round arc over the right half of the screen, with no corner and no wiggle', () => {
+  for (const aspect of WINDOWS) {
+    for (const [pitch, metres] of THROWS) {
+      const { arc, spine, onScreen } = setup();
+      const camera = looking(78, aspect, pitch);
+      arc.show(landingAt(metres), camera);
+      const seen = onScreen(spine(camera));
+      // walking from the edge to the spot it only ever turns one way, and never sharply
+      for (let i = 2; i < seen.length; i++) {
+        const [a, b, c] = [seen[i - 2]!, seen[i - 1]!, seen[i]!];
+        const one = Math.atan2(b.y - a.y, (b.x - a.x) * aspect);
+        const two = Math.atan2(c.y - b.y, (c.x - b.x) * aspect);
+        const turn = Math.atan2(Math.sin(two - one), Math.cos(two - one));
+        expect(turn).toBeGreaterThan(-0.01);
+        expect(turn).toBeLessThan(0.4);
+      }
+      const top = seen.reduce((high, p) => (p.y > high.y ? p : high));
+      expect(top.x).toBeGreaterThan(0.2);
+      expect(top.x).toBeLessThan(0.8);
+      expect(top.y).toBeGreaterThan(seen.at(-1)!.y + 0.1); // it comes down onto the spot
+    }
+  }
+});
+
+it('is thick close by and thins as it goes away', () => {
+  const { arc, spine } = setup();
+  const camera = looking();
+  arc.show(landingAt(20), camera);
+  const line = spine(camera);
+  const near = line.find((p) => p.screen.x <= 1)!;
+  expect(near.half).toBeGreaterThan(line.at(-1)!.half * 3);
+  for (let i = 1; i < line.length; i++) expect(line[i]!.half).toBeLessThanOrEqual(line[i - 1]!.half + 1e-4);
+});
+
+it('ends exactly on the spot where the throw first lands, at any angle and in any window', () => {
+  const flight = landingAt(20);
+  for (const pitch of [-1.2, -0.3, 0, 0.45, 0.9]) {
     for (const aspect of WINDOWS) {
       const { arc, spine } = setup();
-      const camera = looking(75, aspect, pitch);
+      const camera = looking(78, aspect, pitch);
       arc.show(flight, camera);
-      const line = spine(camera).map((p) => p.screen);
-      const [before, end] = [line.at(-2)!, line.at(-1)!];
-      const seen = new THREE.Vector3(spot.x, spot.y, spot.z).project(camera);
-      expect(end.x).toBeCloseTo(seen.x, 4);
-      expect(end.y).toBeCloseTo(seen.y, 4);
-      expect(before.y).toBeGreaterThan(end.y);
-      expect(before.x).toBeGreaterThan(end.x);
+      const end = spine(camera).at(-1)!.world;
+      expect(end.x).toBeCloseTo(0, 3);
+      expect(end.y).toBeCloseTo(0, 3);
+      expect(end.z).toBeCloseTo(-20, 3);
     }
+  }
+});
+
+it('stays whole when the throw lands at your feet or behind the lens', () => {
+  for (const [pitch, z] of [[1.5, -0.3], [-1.5, -0.3], [0, 0.5], [1.5, -40]] as const) {
+    const { arc, vertices } = setup();
+    arc.show([{ x: 0, y: 1.6, z: 0 }, { x: 0, y: 0, z }], looking(78, 16 / 10, pitch));
+    for (const v of vertices()) expect(Number.isFinite(v.x + v.y + v.z)).toBe(true);
   }
 });
 
 it('is unbroken and see-through, with a soft edge, and is never hidden', () => {
   const { arc, mesh, vertices } = setup();
-  arc.show(flight, looking());
+  arc.show(landingAt(12), looking());
   const index = mesh.geometry.getIndex()!;
   const joined = new Set<number>();
   for (let i = 0; i < index.count; i += 3) {
