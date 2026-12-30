@@ -98,7 +98,13 @@ const crossGap = byId<HTMLInputElement>('crossGap');
 const crossOutline = byId<HTMLInputElement>('crossOutline');
 const crossMoves = byId<HTMLInputElement>('crossMoves');
 const crossSizes = [[crossLength, 'length'], [crossThickness, 'thickness'], [crossGap, 'gap']] as const;
-const drawPreview = () => applyCrosshair(document.querySelector<HTMLElement>('#crossPreview .crosshair')!, settings.crosshair);
+function drawPreview(): void {
+  applyCrosshair(document.querySelector<HTMLElement>('#crossPreview .crosshair')!, settings.crosshair);
+  // a slider the chosen style does not use is switched off, keeping its value
+  const { style } = settings.crosshair;
+  crossLength.disabled = style === 'dot' || style === 'circle';
+  crossGap.disabled = style === 'dot';
+}
 function fillCrosshair(c: Crosshair): void {
   crossStyle.value = c.style;
   crossColor.value = c.color;
