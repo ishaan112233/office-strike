@@ -214,6 +214,7 @@ export function createBot({ id, skill, primary, kit, random }: { id: PlayerId; s
         moveX, moveZ, yaw, pitch: aim.pitch + recoil.pitch,
         sprint: !target && stride.far > SPRINT_FROM_M && moveZ > 0.85,
         crouch: !!plan.crouch,
+        prone: false,
         fire,
         aim: sighted,
         reload: !!plan.reload && !!gun && me.ammo < gun.magSize,
