@@ -17,6 +17,8 @@ const ITEM_HOLD = { hip: [0.18, -0.17, -0.48], aim: [0.18, -0.17, -0.48], kick: 
 /** items are drawn large in the world so they can be seen; this close to the eye they are not */
 const HELD_SCALE = 0.55;
 const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+/** the smoke grenade is the flash grenade's model, so it is held the same way */
+const holdOf = (id: string): Grip => gripFor(id === 'smoke' ? 'flash' : id);
 /** how far up a gun must be before its sight can be looked through */
 const SIGHTED = 0.9;
 
@@ -105,7 +107,7 @@ export function createViewModel(assets: Assets, high = true) {
     }
     const grenade = assets.grenades[next];
     if (grenade) {
-      const grip = gripFor(next);
+      const grip = holdOf(next);
       return { objects: [shade(placed(grenade, grip)), holding(assets.arms, grip, 0).arms.group], reload: null };
     }
     const source = assets.items[next];
@@ -160,7 +162,7 @@ export function createViewModel(assets: Assets, high = true) {
       bob += dt * (s.speed > 0.3 ? 4 + s.speed : 1.2);
       sinceShot += dt;
       const sway = (s.speed > 0.3 ? 0.004 + s.speed * 0.0016 : 0.0015) * (1 - aimed * 0.85);
-      const pose = isGun(id!) || id! in assets.grenades ? gripFor(id!) : ITEM_HOLD;
+      const pose = isGun(id!) || id! in assets.grenades ? holdOf(id!) : ITEM_HOLD;
       const { hip, kick: strength } = pose;
       const aim = aimPose(pose, isGun(id!) ? assets.guns[id!].sight : undefined);
       // the gun jumps as much less while aiming as the view does
