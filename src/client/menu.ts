@@ -19,6 +19,7 @@ import { roomCodeIn } from './roomCode';
 import { showReloadNotice, watchGraphics } from './ui/reloadNotice';
 import { hostRoom, joinRoom } from './session';
 import { deviceMode, saveSettings, settings } from './settings';
+import { applyCrosshair, cleanCrosshair, CROSSHAIR_DEFAULT, CROSSHAIR_LIMITS, type Crosshair } from './ui/crosshair';
 import { createFullscreen } from './ui/fullscreen';
 import { createSlider } from './ui/slider';
 import { createTabs } from './ui/tabs';
@@ -87,6 +88,44 @@ for (const control of [sensitivity, volume, quality, frameLimit, controls, touch
   });
 }
 controls.addEventListener('input', () => phone.mode());
+
+// the crosshair page: every change shows in the preview and, from the next frame, in the game
+const crossStyle = byId<HTMLSelectElement>('crossStyle');
+const crossColor = byId<HTMLInputElement>('crossColor');
+const crossLength = byId<HTMLInputElement>('crossLength');
+const crossThickness = byId<HTMLInputElement>('crossThickness');
+const crossGap = byId<HTMLInputElement>('crossGap');
+const crossOutline = byId<HTMLInputElement>('crossOutline');
+const crossMoves = byId<HTMLInputElement>('crossMoves');
+const crossSizes = [[crossLength, 'length'], [crossThickness, 'thickness'], [crossGap, 'gap']] as const;
+const drawPreview = () => applyCrosshair(document.querySelector<HTMLElement>('#crossPreview .crosshair')!, settings.crosshair);
+function fillCrosshair(c: Crosshair): void {
+  crossStyle.value = c.style;
+  crossColor.value = c.color;
+  for (const [input, key] of crossSizes) input.value = String(c[key]);
+  crossOutline.checked = c.outline;
+  crossMoves.checked = c.moves;
+}
+// the limits go on first: a value set before them would be cut to the browser's own 0 to 100
+for (const [input, key] of crossSizes) [input.min, input.max] = CROSSHAIR_LIMITS[key].map(String) as [string, string];
+fillCrosshair(settings.crosshair);
+drawPreview();
+for (const [input] of crossSizes) createSlider(input, byId(`${input.id}Chosen`), (px) => `${px} px`);
+for (const control of [crossStyle, crossColor, crossLength, crossThickness, crossGap, crossOutline, crossMoves]) {
+  control.addEventListener('input', () => {
+    settings.crosshair = cleanCrosshair({
+      style: crossStyle.value, color: crossColor.value, length: Number(crossLength.value), thickness: Number(crossThickness.value),
+      gap: Number(crossGap.value), outline: crossOutline.checked, moves: crossMoves.checked,
+    });
+    drawPreview();
+    saveSettings();
+  });
+}
+byId('crossReset').addEventListener('click', () => {
+  fillCrosshair(CROSSHAIR_DEFAULT);
+  // setting a value fires nothing: this moves the slider readouts, and saves
+  for (const [input] of crossSizes) input.dispatchEvent(new Event('input'));
+});
 
 codeInput.value = location.pathname.match(/^\/r\/([A-Za-z2-9]{6})$/)?.[1]?.toUpperCase() ?? '';
 // a whole invite link may be pasted: keep just its code

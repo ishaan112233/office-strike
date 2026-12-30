@@ -4,7 +4,9 @@ import type { MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } fro
 import { kdRatio, rank } from '../core/ranking';
 import { hint } from './controls/keys';
 import type { Assets } from './scene/assets';
+import { settings } from './settings';
 import { showsCrosshair, type AmmoSign } from './ui/ammoSign';
+import { applyCrosshair } from './ui/crosshair';
 import { hudPicture, inventoryParts } from './ui/hudPicture';
 import { createInventory } from './ui/inventory';
 import { createKillFeed } from './ui/killFeed';
@@ -117,7 +119,7 @@ export function createHud(map: MapDef, assets: Assets, lootPrompt = () => `Press
       byId('scope').hidden = view.sight !== 'scope';
       byId('redDot').hidden = view.sight !== 'dot';
       byId('cross').hidden = !showsCrosshair(view.aiming, view.sign);
-      byId('cross').style.setProperty('--gap', `${6 + view.speed * 2.5}px`);
+      applyCrosshair(byId('cross'), settings.crosshair, view.speed);
       minimap(x, z, yaw, view.shooters);
     },
     /** white screen that clears slowly after a flash grenade */

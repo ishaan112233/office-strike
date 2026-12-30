@@ -27,6 +27,9 @@ minimap, as a triangle pointing the way they face, for `REVEAL_SEC` (`src/client
 uses the bullet hit shapes and walls, so it never shows a hidden player. Both are worked out on each
 player's own machine from what the host already sends.
 
+The crosshair is changed in Settings, on the Crosshair page, and the choice is saved in the browser. Its limits
+and default live in `src/client/ui/crosshair.ts`.
+
 Add a weapon: a file in `src/content/weapons` and a line in its `index.ts`, plus its model and hold
 pose in `src/client/scene` (`assets.ts`, `viewModel.ts`).
 
