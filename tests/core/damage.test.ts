@@ -30,6 +30,8 @@ describe('what a bullet does', () => {
     const across = (y: number) => segmentPlayer({ x: -5, y, z: 1 }, { x: 5, y, z: 1 }, { x: 0, y: 0, z: 0 }, false, 0);
     expect(across(0.25)).toMatchObject({ head: false });
     expect(across(1.1)).toBeNull();
+    const fromBehind = segmentPlayer({ x: 0, y: 0.25, z: 5 }, { x: 0, y: 0.25, z: -5 }, { x: 0, y: 0, z: 0 }, false, 0);
+    expect(fromBehind).toMatchObject({ head: false });
   });
   it('the head takes four times as much from every gun', () => {
     for (const w of weapons.all()) {

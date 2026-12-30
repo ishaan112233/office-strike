@@ -44,17 +44,18 @@ function segmentCapsule(from: Vec3, to: Vec3, base: Vec3, end: Vec3, radius: num
   return dot(gap, gap) <= radius * radius ? s : null;
 }
 
-/** `lyingYaw` given means the player is prone, facing that way, with the body behind `feet`. */
+/** `lyingYaw` given means the player is prone, facing that way, with the body behind `feet`; then the part reached first is hit. */
 export function segmentPlayer(from: Vec3, to: Vec3, feet: Vec3, crouched: boolean, lyingYaw?: number): { t: number; head: boolean } | null {
   const up = (y: number): Vec3 => ({ x: feet.x, y: feet.y + y, z: feet.z });
   const behind = (m: number): Vec3 => ({ x: feet.x + Math.sin(lyingYaw!) * m, y: feet.y + PRONE.bodyY, z: feet.z + Math.cos(lyingYaw!) * m });
   const height = crouched ? HEIGHT.crouch : HEIGHT.stand;
   const headAt = up(lyingYaw === undefined ? height - HEAD_RADIUS : PRONE.headY);
   const head = segmentCapsule(from, to, headAt, headAt, HEAD_RADIUS);
-  if (head !== null) return { t: head, head: true };
+  if (head !== null && lyingYaw === undefined) return { t: head, head: true };
   const body = lyingYaw === undefined
     ? segmentCapsule(from, to, up(PLAYER_RADIUS), up(height - 2 * HEAD_RADIUS - PLAYER_RADIUS), PLAYER_RADIUS)
     : segmentCapsule(from, to, behind(PRONE.bodyFrom), behind(PRONE.bodyTo), PRONE.bodyRadius);
+  if (head !== null && (body === null || head <= body)) return { t: head, head: true };
   return body === null ? null : { t: body, head: false };
 }
 
