@@ -1,7 +1,8 @@
 /** Thrown grenades: flight under gravity, bouncing off the map, and going off after a fuse. */
 import { createBoxIndex, type Near } from './boxIndex';
 import { EYE, HEIGHT, THROW_GRAVITY, TICK_HZ } from './constants';
-import { faceNormal, segmentBox } from './hit';
+import { faceNormal, segmentBox, segmentPlayer } from './hit';
+import type { Target } from './throwables';
 import type { Box, PlayerId, Vec3 } from './types';
 
 /** Everything a grenade may do when it goes off. New grenades need only this. */
@@ -21,6 +22,8 @@ export interface GrenadeDef {
   perLife: number; // given at spawn, and the most a player can carry
   fuseSec: number;
   throwSpeed: number;
+  /** flies straight, and goes off at the first thing it touches, a player included, instead of bouncing */
+  rocket?: boolean;
   burst(context: BurstContext): void;
 }
 export interface Grenades { all(): GrenadeDef[]; get(id: string): GrenadeDef }
@@ -55,8 +58,8 @@ export function bodyPoints(feet: Vec3, crouched: boolean): { eye: Vec3; chest: V
  * One step of flight, with a bounce if something is in the way. Returns the face it bounced off, if any.
  * Shared by grenades, thrown items and their landing marks.
  */
-export function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): Vec3 | null {
-  g.vel.y -= THROW_GRAVITY * dt;
+export function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number, gravity = THROW_GRAVITY): Vec3 | null {
+  g.vel.y -= gravity * dt;
   const to = { x: g.pos.x + g.vel.x * dt, y: g.pos.y + g.vel.y * dt, z: g.pos.z + g.vel.z * dt };
   const hit = firstHit(g.pos, to, near(g.pos, to));
   if (!hit) {
@@ -75,6 +78,8 @@ export function move(g: { pos: Vec3; vel: Vec3 }, near: Near, dt: number): Vec3 
 }
 
 export const launch = (def: { throwSpeed: number }, dir: Vec3): Vec3 => ({ x: dir.x * def.throwSpeed, y: dir.y * def.throwSpeed, z: dir.z * def.throwSpeed });
+/** a rocket drives itself, so it does not fall */
+const pull = (def: GrenadeDef): number => (def.rocket ? 0 : THROW_GRAVITY);
 
 /** What an aimed throw shows: the flight up to where it first lands, and the surface it lands on. */
 export interface Aim {
@@ -89,9 +94,10 @@ function fly(def: GrenadeDef, from: Vec3, dir: Vec3, near: Near, dt: number): { 
   const path = [g.pos];
   let first: { at: number; face: Vec3 } | null = null;
   for (let t = 0; t < def.fuseSec - 1e-9; t += dt) {
-    const face = move(g, near, dt);
+    const face = move(g, near, dt, pull(def));
     if (face) first ??= { at: path.length, face };
     path.push({ ...g.pos });
+    if (face && def.rocket) break;
   }
   return { path, first };
 }
@@ -113,13 +119,26 @@ export function createGrenades(boxes: Box[]) {
     throw(owner: PlayerId, def: GrenadeDef, from: Vec3, dir: Vec3): void {
       live.push({ id: nextId++, owner, def, pos: { ...from }, vel: launch(def, dir), fuse: def.fuseSec });
     },
-    /** Moves every grenade, and returns the ones whose fuse ran out. `knock` hears each hard bounce. */
-    tick(dt: number, knock?: (kind: string, pos: Vec3) => void): { owner: PlayerId; def: GrenadeDef; pos: Vec3 }[] {
+    /**
+     * Moves every grenade, and returns the ones whose fuse ran out. `knock` hears each hard bounce.
+     * `targets` are the players a rocket can run into.
+     */
+    tick(dt: number, knock?: (kind: string, pos: Vec3) => void, targets: Target[] = []): { owner: PlayerId; def: GrenadeDef; pos: Vec3 }[] {
       for (const g of live) {
+        const from = { ...g.pos };
         const { x, y, z } = g.vel;
-        const n = move(g, near, dt);
-        if (n && -(x * n.x + y * n.y + z * n.z) > KNOCK_SPEED) knock?.(g.def.id, { ...g.pos });
+        const n = move(g, near, dt, pull(g.def));
         g.fuse -= dt;
+        if (g.def.rocket) {
+          // the flight already ends at a wall, so a player counts only when in front of it
+          let first: number | undefined;
+          for (const t of targets) {
+            const hit = t.id === g.owner ? null : segmentPlayer(from, g.pos, t.pos, t.crouched);
+            if (hit && (first === undefined || hit.t < first)) first = hit.t;
+          }
+          if (first !== undefined) g.pos = { x: from.x + (g.pos.x - from.x) * first, y: from.y + (g.pos.y - from.y) * first, z: from.z + (g.pos.z - from.z) * first };
+          if (n || first !== undefined) g.fuse = 0;
+        } else if (n && -(x * n.x + y * n.y + z * n.z) > KNOCK_SPEED) knock?.(g.def.id, { ...g.pos });
       }
       const done = live.filter((g) => g.fuse <= 1e-9);
       live = live.filter((g) => g.fuse > 1e-9);

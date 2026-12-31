@@ -59,6 +59,14 @@ the end of the arc is the real flight), and a circle lies on the floor or wall t
 the circle before it goes off. The kill list draws the gun or grenade from its model, so a new one needs
 no icon.
 
+The bazooka is one rocket for the whole match: dying does not give another, and it is never left in a
+bag. It is taken out like a gun (5 or B, or its slot in the weapon bar) and Fire sends the rocket, which
+flies straight to the crosshair, goes off at the first thing it touches, a player included, and kills
+within 4 m (`src/content/grenades/bazooka.ts`). It is not one of the guns or grenades: the match is given
+it as its `rocket` (`src/host/game.worker.ts`), and it sits in the hand after the guns. The launcher and
+the rocket are built in code (`launcher` and `rocket` in `src/client/scene/assets.ts`). Bots carry one and
+never fire it.
+
 Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
 sound, a model or a plain block) and one entry in its `index.ts`. A model goes in `public/assets/models`.
 These funny items are switched off for now: `FUNNY_ITEMS` in that `index.ts` brings them back.

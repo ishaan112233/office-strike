@@ -1,5 +1,5 @@
 /** The HUD filled with sample values, so it can be arranged before and between fights. */
-import { GRENADE_IDS } from '../../content/grenades';
+import { bazooka, GRENADE_IDS } from '../../content/grenades';
 import { weapons } from '../../content/weapons';
 import type { MapDef, PlayerSnapshot } from '../../core/types';
 import type { Assets } from '../scene/assets';
@@ -13,7 +13,7 @@ const byId = (id: string) => document.getElementById(id)!;
 function fill(assets: Assets, map: MapDef): void {
   const gun = weapons.all()[0]!;
   const picture = hudPicture(assets);
-  createInventory(inventoryParts(byId), weapons.all().map((w) => w.id), picture).update({
+  createInventory(inventoryParts(byId), [...weapons.all().map((w) => w.id), bazooka.id], picture).update({
     weapon: gun.id, reloading: false, ammo: gun.magSize, reserve: gun.reserve,
     grenades: Object.fromEntries(GRENADE_IDS.map((id) => [id, 3])), items: [], itemWait: 0, throwWait: 0,
   } as unknown as PlayerSnapshot, GRENADE_IDS[0]!);

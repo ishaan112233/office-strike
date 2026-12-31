@@ -103,6 +103,11 @@ export function createViewModel(assets: Assets, high = true) {
       const held = holding(assets.arms, gripFor(next), gun.support);
       return { objects: [model, held.arms.group], reload: createReloadRig(reloadFor(next), model, shade(gun.spares.clone()), held) };
     }
+    const launcher = assets.launchers[next];
+    if (launcher) { // held in both hands like the rifle, with nothing to reload
+      const grip = gripFor(next);
+      return { objects: [shade(launcher.clone()), holding(assets.arms, grip, launcher.userData.support as number).arms.group], reload: null };
+    }
     const grenade = assets.grenades[next];
     if (grenade) {
       const grip = gripFor(next);

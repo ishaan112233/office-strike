@@ -3,7 +3,7 @@ import { ITEM_WAIT_SEC, LOOT_HEALTH, MATCH_SEC, MAX_HEALTH, MAX_ITEMS, MAX_REWIN
 import { createHistory } from './history';
 import { createBoxIndex } from './boxIndex';
 import { bulletDamage } from './damage';
-import { bodyPoints, clearLine, createGrenades, type Grenades } from './grenades';
+import { bodyPoints, clearLine, createGrenades, type GrenadeDef, type Grenades } from './grenades';
 import { handKinds } from './hand';
 import { faceNormal, segmentBox, segmentPlayer } from './hit';
 import { createLoot, type Bag } from './loot';
@@ -38,6 +38,8 @@ interface Player {
   cooldowns: number[];
   reloadLeft: number;
   grenades: Record<string, number>;
+  /** rockets left for the whole match: a spawn does not refill them, and a bag never holds one */
+  rockets: number;
   throwWait: number;
   items: string[];
   /** the grenade or throwable chosen for the hand */
@@ -59,10 +61,12 @@ export interface Arsenal { get(id: string): WeaponDef; all(): WeaponDef[] }
 export const DEFAULT_PRIMARY = 'rifle';
 const UP: Vec3 = { x: 0, y: 1, z: 0 };
 
-export interface MatchOptions { map: MapDef; mover: Mover; weapons: Arsenal; grenades: Grenades; throwables: Throwables; durationSec?: number; random?: () => number }
+export interface MatchOptions { map: MapDef; mover: Mover; weapons: Arsenal; grenades: Grenades; throwables: Throwables;
+  /** each player has `perLife` of these for the whole match. It is held in the hand after the guns, and Fire sends it */
+  rocket?: GrenadeDef; durationSec?: number; random?: () => number }
 export type Match = ReturnType<typeof createMatch>;
 
-export function createMatch({ map, mover, weapons, grenades, throwables, durationSec = MATCH_SEC, random }: MatchOptions) {
+export function createMatch({ map, mover, weapons, grenades, throwables, rocket, durationSec = MATCH_SEC, random }: MatchOptions) {
   const thrown = createGrenades(map.boxes);
   const items = createItems(map.boxes);
   const loot = createLoot();
@@ -98,16 +102,20 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
   const held = (p: Player): WeaponDef | undefined => p.loadout[p.slot];
   const holdsItems = (p: Player): boolean => p.slot === p.loadout.length;
   const itemInHand = (p: Player): string => {
+    if (rocket && p.item === rocket.id) return rocket.id; // stays in hand once fired, until the player puts it away
     const kinds = handKinds(grenades.all().map((g) => g.id), p.grenades, p.items);
     return kinds.includes(p.item) ? p.item : (kinds[0] ?? '');
   };
 
   function throwGrenade(p: Player, cmd: InputCmd, events: MatchEvent[]): void {
-    if (!p.grenades[cmd.grenade] || p.throwWait > 0) return;
-    p.grenades[cmd.grenade]!--;
+    const fired = cmd.grenade === rocket?.id ? rocket : undefined;
+    if (fired && !(holdsItems(p) && itemInHand(p) === fired.id)) return; // like a gun, it fires only from the hands
+    if (!(fired ? p.rockets : p.grenades[cmd.grenade]) || p.throwWait > 0) return;
+    if (fired) p.rockets--;
+    else p.grenades[cmd.grenade]!--;
     p.throwWait = THROW_WAIT_SEC;
     const pos = bodyPoints(p.body.pos, p.body.crouched).eye;
-    thrown.throw(p.id, grenades.get(cmd.grenade), pos, aimDir(cmd));
+    thrown.throw(p.id, fired ?? grenades.get(cmd.grenade), pos, aimDir(cmd));
     events.push({ type: 'throw', by: p.id, kind: cmd.grenade, pos });
   }
 
@@ -121,9 +129,11 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
     events.push({ type: 'throw', by: p.id, kind: cmd.item, pos });
   }
 
+  /** the players a thrown item or a rocket can run into */
+  const bodies = () => [...players.values()].filter((p) => p.alive).map((p) => ({ id: p.id, pos: p.body.pos, crouched: p.body.crouched }));
+
   function flyItems(dt: number, events: MatchEvent[]): void {
-    const targets = [...players.values()].filter((p) => p.alive).map((p) => ({ id: p.id, pos: p.body.pos, crouched: p.body.crouched }));
-    for (const { owner, def, pos, target } of items.step(dt, timeMs, targets)) {
+    for (const { owner, def, pos, target } of items.step(dt, timeMs, bodies())) {
       events.push({ type: 'thump', kind: def.id, pos });
       const victim = target ? players.get(target) : undefined;
       if (victim?.alive) damage(victim, owner, def.damage, def.id, events);
@@ -131,7 +141,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
   }
 
   function burstGrenades(dt: number, events: MatchEvent[]): void {
-    for (const { owner, def, pos } of thrown.tick(dt, (kind, pos) => events.push({ type: 'bounce', kind, pos }))) {
+    for (const { owner, def, pos } of thrown.tick(dt, (kind, pos) => events.push({ type: 'bounce', kind, pos }), bodies())) {
       events.push({ type: 'explode', kind: def.id, pos });
       def.burst({
         pos,
@@ -316,6 +326,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
     const gun = held(p);
     if (gun) return { weapon: gun.id, ammo: p.mags[p.slot]!, reserve: p.reserves[p.slot]! };
     const kind = itemInHand(p);
+    if (kind === rocket?.id) return { weapon: kind, ammo: p.rockets, reserve: 0 };
     const count = p.grenades[kind];
     if (count === undefined) return { weapon: kind, ammo: p.items.filter((i) => i === kind).length, reserve: p.items.length };
     return { weapon: kind, ammo: count, reserve: Object.values(p.grenades).reduce((sum, n) => sum + n, 0) };
@@ -328,7 +339,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
       const start = loadout.indexOf(weapons.get(primary));
       const p: Player = {
         id, name, body: { pos: { x: 0, y: 0, z: 0 }, velY: 0, crouched: false }, yaw: 0, pitch: 0, health: 0,
-        alive: false, loadout, slot: start, start, mags: [], reserves: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, grenades: {}, throwWait: 0, items: [], item: '', itemWait: 0, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
+        alive: false, loadout, slot: start, start, mags: [], reserves: [], triggerHeld: false, cooldowns: [], reloadLeft: 0, grenades: {}, rockets: rocket?.perLife ?? 0, throwWait: 0, items: [], item: '', itemWait: 0, respawnLeft: 0, kills: 0, deaths: 0, lastSeq: 0,
         queuedSeq: 0, credit: 0, queue: [], history: createHistory(),
       };
       spawn(p);
@@ -374,7 +385,7 @@ export function createMatch({ map, mover, weapons, grenades, throwables, duratio
         players: [...players.values()].map((p) => ({
           id: p.id, name: p.name, teamId: p.id, pos: p.body.pos, velY: p.body.velY, yaw: p.yaw, pitch: p.pitch,
           crouched: p.body.crouched, grounded: p.body.grounded ?? true, climb: p.body.climb ?? null, firingLeft: p.body.firingLeft ?? 0, health: p.health, alive: p.alive, ...inHand(p),
-          reloading: p.reloadLeft > 0, grenades: { ...p.grenades }, throwWait: p.throwWait,
+          reloading: p.reloadLeft > 0, grenades: { ...p.grenades, ...(rocket && { [rocket.id]: p.rockets }) }, throwWait: p.throwWait,
           items: [...p.items], itemWait: p.itemWait, gunsEmpty: p.mags.every((mag, slot) => mag === 0 && p.reserves[slot] === 0), kills: p.kills,
           deaths: p.deaths, lastSeq: p.lastSeq,
         })),

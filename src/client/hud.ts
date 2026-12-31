@@ -1,3 +1,4 @@
+import { bazooka } from '../content/grenades';
 import { weapons } from '../content/weapons';
 import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
 import type { MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } from '../core/types';
@@ -36,7 +37,7 @@ export function createHud(map: MapDef, assets: Assets, lootPrompt = () => `Press
   byId('hud').hidden = false;
   const picture = hudPicture(assets);
   const feed = createKillFeed(byId('kills'), (id) => picture(id, 'feed'));
-  const inventory = createInventory(inventoryParts(byId), weapons.all().map((w) => w.id), picture);
+  const inventory = createInventory(inventoryParts(byId), [...weapons.all().map((w) => w.id), bazooka.id], picture);
 
   const nameOf = (id: string) => names.get(id) ?? '?';
   const ranked = () => rank(players);

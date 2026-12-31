@@ -2,7 +2,7 @@
  * What the game sounds like. Shots, footsteps, grenades, loot and reloads are recordings, listed in
  * src/content/sounds (credits in public/assets/LICENSES.md). The small cues are made in code.
  */
-import { BOUNCE_SOUND, BURST_SOUNDS, DEFAULT_SURFACE, gunSound, LOOT_SOUND, reloadFile, soundFiles, STEP_SOUNDS, THROW_SOUND, type Pace, type Sound } from '../content/sounds';
+import { BOUNCE_SOUND, BURST_SOUNDS, DEFAULT_SURFACE, LAUNCH_SOUNDS, gunSound, LOOT_SOUND, reloadFile, soundFiles, STEP_SOUNDS, THROW_SOUND, type Pace, type Sound } from '../content/sounds';
 import type { ThrowableDef } from '../core/throwables';
 import type { Vec3 } from '../core/types';
 import { settings } from './settings';
@@ -84,11 +84,12 @@ export function createAudio(surface?: string) {
       const at = place(pos, me, REACH.step);
       play(steps[pace], own ? { gain: OWN_STEP } : { gain: at.gain * at.gain, pan: at.pan, cutoff: at.cutoff });
     },
-    /** a grenade leaving a hand. Items have no pin, so they are silent here. */
+    /** a grenade leaving a hand, or a rocket its tube. Items have no pin, so they are silent here. */
     toss(kind: string, pos: Vec3, me: Listener): void {
       if (!BURST_SOUNDS[kind]) return;
-      const at = place(pos, me, REACH.knock);
-      play(THROW_SOUND, { gain: at.gain, pan: at.pan, cutoff: at.cutoff });
+      const launch = LAUNCH_SOUNDS[kind];
+      const at = place(pos, me, launch ? REACH.shot : REACH.knock);
+      play(launch ?? THROW_SOUND, { gain: at.gain, pan: at.pan, cutoff: at.cutoff });
     },
     bounce(pos: Vec3, me: Listener): void {
       const at = place(pos, me, REACH.knock);

@@ -1,7 +1,7 @@
 /** The host's match runs here, so a hidden tab does not slow it down. */
 import { createCrew } from '../bots/crew';
 import { difficulties } from '../content/difficulties';
-import { grenades } from '../content/grenades';
+import { bazooka, grenades } from '../content/grenades';
 import { DEFAULT_MAP, maps } from '../content/maps';
 import { inPlay } from '../content/throwables';
 import { PRIMARY_IDS, weapons } from '../content/weapons';
@@ -24,7 +24,7 @@ const durationSec = settings.minutes ? settings.minutes * 60 : undefined;
 const skill = settings.bots ? difficulties.get(settings.bots) : undefined;
 createMover(map).then((mover) => {
   const bots = skill && ((match: Match) => createCrew({ match, map, skill, weapons, primaries: PRIMARY_IDS, grenades, throwables: inPlay }));
-  const host = createGameHost({ map, mover, weapons, grenades, throwables: inPlay, durationSec, send, bots });
+  const host = createGameHost({ map, mover, weapons, grenades, throwables: inPlay, rocket: bazooka, durationSec, send, bots });
   self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
     if (data.k === 'msg') host.receive(data.id, data.raw);
     else host.leave(data.id);

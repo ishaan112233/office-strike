@@ -1,5 +1,5 @@
 /** Everything a player can bind a key to. A new action is one line here, plus what it does in `input.ts`. */
-import { grenades } from '../../content/grenades';
+import { bazooka, grenades } from '../../content/grenades';
 import { inPlay } from '../../content/throwables';
 import { weapons } from '../../content/weapons';
 
@@ -35,5 +35,7 @@ export const ACTIONS: ActionDef[] = [
   ...weapons.all().map((w, slot) => ({ id: weaponAction(w.id), label: w.name, keys: [`Digit${slot + 1}`] })),
   // the slot after the guns; pressed again, it takes the next kind of grenade. Fire is hold to aim, let go to throw
   { id: 'throwables', label: `${inPlay.all().length ? 'Grenades and throwables' : 'Take out a grenade'} (again for next)`, keys: [`Digit${weapons.all().length + 1}`] },
+  // taken out like a gun, on the number after the throwables; Fire sends its one rocket
+  { id: weaponAction(bazooka.id), label: bazooka.name, keys: [`Digit${weapons.all().length + 2}`, 'KeyB'] },
   { id: 'scoreboard', label: 'Scoreboard', keys: ['Tab'] },
 ];

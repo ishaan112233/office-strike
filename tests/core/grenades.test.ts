@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { grenades } from '../../src/content/grenades';
+import { bazooka } from '../../src/content/grenades/bazooka';
 import { throwables } from '../../src/content/throwables';
 import { weapons } from '../../src/content/weapons';
 import { createMatch } from '../../src/core/match';
@@ -94,5 +95,50 @@ describe('grenades', () => {
     s.ticks(150, { pitch: -0.3 });
     const flashed = s.events.flatMap((e) => (e.type === 'flash' ? [e.id] : []));
     expect(flashed).toEqual(['a']);
+  });
+});
+
+describe('the bazooka', () => {
+  /** players a and b, 20 m apart, in a match that has the bazooka */
+  function armed() {
+    const match = createMatch({ map: flatMap, mover, weapons, grenades, throwables, rocket: bazooka, random: () => 0 });
+    match.addPlayer('a', 'A');
+    match.addPlayer('b', 'B');
+    let seq = 0;
+    const events: MatchEvent[] = [];
+    const ticks = (n: number, input: Parameters<typeof cmd>[0] = {}) => {
+      for (let i = 0; i < n; i++) {
+        match.applyInput('a', cmd({ ...input, seq: ++seq }));
+        events.push(...match.tick(1 / 60));
+      }
+    };
+    const player = (id: string) => match.snapshot().players.find((p) => p.id === id)!;
+    return { ticks, player, events };
+  }
+  /** the bazooka in the hands, after the guns */
+  const out = { slot: weapons.all().length, item: 'bazooka' };
+  it('its rocket goes off on the player it runs into, and kills them', () => {
+    const s = armed();
+    const pitch = Math.atan2(1 - 1.6, 20); // at b's chest
+    s.ticks(1, { grenade: 'bazooka', pitch }); // still put away: nothing leaves
+    s.ticks(2, { ...out, pitch });
+    expect([s.player('a').weapon, s.player('a').ammo]).toEqual(['bazooka', 1]);
+    s.ticks(1, { ...out, grenade: 'bazooka', pitch });
+    s.ticks(30, { ...out, pitch });
+    const boom = s.events.flatMap((e) => (e.type === 'explode' ? [e] : []));
+    expect(boom).toHaveLength(1);
+    expect(boom[0]!.pos.z).toBeGreaterThan(-20); // on b's body, not on the ground far behind
+    expect(boom[0]!.pos.z).toBeLessThan(-19);
+    expect(s.player('b').alive).toBe(false);
+  });
+  it('is one rocket a match: dying does not bring another', () => {
+    const s = armed();
+    expect(s.player('a').grenades.bazooka).toBe(1);
+    s.ticks(1, { ...out, grenade: 'bazooka', pitch: -1.5 }); // at a's own feet
+    s.ticks(10);
+    expect(s.player('a').alive).toBe(false);
+    s.ticks(310);
+    expect(s.player('a').alive).toBe(true);
+    expect(s.player('a').grenades).toEqual({ frag: 3, flash: 3, bazooka: 0 });
   });
 });

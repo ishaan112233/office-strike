@@ -1,4 +1,4 @@
-import { GRENADE_IDS } from '../content/grenades';
+import { bazooka, GRENADE_IDS } from '../content/grenades';
 import { weapons } from '../content/weapons';
 import { AIMED_RECOIL } from '../content/weapons/handling';
 import { handKinds } from '../core/hand';
@@ -33,7 +33,9 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: 
   const aim = createAim();
   const hands = weapons.all().length; // the slot after the last gun: a grenade or a throwable
   const item = createItemSelect();
-  const weapon = createWeaponSelect(hands + 1, startSlot, (slot) => slot !== hands || item.current() !== '');
+  let launcher = false; // the bazooka is what the hand after the guns holds
+  let rockets = 0; // left for this match, as the host last said
+  const weapon = createWeaponSelect(hands + 1, startSlot, (slot) => slot !== hands || launcher || item.current() !== '');
   let gunsEmpty = false;
   let winding = false; // fire held with a grenade or item in hand: the landing mark shows, letting go throws
   let toss = ''; // the item thrown now
@@ -57,15 +59,26 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: 
     return { yaw: yaw + recoil.yaw, pitch: level(pitch + recoil.pitch), aiming: sighting() };
   };
   /** switching away puts the item back without throwing it */
-  const settle = () => { if (!inHands()) winding = false; };
+  const settle = () => { if (!inHands()) winding = launcher = false; };
 
   /** what happens the moment a key goes down; held actions are read each tick instead */
   const onPress: Record<string, () => void> = {
     fire: () => {
-      if (inHands()) winding = item.current() !== '';
+      if (inHands() && launcher) grenade = bazooka.id; // no winding up: the rocket leaves at once
+      else if (inHands()) winding = item.current() !== '';
       else clicked = true; // a click shorter than one tick must still fire
     },
-    throwables: () => { if (inHands()) item.next(); else weapon.pick(hands); },
+    throwables: () => {
+      if (inHands() && !launcher) item.next();
+      else weapon.pick(hands);
+      launcher = false;
+    },
+    [weaponAction(bazooka.id)]: () => {
+      if (!rockets) return; // its one rocket is gone
+      launcher = true;
+      winding = false;
+      weapon.pick(hands);
+    },
     reload: () => { reload = true; },
     loot: () => { use = true; },
     jump: () => { jump = true; },
@@ -185,10 +198,15 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: 
     },
     /** what the host says the player carries. Running out of rounds in every gun brings out the items. */
     carry(me: Pick<PlayerSnapshot, 'grenades' | 'items' | 'gunsEmpty'>): void {
+      rockets = me.grenades[bazooka.id] ?? 0;
+      if (launcher && !rockets) { // fired: the empty tube goes away and the gun comes back
+        launcher = false;
+        weapon.back();
+      }
       const chosen = item.current();
       item.carry(handKinds(GRENADE_IDS, me.grenades, me.items));
       if (item.current() !== chosen) winding = false; // never throw what the player was not aiming
-      if (inHands() && !item.current()) weapon.back(); // the last one is gone: the gun comes out again
+      if (inHands() && !launcher && !item.current()) weapon.back(); // the last one is gone: the gun comes out again
       const out = me.gunsEmpty && me.items.length > 0;
       if (out && !gunsEmpty) weapon.pick(hands);
       gunsEmpty = out;
@@ -202,6 +220,7 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: 
       pitch = 0;
       recoil.reset();
       weapon.reset(); // a fresh spawn starts with the chosen weapon
+      launcher = false;
       tossing = ''; // a key held through death must not throw the new life's grenade
       winding = false;
       toss = '';
@@ -228,7 +247,7 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: 
         aim: sighting(),
         reload,
         slot: weapon.slot(),
-        item: toss || item.current(),
+        item: toss || (launcher ? bazooka.id : item.current()),
         toss: toss !== '',
         grenade,
         use,

@@ -1,5 +1,6 @@
 import { createRegistry } from '../../core/registry';
 import type { GrenadeDef } from '../../core/grenades';
+import { bazooka } from './bazooka';
 import { flash } from './flash';
 import { frag } from './frag';
 
@@ -8,3 +9,6 @@ export const grenades = createRegistry<GrenadeDef>();
 [frag, flash].forEach((g) => grenades.register(g));
 
 export const GRENADE_IDS = [frag.id, flash.id];
+
+/** One rocket a match, held and fired like a gun. It is not one of the grenades: it is never in a bag, and no spawn brings another. */
+export { bazooka };

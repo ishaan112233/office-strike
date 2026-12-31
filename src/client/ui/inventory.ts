@@ -47,7 +47,10 @@ export function createInventory(parts: InventoryParts, guns: string[], picture: 
         parts.ammo.textContent = me.reloading ? '--' : String(me.ammo);
         parts.reserve.textContent = `/${me.reserve}`;
       }
-      for (const [id, slot] of slots) slot.classList.toggle('active', id === active);
+      for (const [id, slot] of slots) {
+        slot.classList.toggle('active', id === active);
+        slot.classList.toggle('spent', me.grenades[id] === 0); // a gun is not counted there, so only what is used up for good
+      }
       const slot = slots.get(active)!;
       if (parts.rounds.parentElement !== slot) slot.append(parts.rounds);
       parts.root.classList.toggle('away', !gunOut);
