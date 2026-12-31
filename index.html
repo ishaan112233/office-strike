@@ -25,6 +25,7 @@
   .slider { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
   .slider output { color: #ffb321; font-weight: 700; }
   .slider input { appearance: none; width: 100%; height: 24px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+  .slider input:disabled { opacity: .5; cursor: default; }
   .slider input:focus-visible { outline: 1px solid #ffb321; outline-offset: 3px; }
   .slider input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #ffb321 var(--fill), rgba(255,255,255,.18) var(--fill)); }
   .slider input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: 18px; height: 18px; margin-top: -6px; border: 3px solid #161000; border-radius: 50%; background: #ffb321; box-shadow: 0 0 0 1px #ffb321; }
@@ -60,12 +61,24 @@
   #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000; font-weight: 600; z-index: 1; }
   #hud > * { position: absolute; }
   .panel { background: rgba(10,15,20,.55); border-radius: 4px; padding: 8px 14px; }
-  #cross { --gap: 6px; top: 50%; left: 50%; width: 2px; height: 2px; margin: -1px 0 0 -1px; background: #fff; }
-  #cross i { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
-  #cross i:nth-child(1), #cross i:nth-child(2) { width: 2px; height: 8px; left: 0; }
-  #cross i:nth-child(3), #cross i:nth-child(4) { height: 2px; width: 8px; top: 0; }
-  #cross i:nth-child(1) { bottom: var(--gap); } #cross i:nth-child(2) { top: var(--gap); }
-  #cross i:nth-child(3) { right: var(--gap); } #cross i:nth-child(4) { left: var(--gap); }
+  /* the crosshair, in the game and in its preview. The box is always 2px, so an arm starts 1px nearer the centre than --gap */
+  .crosshair { position: absolute; top: 50%; left: 50%; width: 2px; height: 2px; margin: -1px 0 0 -1px; }
+  .crosshair i { position: absolute; background: var(--color); }
+  .crosshair i:nth-child(1), .crosshair i:nth-child(2) { width: var(--thick); height: var(--len); left: calc(1px - var(--thick) / 2); }
+  .crosshair i:nth-child(3), .crosshair i:nth-child(4) { height: var(--thick); width: var(--len); top: calc(1px - var(--thick) / 2); }
+  .crosshair i:nth-child(1) { bottom: var(--gap); } .crosshair i:nth-child(2) { top: var(--gap); }
+  .crosshair i:nth-child(3) { right: var(--gap); } .crosshair i:nth-child(4) { left: var(--gap); }
+  /* the centre dot, and the circle's ring with its inner edge --gap from the centre */
+  .crosshair::before { content: ""; position: absolute; width: var(--dot, var(--thick)); height: var(--dot, var(--thick)); left: calc(1px - var(--dot, var(--thick)) / 2); top: calc(1px - var(--dot, var(--thick)) / 2); background: var(--color); }
+  .crosshair[data-style="dot"] { --dot: calc(var(--thick) * 2); }
+  .crosshair[data-style="dot"]::before, .crosshair[data-style="circle"]::before { border-radius: 50%; }
+  .crosshair[data-style="circle"]::after { content: ""; position: absolute; width: calc(var(--gap) * 2); height: calc(var(--gap) * 2); left: calc(1px - var(--gap) - var(--thick)); top: calc(1px - var(--gap) - var(--thick)); border: var(--thick) solid var(--color); border-radius: 50%; }
+  .crosshair[data-style="cross"]::before, .crosshair[data-style="dot"] i, .crosshair[data-style="circle"] i { display: none; }
+  .crosshair.outline i, .crosshair.outline[data-style="dot"]::before { box-shadow: 0 0 2px #000; }
+  .crosshair.outline[data-style="circle"]::after { box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
+  #crossPreview { position: relative; flex: none; align-self: center; width: 140px; height: 140px; border: 1px solid #3a4a57; border-radius: 3px; background: linear-gradient(90deg, #121b23 50%, #9fb0bd 50%); }
+  [data-panel="crosshair"] input[type="checkbox"] { accent-color: #ffb321; }
+  #menu [data-panel="crosshair"] input[type="color"] { width: 64px; height: 36px; padding: 3px; cursor: pointer; }
   #hitmarker { top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 30px; opacity: 0; }
   #hitmarker.show { animation: fade .25s; }
   /* a ring that fills round the crosshair while reloading, with the word under it */
@@ -140,7 +153,7 @@
   <canvas id="view"></canvas>
   <div id="hud" hidden>
     <div id="blind"></div><div id="damage"></div><div id="scope" hidden></div><div id="redDot" hidden></div><div id="direction"></div>
-    <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hitmarker">✕</div>
+    <div id="cross" class="crosshair"><i></i><i></i><i></i><i></i></div><div id="hitmarker">✕</div>
     <div id="gunSign" hidden><i></i><span id="gunSignText" role="status"></span></div>
     <canvas id="minimap" width="180" height="180"></canvas>
     <div id="topbar" class="panel"><div id="clock"></div></div>
@@ -251,8 +264,32 @@
       <label>Graphics <select id="quality"><option value="high">High</option><option value="low">Low (phones, older laptops)</option></select></label>
       <small>Graphics changes apply to the next match.</small>
       <label>Frame limit <select id="frameLimit"><option value="0">Off (smoothest)</option><option value="60">60 fps (cooler device)</option></select></label>
+      <button data-open="crosshair">Crosshair</button>
       <button data-hud-editor>Customize HUD</button>
       <button data-back>Back</button>
+    </section>
+
+    <section data-panel="crosshair" hidden>
+      <h2>Crosshair</h2>
+      <div id="crossPreview" aria-hidden="true"><div class="crosshair"><i></i><i></i><i></i><i></i></div></div>
+      <label>Style <select id="crossStyle"><option value="cross">Cross</option><option value="dot">Dot</option><option value="cross-dot">Cross and dot</option><option value="circle">Circle</option></select></label>
+      <label>Colour <input id="crossColor" type="color" /></label>
+      <div class="slider">
+        <label for="crossLength">Length</label><output id="crossLengthChosen" for="crossLength"></output>
+        <input id="crossLength" type="range" />
+      </div>
+      <div class="slider">
+        <label for="crossThickness">Thickness</label><output id="crossThicknessChosen" for="crossThickness"></output>
+        <input id="crossThickness" type="range" />
+      </div>
+      <div class="slider">
+        <label for="crossGap">Gap</label><output id="crossGapChosen" for="crossGap"></output>
+        <input id="crossGap" type="range" />
+      </div>
+      <label>Dark edge <input id="crossOutline" type="checkbox" /></label>
+      <label>Opens up when you move <input id="crossMoves" type="checkbox" /></label>
+      <button id="crossReset">Reset crosshair</button>
+      <button data-open="settings">Back</button>
     </section>
 
     <section data-panel="credits" hidden>
