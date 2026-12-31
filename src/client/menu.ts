@@ -1,3 +1,4 @@
+import { posthog } from './posthog';
 import { DEFAULT_DIFFICULTY, difficulties } from '../content/difficulties';
 import { maps, PLAY_MAPS } from '../content/maps';
 import { PRIMARY_IDS } from '../content/weapons';
@@ -133,7 +134,7 @@ let joinedCode = '';
 const lost = () => { byId('rejoin').hidden = joinedCode === ''; };
 byId('rejoin').addEventListener('click', () => { location.href = `/r/${joinedCode}`; });
 
-async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting: string): Promise<void> {
+async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting: string, entry: { kind: 'create' | 'join'; properties: Record<string, unknown> }): Promise<void> {
   busy.forEach((b) => (b.disabled = true));
   statuses.forEach((other) => (other.textContent = ''));
   status.textContent = waiting;
@@ -145,7 +146,9 @@ async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting:
     preview?.stop();
     preview = null;
     // every gun is carried; the first is in hand at the start
-    game = await startGame({ link, name: player.name(), primary: PRIMARY_IDS[0]!, assets, canvas, gate, onLost: lost, onOver: phone.closeEditor });
+    game = await startGame({ link, name: player.name(), primary: PRIMARY_IDS[0]!, assets, canvas, gate, onLost: lost, onOver: () => { posthog.logger.info('match completed', { entry: entry.kind }); posthog.capture('match_completed', { entry: entry.kind, ...entry.properties, touch: gate.touch() }); phone.closeEditor(); } });
+    posthog.logger.info('match started', { entry: entry.kind, touch: gate.touch() });
+    posthog.capture(entry.kind === 'create' ? 'room_created' : 'room_joined', { ...entry.properties, touch: gate.touch() });
     lifecycle = createTouchLifecycle(gate, game.release);
     if (gate.touch()) keepAwake();
     phone.apply();
@@ -153,6 +156,8 @@ async function enter(status: HTMLElement, connect: () => Promise<Link>, waiting:
     show('pause');
   } catch (error) {
     console.warn(error);
+    posthog.logger.error('room entry failed', { entry: entry.kind, reason: error instanceof JoinError ? 'join_error' : 'start_error' });
+    posthog.capture('room_entry_failed', { entry: entry.kind, ...entry.properties, reason: error instanceof JoinError ? 'join_error' : 'start_error' });
     status.textContent = error instanceof JoinError ? error.message : 'Could not start the game. Please try again.';
     busy.forEach((b) => (b.disabled = false));
     // the preview was stopped if the room turned out to be full; a failed download is already on screen
@@ -174,7 +179,7 @@ byId('create').addEventListener('click', () =>
     byId('hostTip').hidden = false;
     addEventListener('beforeunload', (e) => e.preventDefault());
     return link;
-  }, 'Creating room...'),
+  }, 'Creating room...', { kind: 'create', properties: { map_id: mapPicker.value, minutes: Number(minutesPicker.value), bots: botPicker.value || 'none' } }),
 );
 
 byId('join').addEventListener('click', () => {
@@ -187,7 +192,7 @@ byId('join').addEventListener('click', () => {
   const waiting = gate.touch()
     ? 'Joining. Use the host’s Wi-Fi, and tap Allow if asked about your local network.'
     : 'Joining. Click Allow if your browser asks about your local network.';
-  void enter(status, () => joinRoom(code), waiting).then(() => {
+  void enter(status, () => joinRoom(code), waiting, { kind: 'join', properties: { room_code: code } }).then(() => {
     if (!game) return;
     joinedCode = code;
     byId('room').textContent = `Room ${code}`;
@@ -201,7 +206,11 @@ byId('resume').addEventListener('click', () => {
   else fullscreen.restore(); // after the mouse: this one needs the click more
 });
 createCopyButton(byId('share'), () => byId('invite').textContent!);
-byId('again').addEventListener('click', () => { location.href = '/'; });
+byId('share').addEventListener('click', () => posthog.capture('invite_link_copied'));
+byId('again').addEventListener('click', () => {
+  posthog.capture('match_play_again_clicked');
+  location.href = '/';
+});
 byId('leave').addEventListener('click', () => {
   // a thumb can brush a button, and iPhone does not ask before a page is left: so ask here
   const button = byId('leave');
@@ -212,6 +221,7 @@ byId('leave').addEventListener('click', () => {
     return;
   }
   // leaving the page ends the match; a computer asks the host to confirm first
+  posthog.capture('match_left');
   location.href = '/';
 });
 
