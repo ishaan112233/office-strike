@@ -1,3 +1,4 @@
+import { bazooka } from '../content/grenades';
 import { weapons } from '../content/weapons';
 import { MAX_HEALTH, RESPAWN_SEC } from '../core/constants';
 import type { MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } from '../core/types';
@@ -36,7 +37,7 @@ export function createHud(map: MapDef, assets: Assets, lootPrompt = () => `Press
   byId('hud').hidden = false;
   const picture = hudPicture(assets);
   const feed = createKillFeed(byId('kills'), (id) => picture(id, 'feed'));
-  const inventory = createInventory(inventoryParts(byId), weapons.all().map((w) => w.id), picture);
+  const inventory = createInventory(inventoryParts(byId), [...weapons.all().map((w) => w.id), bazooka.id], picture);
 
   const nameOf = (id: string) => names.get(id) ?? '?';
   const ranked = () => rank(players);
@@ -90,6 +91,10 @@ export function createHud(map: MapDef, assets: Assets, lootPrompt = () => `Press
           byId('banner').textContent = lootText(e.health);
           flash(byId('banner'));
         }
+        if (e.type === 'pickup' && e.by === myId && e.kind === bazooka.id) {
+          byId('banner').textContent = 'You have the bazooka';
+          flash(byId('banner'));
+        }
         if (e.type !== 'kill') continue;
         if (e.victim === myId) killedBy = nameOf(e.killer);
         feed.add(e.weapon, nameOf(e.killer), nameOf(e.victim), e.killer === myId);
@@ -107,7 +112,7 @@ export function createHud(map: MapDef, assets: Assets, lootPrompt = () => `Press
       byId('direction').style.transform = `translate(-50%, -50%) rotate(${angle}rad)`;
       flash(byId('direction'));
     },
-    frame(x: number, z: number, yaw: number, view: { sight: SightDef['kind'] | null; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null; shooters: Shooter[] }): void {
+    frame(x: number, z: number, yaw: number, view: { sight: SightDef['kind'] | null; aiming: boolean; speed: number; loot: boolean; sign: AmmoSign; reloadDone: number | null; shooters: Shooter[]; pickups: Vec3[] }): void {
       // why the gun will not fire, right where the player is looking
       const sign = byId('gunSign');
       sign.hidden = view.sign === null;
@@ -120,7 +125,7 @@ export function createHud(map: MapDef, assets: Assets, lootPrompt = () => `Press
       byId('redDot').hidden = view.sight !== 'dot';
       byId('cross').hidden = !showsCrosshair(view.aiming, view.sign);
       applyCrosshair(byId('cross'), settings.crosshair, view.speed);
-      minimap(x, z, yaw, view.shooters);
+      minimap(x, z, yaw, view.shooters, view.pickups);
     },
     /** white screen that clears slowly after a flash grenade */
     blind(seconds: number, strength: number): void {

@@ -85,7 +85,7 @@ export function createCrew({ match, map, skill, weapons, primaries, grenades, th
     const free = BOT_NAMES.filter((n) => !used.has(n));
     const name = free[Math.floor(random() * free.length)] ?? String(made);
     const primary = primaries[random() < 0.7 ? 0 : primaries.length - 1]!;
-    match.addPlayer(id, `BOT ${name}`, primary);
+    match.addPlayer(id, `BOT ${name}`, primary, true);
     bots.set(id, { bot: createBot({ id, skill, primary, kit, random }), name });
     snap = null;
   }

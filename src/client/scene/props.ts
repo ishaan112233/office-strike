@@ -28,7 +28,36 @@ export function createSynced<T extends { id: number; pos: Vec3 }>(scene: THREE.S
 
 export function createGrenadeProps(scene: THREE.Scene, models: Record<string, THREE.Object3D>) {
   const sync = createSynced<ThrownSnapshot>(scene, (g) => (models[g.kind] ?? models.frag!).clone());
-  return (list: ThrownSnapshot[]) => sync(list, (o) => { o.rotation.x += 0.2; o.rotation.z += 0.13; });
+  return (list: ThrownSnapshot[]) => sync(list, (o) => {
+    if (!o.userData.pointed) {
+      o.rotation.x += 0.2;
+      o.rotation.z += 0.13;
+      return;
+    }
+    // a rocket does not tumble: it points the way it has just moved
+    const was = o.userData.was as THREE.Vector3 | undefined;
+    if (was && !was.equals(o.position)) o.lookAt(o.position.clone().multiplyScalar(2).sub(was));
+    if (!was?.equals(o.position)) o.userData.was = o.position.clone();
+  });
+}
+
+/** A bazooka waiting on the map: it turns at waist height over a ring, under a faint beam that shows from far off. */
+export function createPickupProps(scene: THREE.Scene, models: Record<string, THREE.Object3D>) {
+  const ring = new THREE.RingGeometry(0.55, 0.7, 32).rotateX(-Math.PI / 2);
+  const beam = new THREE.CylinderGeometry(0.22, 0.22, 9, 12, 1, true).translate(0, 4.5, 0);
+  const glow = new THREE.MeshBasicMaterial({ color: 0x5dff7a, transparent: true, opacity: 0.7, depthWrite: false });
+  const faint = new THREE.MeshBasicMaterial({ color: 0x5dff7a, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+  const sync = createSynced<ThrownSnapshot>(scene, (item) => {
+    const root = new THREE.Group();
+    const thing = (models[item.kind] ?? new THREE.Object3D()).clone();
+    thing.name = 'thing';
+    thing.position.y = 0.9;
+    const marker = new THREE.Mesh(ring, glow);
+    marker.position.y = 0.03;
+    root.add(thing, marker, new THREE.Mesh(beam, faint));
+    return root;
+  });
+  return (list: ThrownSnapshot[], seconds: number) => sync(list, (o) => { o.getObjectByName('thing')!.rotation.y = seconds * 1.5; });
 }
 
 /** Thrown items tumble in the air, and lie flat with a ring around them so they can be found. */

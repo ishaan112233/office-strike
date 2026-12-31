@@ -47,6 +47,8 @@ export interface Assets {
   arms: THREE.Object3D;
   guns: Record<GunId, Gun>;
   grenades: Record<string, THREE.Object3D>;
+  /** held and shown like a gun, but not one: the grip is at the origin and the tube points to -Z. `userData.support` is where the front hand holds it, in metres ahead of the grip */
+  launchers: Record<string, THREE.Object3D>;
   /** throwables, by id */
   items: Record<string, THREE.Object3D>;
   props: Map<string, Part[]>;
@@ -100,6 +102,62 @@ function prepareThrown(raw: THREE.Object3D, size: number, measure: (s: THREE.Vec
 const tall = (s: THREE.Vector3) => s.y;
 const longest = (s: THREE.Vector3) => Math.max(s.x, s.y, s.z);
 
+/** The bazooka's rocket, made here: nose to +Z, which is the way it then points as it flies (`props.ts`). */
+function rocket(): THREE.Object3D {
+  const paint = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
+  const part = (shape: THREE.BufferGeometry, color: number, z: number) => {
+    const mesh = new THREE.Mesh(shape.rotateX(Math.PI / 2), paint(color));
+    mesh.position.z = z;
+    return mesh;
+  };
+  const model = new THREE.Group();
+  model.add(
+    part(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 12), 0x55613a, 0),
+    part(new THREE.ConeGeometry(0.05, 0.16, 12), 0x2c2f2a, 0.28),
+    part(new THREE.BoxGeometry(0.16, 0.1, 0.008), 0x2c2f2a, -0.16),
+    part(new THREE.BoxGeometry(0.008, 0.1, 0.16), 0x2c2f2a, -0.16),
+  );
+  const thrown = prepareThrown(model, 0.6, longest);
+  thrown.userData.pointed = true;
+  return thrown;
+}
+
+/** The bazooka itself, made here in gun space: a tube on the shoulder with a loaded rocket showing at the front. */
+function launcher(): THREE.Object3D {
+  const paint = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.1 });
+  const olive = paint(0x4d5836);
+  const dark = paint(0x25282a);
+  const wood = paint(0x6a4a2c);
+  const TUBE_Y = 0.085;
+  const model = new THREE.Group();
+  /** a round part lying along the tube, from `back` to `front` metres ahead of the grip */
+  const round = (from: number, to: number, back: number, front: number, material: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(to, from, front - back, 16).rotateX(-Math.PI / 2), material);
+    mesh.position.set(0, TUBE_Y, -(back + front) / 2);
+    model.add(mesh);
+  };
+  const box = (size: [number, number, number], at: [number, number, number], material: THREE.Material, lean = 0) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    mesh.position.set(...at);
+    mesh.rotation.x = lean;
+    model.add(mesh);
+  };
+  round(0.075, 0.045, -0.42, -0.3, dark); // the flared back end
+  round(0.045, 0.045, -0.3, 0.56, olive); // the tube
+  round(0.05, 0.05, -0.22, 0.02, wood); // the wrap against the heat, by the cheek
+  round(0.052, 0.052, 0.5, 0.56, dark); // the ring at the mouth
+  round(0.03, 0.06, 0.56, 0.66, olive); // the rocket: its widening neck,
+  round(0.06, 0.06, 0.66, 0.74, olive); // its body,
+  round(0.06, 0.004, 0.74, 0.9, dark); // and its nose
+  box([0.03, 0.11, 0.042], [0, -0.035, 0.012], dark, 0.28); // the grip in the right hand
+  box([0.034, 0.04, 0.13], [0, 0.03, -0.03], dark); // the trigger housing
+  box([0.012, 0.05, 0.03], [-0.03, TUBE_Y + 0.062, -0.12], dark); // the sights
+  box([0.012, 0.04, 0.02], [-0.03, TUBE_Y + 0.058, -0.42], dark);
+  model.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
+  model.userData.support = 0.34;
+  return model;
+}
+
 /** an item with no model is drawn as a plain block */
 function block({ block: shape }: ThrowableDef): THREE.Object3D {
   const [w, h, d] = shape!.size;
@@ -137,7 +195,8 @@ export async function loadAssets(onProgress: (fraction: number) => void, maxText
     clips: retargetClips(animations!.scene, animations!.animations, soldier!.scene),
     arms: arms!.scene,
     guns,
-    grenades: { frag: prepareThrown(frag!.scene, 0.17, tall), flash: prepareThrown(flash!.scene, 0.2, tall) },
+    grenades: { frag: prepareThrown(frag!.scene, 0.17, tall), flash: prepareThrown(flash!.scene, 0.2, tall), bazooka: rocket() },
+    launchers: { bazooka: launcher() },
     items,
     props,
   };

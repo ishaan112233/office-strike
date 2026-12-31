@@ -109,7 +109,9 @@ export interface PlayerSnapshot {
 export interface ThrownSnapshot { id: number; kind: string; pos: Vec3 }
 /** a throwable in the air, or lying where it fell */
 export interface ItemSnapshot extends ThrownSnapshot { lying: boolean }
-export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[]; grenades: ThrownSnapshot[]; thrown: ItemSnapshot[]; bags: { id: number; pos: Vec3 }[] }
+export interface Snapshot { timeMs: number; remainingSec: number; players: PlayerSnapshot[]; grenades: ThrownSnapshot[]; thrown: ItemSnapshot[]; bags: { id: number; pos: Vec3 }[];
+  /** bazookas lying on the map for whoever reaches one first; left out when the match has none */
+  pickups?: ThrownSnapshot[] }
 
 export type MatchEvent =
   | { type: 'kill'; killer: PlayerId; victim: PlayerId; /** id of the gun, grenade or item that did it */ weapon: string }

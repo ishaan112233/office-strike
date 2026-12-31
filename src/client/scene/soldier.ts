@@ -119,7 +119,7 @@ export function createSoldierFactory(assets: Assets) {
         if (p.weapon !== inHand) {
           inHand = p.weapon;
           holder.clear();
-          const source = assets.guns[inHand as GunId]?.model ?? assets.items[inHand] ?? assets.grenades[inHand];
+          const source = assets.guns[inHand as GunId]?.model ?? assets.launchers[inHand] ?? assets.items[inHand] ?? assets.grenades[inHand];
           if (source) holder.add(joinedParts(source).clone()); // nothing when the hands are empty
         }
         if (!p.alive) {

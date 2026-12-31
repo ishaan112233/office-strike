@@ -1,4 +1,4 @@
-import { GRENADE_IDS } from '../content/grenades';
+import { bazooka, GRENADE_IDS } from '../content/grenades';
 import { THROWABLE_IDS } from '../content/throwables';
 import { PRIMARY_IDS, weapons } from '../content/weapons';
 import type { InputCmd } from '../core/types';
@@ -31,9 +31,9 @@ function parseCmd(v: unknown): InputCmd | null {
     use: use === true,
     jump: jump === true,
     slot: isSlot(slot) ? slot : 0,
-    item: THROWABLE_IDS.includes(item as string) || GRENADE_IDS.includes(item as string) ? (item as string) : '',
+    item: THROWABLE_IDS.includes(item as string) || GRENADE_IDS.includes(item as string) || item === bazooka.id ? (item as string) : '',
     toss: toss === true,
-    grenade: GRENADE_IDS.includes(grenade as string) ? (grenade as string) : '',
+    grenade: GRENADE_IDS.includes(grenade as string) || grenade === bazooka.id ? (grenade as string) : '',
   };
 }
 
