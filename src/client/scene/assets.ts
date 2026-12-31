@@ -47,7 +47,7 @@ export interface Assets {
   arms: THREE.Object3D;
   guns: Record<GunId, Gun>;
   grenades: Record<string, THREE.Object3D>;
-  /** held and shown like a gun, but not one: the grip is at the origin and the tube points to -Z. `userData.support` is where the front hand holds it, in metres ahead of the grip */
+  /** held and shown like a gun, but not one: the grip is at the origin and the tube points to -Z. `userData.support` is where the front hand holds it, in metres ahead of the grip, and `userData.mouth` where its rocket leaves */
   launchers: Record<string, THREE.Object3D>;
   /** throwables, by id */
   items: Record<string, THREE.Object3D>;
@@ -102,7 +102,7 @@ function prepareThrown(raw: THREE.Object3D, size: number, measure: (s: THREE.Vec
 const tall = (s: THREE.Vector3) => s.y;
 const longest = (s: THREE.Vector3) => Math.max(s.x, s.y, s.z);
 
-/** The bazooka's rocket, made here: nose to +Z, which is the way it then points as it flies (`props.ts`). */
+/** The bazooka's rocket, made here: nose to +Z, which is the way it then points as it flies (`rockets.ts`). */
 function rocket(): THREE.Object3D {
   const paint = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
   const part = (shape: THREE.BufferGeometry, color: number, z: number) => {
@@ -121,6 +121,9 @@ function rocket(): THREE.Object3D {
   thrown.userData.pointed = true;
   return thrown;
 }
+
+/** the name of the parts of a launcher that are its loaded rocket */
+export const LOADED = 'loaded';
 
 /** The bazooka itself, made here in gun space: a tube on the shoulder with a loaded rocket showing at the front. */
 function launcher(): THREE.Object3D {
@@ -146,15 +149,18 @@ function launcher(): THREE.Object3D {
   round(0.045, 0.045, -0.3, 0.56, olive); // the tube
   round(0.05, 0.05, -0.22, 0.02, wood); // the wrap against the heat, by the cheek
   round(0.052, 0.052, 0.5, 0.56, dark); // the ring at the mouth
+  const tube = model.children.length;
   round(0.03, 0.06, 0.56, 0.66, olive); // the rocket: its widening neck,
   round(0.06, 0.06, 0.66, 0.74, olive); // its body,
   round(0.06, 0.004, 0.74, 0.9, dark); // and its nose
+  for (const part of model.children.slice(tube)) part.name = LOADED; // gone from the tube once it is fired
   box([0.03, 0.11, 0.042], [0, -0.035, 0.012], dark, 0.28); // the grip in the right hand
   box([0.034, 0.04, 0.13], [0, 0.03, -0.03], dark); // the trigger housing
   box([0.012, 0.05, 0.03], [-0.03, TUBE_Y + 0.062, -0.12], dark); // the sights
   box([0.012, 0.04, 0.02], [-0.03, TUBE_Y + 0.058, -0.42], dark);
   model.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
   model.userData.support = 0.34;
+  model.userData.mouth = [0, TUBE_Y, -0.56]; // where the rocket is seen to leave
   return model;
 }
 

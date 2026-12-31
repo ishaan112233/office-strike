@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bazooka } from '../content/grenades';
 import { weapons } from '../content/weapons';
 import { EYE } from '../core/constants';
 import type { Body, MapDef, MatchEvent, PlayerSnapshot, SightDef, Snapshot, Vec3 } from '../core/types';
@@ -10,6 +11,7 @@ import { createLandingMark } from './scene/landingMark';
 import { createThrowArc } from './scene/throwArc';
 import { createLootBags } from './scene/lootBags';
 import { createGrenadeProps, createItemProps, createPickupProps } from './scene/props';
+import { createRockets } from './scene/rockets';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
 import { createScopeBlur } from './scene/sights/scopeBlur';
 import { createViewModel } from './scene/viewModel';
@@ -58,6 +60,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const syncBags = createLootBags(world.scene);
   const syncItems = createItemProps(world.scene, assets.items);
   const syncPickups = createPickupProps(world.scene, assets.launchers);
+  const rockets = createRockets(world.scene, assets.grenades, effects, (kind) => (kind === bazooka.id ? bazooka.throwSpeed : 0));
   const makeSoldier = createSoldierFactory(assets);
   const soldiers = new Map<string, Soldier>();
   let myId = '';
@@ -101,7 +104,8 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   return {
     camera,
     props(snap: Snapshot): void {
-      syncGrenades(snap.grenades);
+      syncGrenades(snap.grenades.filter((g) => !rockets.flies(g.kind)));
+      rockets.sync(snap.grenades.filter((g) => rockets.flies(g.kind)), performance.now() / 1000);
       syncBags(snap.bags, performance.now() / 1000);
       syncItems(snap.thrown);
       syncPickups(snap.pickups ?? [], performance.now() / 1000);
@@ -120,6 +124,11 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
             shooter?.fired();
             effects.flash(shooter?.muzzle() ?? vector(e.pos), 0.6);
           }
+        } else if (e.type === 'throw' && assets.launchers[e.kind]) {
+          // seen to leave the launcher's mouth, though the host fires it from the eye
+          const mouth = e.by === myId ? myMuzzle() : (soldiers.get(e.by)?.muzzle() ?? vector(e.pos));
+          rockets.launched(vector(e.pos), mouth, performance.now() / 1000);
+          if (e.by === myId) gun.fire();
         } else if (e.type === 'explode') {
           effects.explode(e.pos, e.kind);
         } else if (e.type === 'impact') {
@@ -155,6 +164,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
         effects.flash(myMuzzle(), scoped ? 0.01 : 0.16);
         flashAtMuzzle = false;
       }
+      rockets.update(performance.now() / 1000);
       effects.update(dt);
       landing.show(view.toss ?? null, camera.position);
       arc.show(view.toss?.flight ?? null, camera);

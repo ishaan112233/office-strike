@@ -20,6 +20,8 @@ const TOUCH_SENSITIVITY = 0.005;
 /** turning is slower through a sight */
 const AIMED_TURN = 0.45;
 const MAX_PITCH = 1.55;
+/** how long an empty launcher is held after its rocket has gone */
+const PUT_AWAY_MS = 700;
 const level = (pitch: number) => Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
 
 export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: PlayGate) {
@@ -35,6 +37,7 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: 
   const item = createItemSelect();
   let launcher = false; // the bazooka is what the hand after the guns holds
   let rockets = 0; // left for this match, as the host last said
+  let emptyAt = 0; // when the launcher in hand was first seen to be empty, or 0
   const weapon = createWeaponSelect(hands + 1, startSlot, (slot) => slot !== hands || launcher || item.current() !== '');
   let gunsEmpty = false;
   let winding = false; // fire held with a grenade or item in hand: the landing mark shows, letting go throws
@@ -199,7 +202,10 @@ export function createInput(canvas: HTMLCanvasElement, startSlot: number, gate: 
     /** what the host says the player carries. Running out of rounds in every gun brings out the items. */
     carry(me: Pick<PlayerSnapshot, 'grenades' | 'items' | 'gunsEmpty'>): void {
       rockets = me.grenades[bazooka.id] ?? 0;
-      if (launcher && !rockets) { // fired: the empty tube goes away and the gun comes back
+      // fired: the empty tube stays up for the kick and the smoke, then the gun comes back
+      if (!launcher || rockets) emptyAt = 0;
+      else if (!emptyAt) emptyAt = performance.now();
+      else if (performance.now() - emptyAt > PUT_AWAY_MS) {
         launcher = false;
         weapon.back();
       }

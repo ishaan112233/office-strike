@@ -6,7 +6,7 @@ import { reloadFor } from '../../content/reloads';
 import type { Triple } from '../../content/reloads/types';
 import { AIMED_RECOIL } from '../../content/weapons/handling';
 import { createArms, type HandPose } from './arms';
-import type { Assets, GunId } from './assets';
+import { LOADED, type Assets, type GunId } from './assets';
 import { RUN_TURN_RAD, runsWithGunDown } from './pose';
 import { createReloadRig, type Holding, type ReloadRig } from './reload/rig';
 import { aimPose } from './sights/aimPose';
@@ -17,6 +17,8 @@ const ITEM_HOLD = { hip: [0.18, -0.17, -0.48], aim: [0.18, -0.17, -0.48], kick: 
 /** items are drawn large in the world so they can be seen; this close to the eye they are not */
 const HELD_SCALE = 0.55;
 const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+/** a launcher throws the hands back this many times as hard as a rifle shot */
+const LAUNCH_KICK = 3;
 /** how far up a gun must be before its sight can be looked through */
 const SIGHTED = 0.9;
 
@@ -128,7 +130,10 @@ export function createViewModel(assets: Assets, high = true) {
     const { objects } = built.get(next)!;
     if (objects.length) rig.add(...objects);
     const gun = isGun(next) ? assets.guns[next] : null;
-    muzzle.position.set(0, gun?.barrel ?? 0, -(gun?.muzzle ?? 0));
+    const mouth = assets.launchers[next]?.userData.mouth as Triple | undefined;
+    if (mouth) muzzle.position.set(...mouth);
+    else muzzle.position.set(0, gun?.barrel ?? 0, -(gun?.muzzle ?? 0));
+    for (const object of objects) object.traverse((o) => { if (o.name === LOADED) o.visible = true; }); // a launcher comes out loaded
     rig.add(muzzle);
     swap = 1;
   }
@@ -140,8 +145,11 @@ export function createViewModel(assets: Assets, high = true) {
     sighted: (): boolean => aimed > SIGHTED,
     fire(): void {
       if (id === null) return;
-      kick = 1;
+      const launcher = id in assets.launchers;
+      kick = launcher ? LAUNCH_KICK : 1;
       sinceShot = 0;
+      // its rocket has left the tube
+      if (launcher) for (const object of built.get(id)!.objects) object.traverse((o) => { if (o.name === LOADED) o.visible = false; });
     },
     /** muzzle position relative to the eye */
     muzzleOffset(): THREE.Vector3 {
