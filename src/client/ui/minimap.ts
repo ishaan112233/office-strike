@@ -1,4 +1,4 @@
-/** Top-down map of the level, turning with you. Besides you it shows whoever has just fired. */
+/** Top-down map of the level, turning with you. Besides you it shows whoever has just fired, and where a bazooka lies. */
 import type { MapDef, Vec3 } from '../../core/types';
 
 export interface Shooter { pos: Vec3; yaw: number }
@@ -47,12 +47,29 @@ function drawMark(g: CanvasRenderingContext2D, centre: number, { dx, dy, turn, o
   g.restore();
 }
 
+/** a green diamond where a bazooka lies; smaller and fainter on the rim when it is off the map */
+function drawPickup(g: CanvasRenderingContext2D, centre: number, { dx, dy, off }: Mark): void {
+  g.save();
+  g.translate(centre + dx, centre + dy);
+  g.rotate(Math.PI / 4);
+  if (off) {
+    g.scale(0.75, 0.75);
+    g.globalAlpha = 0.65;
+  }
+  g.fillStyle = '#5dff7a';
+  g.strokeStyle = '#06210c';
+  g.lineWidth = 1.5;
+  g.fillRect(-4.5, -4.5, 9, 9);
+  g.strokeRect(-4.5, -4.5, 9, 9);
+  g.restore();
+}
+
 export function createMinimap(canvas: HTMLCanvasElement, map: MapDef) {
   const g = canvas.getContext('2d')!;
   const solid = map.boxes.filter((b) => b.center.y + b.size.y / 2 > 0.1 && b.center.y - b.size.y / 2 < 2.5);
   const size = canvas.width;
 
-  return function draw(x: number, z: number, yaw: number, shooters: Shooter[] = []): void {
+  return function draw(x: number, z: number, yaw: number, shooters: Shooter[] = [], pickups: Vec3[] = []): void {
     g.clearRect(0, 0, size, size);
     g.save();
     g.beginPath();
@@ -71,6 +88,7 @@ export function createMinimap(canvas: HTMLCanvasElement, map: MapDef) {
       g.fillRect(b.center.x - b.size.x / 2, b.center.z - b.size.z / 2, b.size.x, b.size.z);
     }
     g.restore();
+    for (const at of pickups) drawPickup(g, size / 2, markAt({ x, z, yaw }, { x: at.x, z: at.z, yaw: 0 }, SCALE, size / 2 - 9));
     g.fillStyle = '#ffb321';
     g.beginPath();
     g.moveTo(size / 2, size / 2 - 8);

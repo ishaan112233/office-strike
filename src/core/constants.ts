@@ -14,6 +14,9 @@ export const ITEM_WAIT_SEC = 1;
 /** most items one player can carry, of any mix */
 export const MAX_ITEMS = 5;
 export const MATCH_SEC = 900;
+/** bazookas lying on the map at once, and how long after one is taken the next is put somewhere else */
+export const ROCKET_SPOTS = 2;
+export const ROCKET_WAIT_SEC = 45;
 export const MAX_REWIND_MS = 100;
 export const GRAVITY = 9.81;
 /** thrown things fall harder than that: they cross the air faster without carrying too far */

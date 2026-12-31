@@ -229,7 +229,7 @@ export async function startGame({ link, name, primary, assets, canvas, gate, onL
       nameTag(me.alive && !over ? aimedAt(eye, aimDir(look), players, myId, performance.now()) : null, renderer.camera);
       const sign = me.alive ? ammoSign({ gun: isGun(me.weapon), reloading: me.reloading, ammo: me.ammo, reserve: me.reserve }) : null;
       touch.frame(me);
-      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, sight, sign, reloadDone, shooters: reveals.shooters(players, myId, performance.now()) });
+      hud.frame(body.pos.x, body.pos.z, look.yaw, { aiming, speed, loot, sight, sign, reloadDone, shooters: reveals.shooters(players, myId, performance.now()), pickups: (snaps.at(-1)!.pickups ?? []).map((b) => b.pos) });
     }
     requestAnimationFrame(frame);
   };

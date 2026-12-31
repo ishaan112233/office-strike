@@ -10,5 +10,5 @@ export const grenades = createRegistry<GrenadeDef>();
 
 export const GRENADE_IDS = [frag.id, flash.id];
 
-/** One rocket a match, held and fired like a gun. It is not one of the grenades: it is never in a bag, and no spawn brings another. */
+/** Picked up from the map, then held and fired like a gun. It is not one of the grenades: it is never in a bag, and no spawn brings one. */
 export { bazooka };

@@ -9,7 +9,7 @@ import { createGl, fitToCanvas } from './scene/gl';
 import { createLandingMark } from './scene/landingMark';
 import { createThrowArc } from './scene/throwArc';
 import { createLootBags } from './scene/lootBags';
-import { createGrenadeProps, createItemProps } from './scene/props';
+import { createGrenadeProps, createItemProps, createPickupProps } from './scene/props';
 import { createSoldierFactory, type Soldier } from './scene/soldier';
 import { createScopeBlur } from './scene/sights/scopeBlur';
 import { createViewModel } from './scene/viewModel';
@@ -57,6 +57,7 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
   const syncGrenades = createGrenadeProps(world.scene, assets.grenades);
   const syncBags = createLootBags(world.scene);
   const syncItems = createItemProps(world.scene, assets.items);
+  const syncPickups = createPickupProps(world.scene, assets.launchers);
   const makeSoldier = createSoldierFactory(assets);
   const soldiers = new Map<string, Soldier>();
   let myId = '';
@@ -103,8 +104,9 @@ export function createRenderer(canvas: HTMLCanvasElement, map: MapDef, assets: A
       syncGrenades(snap.grenades);
       syncBags(snap.bags, performance.now() / 1000);
       syncItems(snap.thrown);
+      syncPickups(snap.pickups ?? [], performance.now() / 1000);
       flying = [...snap.grenades, ...snap.thrown.filter((i) => !i.lying)].map((i) => i.pos);
-      lying = [...snap.bags.map((b) => `bag${b.id}`), ...snap.thrown.filter((i) => i.lying).map((i) => `item${i.id}`)].join();
+      lying = [...snap.bags.map((b) => `bag${b.id}`), ...snap.thrown.filter((i) => i.lying).map((i) => `item${i.id}`), ...(snap.pickups ?? []).map((b) => `pickup${b.id}`)].join();
     },
     events(events: MatchEvent[]): void {
       if (document.hidden) return; // nothing is drawn, so effects would only pile up

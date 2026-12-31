@@ -5,8 +5,8 @@ const RADIUS = 8;
 const DAMAGE = 200;
 
 /**
- * One rocket a match: for the bazooka `perLife` counts the whole match (the match is given it as its `rocket`).
- * It flies straight for `fuseSec` at most, and goes off at the first thing it touches.
+ * Picked up from the map (the match is given it as its `rocket`): for the bazooka `perLife` is the most a
+ * player holds. Its rocket flies straight for `fuseSec` at most, and goes off at the first thing it touches.
  */
 export const bazooka: GrenadeDef = {
   id: 'bazooka', name: 'Bazooka', perLife: 1, rocket: true, fuseSec: 3, throwSpeed: 60,

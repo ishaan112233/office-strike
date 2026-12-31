@@ -99,7 +99,7 @@ describe('grenades', () => {
 });
 
 describe('the bazooka', () => {
-  /** players a and b, 20 m apart, in a match that has the bazooka */
+  /** players a and b, 20 m apart. With this map and dice the two bazookas are put down where a and b stand */
   function armed() {
     const match = createMatch({ map: flatMap, mover, weapons, grenades, throwables, rocket: bazooka, random: () => 0 });
     match.addPlayer('a', 'A');
@@ -113,16 +113,18 @@ describe('the bazooka', () => {
       }
     };
     const player = (id: string) => match.snapshot().players.find((p) => p.id === id)!;
-    return { ticks, player, events };
+    return { match, ticks, player, events };
   }
   /** the bazooka in the hands, after the guns */
   const out = { slot: weapons.all().length, item: 'bazooka' };
-  it('its rocket goes off on the player it runs into, and kills them', () => {
+  it('goes to whoever reaches it, and its rocket kills the player it runs into', () => {
     const s = armed();
+    expect(s.player('a').grenades.bazooka).toBe(0); // nobody starts with one
+    s.ticks(1);
+    expect(s.player('a').grenades.bazooka).toBe(1);
+    expect(s.match.snapshot().pickups).toEqual([]); // both were taken, so none is left lying
     const pitch = Math.atan2(1 - 1.6, 20); // at b's chest
-    s.ticks(1, { grenade: 'bazooka', pitch }); // still put away: nothing leaves
     s.ticks(2, { ...out, pitch });
-    expect([s.player('a').weapon, s.player('a').ammo]).toEqual(['bazooka', 1]);
     s.ticks(1, { ...out, grenade: 'bazooka', pitch });
     s.ticks(30, { ...out, pitch });
     const boom = s.events.flatMap((e) => (e.type === 'explode' ? [e] : []));
@@ -131,14 +133,22 @@ describe('the bazooka', () => {
     expect(boom[0]!.pos.z).toBeLessThan(-19);
     expect(s.player('b').alive).toBe(false);
   });
-  it('is one rocket a match: dying does not bring another', () => {
+  it('comes back somewhere 45 seconds after it is taken, and never more than two lie on the map', () => {
     const s = armed();
-    expect(s.player('a').grenades.bazooka).toBe(1);
-    s.ticks(1, { ...out, grenade: 'bazooka', pitch: -1.5 }); // at a's own feet
-    s.ticks(10);
+    s.ticks(44 * 60);
+    expect(s.match.snapshot().pickups).toEqual([]);
+    s.ticks(2 * 60);
+    expect(s.match.snapshot().pickups).toHaveLength(2); // a and b each hold one already, so these stay
+    s.ticks(60 * 60);
+    expect(s.match.snapshot().pickups).toHaveLength(2);
+  });
+  it('is lost with a death', () => {
+    const s = armed();
+    s.ticks(1);
+    for (let i = 0; i < 2; i++) { s.ticks(1, { grenade: 'frag', pitch: -1.5 }); s.ticks(125, { pitch: -1.5 }); } // two at a's own feet
+    s.ticks(120);
     expect(s.player('a').alive).toBe(false);
-    s.ticks(310);
-    expect(s.player('a').alive).toBe(true);
-    expect(s.player('a').grenades).toEqual({ frag: 3, flash: 3, bazooka: 0 });
+    s.ticks(320);
+    expect([s.player('a').alive, s.player('a').grenades.bazooka]).toEqual([true, 0]);
   });
 });
