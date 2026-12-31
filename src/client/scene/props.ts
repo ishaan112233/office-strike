@@ -28,17 +28,7 @@ export function createSynced<T extends { id: number; pos: Vec3 }>(scene: THREE.S
 
 export function createGrenadeProps(scene: THREE.Scene, models: Record<string, THREE.Object3D>) {
   const sync = createSynced<ThrownSnapshot>(scene, (g) => (models[g.kind] ?? models.frag!).clone());
-  return (list: ThrownSnapshot[]) => sync(list, (o) => {
-    if (!o.userData.pointed) {
-      o.rotation.x += 0.2;
-      o.rotation.z += 0.13;
-      return;
-    }
-    // a rocket does not tumble: it points the way it has just moved
-    const was = o.userData.was as THREE.Vector3 | undefined;
-    if (was && !was.equals(o.position)) o.lookAt(o.position.clone().multiplyScalar(2).sub(was));
-    if (!was?.equals(o.position)) o.userData.was = o.position.clone();
-  });
+  return (list: ThrownSnapshot[]) => sync(list, (o) => { o.rotation.x += 0.2; o.rotation.z += 0.13; });
 }
 
 /** A bazooka waiting on the map: it turns at waist height over a ring, under a faint beam that shows from far off. */

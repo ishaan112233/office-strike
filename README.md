@@ -69,6 +69,12 @@ goes off at the first thing it touches, a player included, and kills within 4 m
 `rocket` (`src/host/game.worker.ts`), and it sits in the hand after the guns. The launcher and the rocket
 are built in code (`launcher` and `rocket` in `src/client/scene/assets.ts`). Bots never pick one up.
 
+How a rocket looks is all on the player's own machine. It is drawn leaving the launcher's mouth and moving
+smoothly between the host's words, with a flame and a smoke trail (`src/client/scene/rockets.ts`; the
+numbers at the top). The launch blast, the trail's puffs and the rocket's larger explosion are in
+`src/client/scene/effects.ts`. In the hands the launcher kicks, shows its tube empty, and is put away
+after `PUT_AWAY_MS` (`src/client/input.ts`).
+
 Add a throwable (banana, brick, ...): a file in `src/content/throwables` (damage, how many at spawn,
 sound, a model or a plain block) and one entry in its `index.ts`. A model goes in `public/assets/models`.
 These funny items are switched off for now: `FUNNY_ITEMS` in that `index.ts` brings them back.

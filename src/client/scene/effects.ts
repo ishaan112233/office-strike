@@ -1,4 +1,4 @@
-/** Short lived things: tracers, sparks, blood, bullet holes and muzzle flashes. All pooled. */
+/** Short lived things: tracers, sparks, blood, bullet holes, muzzle flashes, smoke and fireballs. All pooled. */
 import * as THREE from 'three';
 import type { Vec3 } from '../../core/types';
 
@@ -15,7 +15,7 @@ function glow(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
-interface Live { object: THREE.Object3D; life: number; max: number; velocity?: THREE.Vector3; gravity?: number; fade?: THREE.Material; alpha?: number }
+interface Live { object: THREE.Object3D; life: number; max: number; velocity?: THREE.Vector3; gravity?: number; fade?: THREE.Material; alpha?: number; /** how much larger it gets each second, as a share of its size */ grow?: number }
 const MAX_HOLES = 150;
 
 export function createEffects(scene: THREE.Scene) {
@@ -47,7 +47,43 @@ export function createEffects(scene: THREE.Scene) {
     }
   };
 
+  /** a ball of smoke that swells, drifts and fades */
+  const smoke = (pos: THREE.Vector3, size: number, seconds: number, velocity: THREE.Vector3, color = 0x8a857d, alpha = 0.38, grow = 0.9) => {
+    const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: alpha, depthWrite: false });
+    const object = new THREE.Mesh(puff, material);
+    object.position.copy(pos);
+    object.scale.setScalar(size / 0.8);
+    add({ object, fade: material, alpha, life: seconds, velocity, grow });
+  };
+  /** a ball of fire that swells fast and is gone in a moment */
+  const fire = (pos: THREE.Vector3, size: number, seconds: number) => {
+    const object = new THREE.Sprite(Object.assign(keep[0]!.clone(), { rotation: Math.random() * 6 }));
+    object.position.copy(pos);
+    object.scale.setScalar(size);
+    add({ object, fade: object.material, life: seconds, grow: 2.5 });
+  };
+
   return {
+    /** a flame to fix to something that burns, such as a rocket's tail. It stays until what it is fixed to goes */
+    ember(size: number): THREE.Sprite {
+      const object = new THREE.Sprite(keep[0]!.clone());
+      object.scale.setScalar(size);
+      return object;
+    },
+    /** one puff of a smoke trail */
+    puff(pos: THREE.Vector3, size: number, seconds: number): void {
+      smoke(pos, size, seconds, new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.35, (Math.random() - 0.5) * 0.3));
+    },
+    /** a launcher going off: fire at its mouth, and the blast of smoke out of its back end */
+    launch(mouth: THREE.Vector3, heading: THREE.Vector3): void {
+      this.flash(mouth, 1.3);
+      fire(mouth, 0.5, 0.18);
+      const rear = mouth.clone().addScaledVector(heading, -1.4);
+      for (let i = 0; i < 9; i++) {
+        const velocity = heading.clone().multiplyScalar(-(2 + Math.random() * 4)).add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5));
+        smoke(rear, 0.25 + Math.random() * 0.3, 0.7 + Math.random() * 0.6, velocity);
+      }
+    },
     tracer(from: THREE.Vector3, to: THREE.Vector3): void {
       const material = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       const object = new THREE.Mesh(tracerShape, material);
@@ -83,6 +119,24 @@ export function createEffects(scene: THREE.Scene) {
         this.flash(p, 9);
         return burst(p, up, sparks, 30, 7);
       }
+      if (kind === 'bazooka') {
+        // a rocket: a fireball that rolls outwards, far more debris, and smoke that stands for seconds
+        this.flash(p, 11);
+        for (let i = 0; i < 7; i++) fire(p.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.7, Math.random() - 0.5).multiplyScalar(1.6)), 1.2 + Math.random(), 0.3 + Math.random() * 0.25);
+        burst(p, up, sparks, 70, 14);
+        burst(p, up, dust, 60, 8);
+        for (let i = 0; i < 22; i++) {
+          const from = p.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.5, Math.random() - 0.5).multiplyScalar(3.5));
+          smoke(from, 0.9 + Math.random() * 1.2, 1.6 + Math.random() * 1.6, new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 1.2), 0x3d3a36, 0.5, 0.35); // it lasts, so it swells slowly
+        }
+        const burn = new THREE.Mesh(holeShape, holeMaterial);
+        burn.rotation.x = -Math.PI / 2;
+        burn.position.set(pos.x, pos.y + 0.012, pos.z);
+        burn.scale.setScalar(34);
+        scene.add(burn);
+        holes.push(burn);
+        return;
+      }
       this.flash(p, 5);
       burst(p, up, sparks, 40, 9);
       burst(p, up, dust, 50, 5);
@@ -112,6 +166,7 @@ export function createEffects(scene: THREE.Scene) {
           item.velocity.y -= (item.gravity ?? 0) * dt;
           item.object.position.addScaledVector(item.velocity, dt);
         }
+        if (item.grow) item.object.scale.multiplyScalar(1 + item.grow * dt);
         if (item.fade) item.fade.opacity = (item.life / item.max) * (item.alpha ?? 1);
         return true;
       });
